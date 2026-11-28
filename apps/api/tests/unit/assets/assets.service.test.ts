@@ -18,6 +18,7 @@ import StorageService from 'src/assets/storage.service';
 import Account from 'src/database/account.entity';
 import Asset from 'src/database/asset.entity';
 import Organization from 'src/database/organization.entity';
+import TicketMessage from 'src/database/ticket-message.entity';
 import LoggerService from 'src/logger/logger.service';
 
 describe('AssetsService', () => {
@@ -26,6 +27,7 @@ describe('AssetsService', () => {
     let assetRepository: { create: jest.Mock; delete: jest.Mock; findOne: jest.Mock; save: jest.Mock };
     let organizationRepository: { findOne: jest.Mock };
     let storageService: { delete: jest.Mock; getSignedDownloadURL: jest.Mock; upload: jest.Mock };
+    let ticketMessageRepository: { findOne: jest.Mock };
 
     const uploadedBy = { id: 'acc-1' } as Account;
 
@@ -46,6 +48,7 @@ describe('AssetsService', () => {
         };
         accountRepository = { exists: jest.fn().mockResolvedValue(false) };
         organizationRepository = { findOne: jest.fn().mockResolvedValue(null) };
+        ticketMessageRepository = { findOne: jest.fn().mockResolvedValue(null) };
         storageService = {
             delete: jest.fn(),
             getSignedDownloadURL: jest.fn().mockResolvedValue('https://signed.example/assets/abc'),
@@ -58,6 +61,7 @@ describe('AssetsService', () => {
                 { provide: getRepositoryToken(Account), useValue: accountRepository },
                 { provide: getRepositoryToken(Asset), useValue: assetRepository },
                 { provide: getRepositoryToken(Organization), useValue: organizationRepository },
+                { provide: getRepositoryToken(TicketMessage), useValue: ticketMessageRepository },
                 { provide: LoggerService, useValue: { debug: jest.fn(), warn: jest.fn() } },
                 { provide: StorageService, useValue: storageService }
             ]
@@ -155,6 +159,36 @@ describe('AssetsService', () => {
         });
     });
 
+    describe('upload with the attachment rules', () => {
+        it.each([
+            ['a text file', Buffer.from('Water leak in unit 4B'), 'notes.txt', 'text/plain'],
+            ['a JSON file', Buffer.from('{"unit": "4B"}'), 'export.json', 'application/json'],
+            ['a PDF', Buffer.from('%PDF-1.7 a document'), 'invoice.pdf', 'application/pdf']
+        ])('stores %s as uploaded, with its detected type', async (_name, bytes, fileName, contentType) => {
+            await service.upload(multerFile(bytes, fileName), AssetsService.attachmentRules, uploadedBy);
+
+            expect(storageService.upload).toHaveBeenCalledWith(expect.any(String), bytes, contentType);
+        });
+
+        it('refuses a type that is not allowed for attachments (415)', async () => {
+            const webp = await sharp({ create: { background: 'blue', channels: 3, height: 4, width: 4 } })
+                .webp()
+                .toBuffer();
+
+            await expect(
+                service.upload(multerFile(webp, 'photo.webp'), AssetsService.attachmentRules, uploadedBy)
+            ).rejects.toThrow(UnsupportedMediaTypeException);
+        });
+
+        it('refuses an attachment over 5 MB (413)', async () => {
+            const file = { buffer: Buffer.from('x'), originalname: 'big.txt', size: 5 * 1024 * 1024 + 1 };
+
+            await expect(
+                service.upload(file as Express.Multer.File, AssetsService.attachmentRules, uploadedBy)
+            ).rejects.toThrow(PayloadTooLargeException);
+        });
+    });
+
     describe('delete', () => {
         it('removes the stored bytes, then the row', async () => {
             await service.delete({ id: 'asset-1', storageKey: 'assets/abc' } as Asset);
@@ -219,6 +253,64 @@ describe('AssetsService', () => {
             await expect(service.getDownloadURL('asset-1', { id: 'acc-9', role: null } as Account)).rejects.toThrow(
                 NotFoundException
             );
+        });
+
+        describe('ticket attachments', () => {
+            const ticketMessage = (isInternal: boolean) => ({
+                isInternal,
+                ticket: { id: 'ticket-1', organization: { id: 'org-1' }, requester: { id: 'acc-1' } }
+            });
+
+            it('gives the requester a signed link to an attachment on their ticket', async () => {
+                ticketMessageRepository.findOne.mockResolvedValue(ticketMessage(false));
+                accountRepository.exists.mockResolvedValue(true);
+
+                await expect(service.getDownloadURL('asset-1', member)).resolves.toBe(
+                    'https://signed.example/assets/abc'
+                );
+                expect(ticketMessageRepository.findOne).toHaveBeenCalledWith({
+                    relations: { ticket: { organization: true, requester: true } },
+                    where: { attachmentList: { id: 'asset-1' } }
+                });
+                expect(accountRepository.exists).toHaveBeenCalledWith({
+                    where: { id: 'acc-1', organizationList: { id: 'org-1' } }
+                });
+            });
+
+            it("gives an organization admin a signed link to an attachment on any of the organization's tickets", async () => {
+                ticketMessageRepository.findOne.mockResolvedValue(ticketMessage(false));
+                accountRepository.exists.mockResolvedValue(true);
+                const admin = { id: 'admin-1', role: AccountRole.OrganizationAdmin } as Account;
+
+                await expect(service.getDownloadURL('asset-1', admin)).resolves.toBe(
+                    'https://signed.example/assets/abc'
+                );
+            });
+
+            it("refuses an organization member an attachment on someone else's ticket", async () => {
+                ticketMessageRepository.findOne.mockResolvedValue(ticketMessage(false));
+                accountRepository.exists.mockResolvedValue(true);
+                const otherMember = { id: 'acc-2', role: AccountRole.OrganizationMember } as Account;
+
+                await expect(service.getDownloadURL('asset-1', otherMember)).rejects.toThrow(NotFoundException);
+            });
+
+            it("refuses the requester once they no longer belong to the ticket's organization", async () => {
+                ticketMessageRepository.findOne.mockResolvedValue(ticketMessage(false));
+
+                await expect(service.getDownloadURL('asset-1', member)).rejects.toThrow(NotFoundException);
+            });
+
+            it('refuses an attachment on an internal note to everyone but platform staff', async () => {
+                ticketMessageRepository.findOne.mockResolvedValue(ticketMessage(true));
+                accountRepository.exists.mockResolvedValue(true);
+                const admin = { id: 'admin-1', role: AccountRole.OrganizationAdmin } as Account;
+
+                await expect(service.getDownloadURL('asset-1', admin)).rejects.toThrow(NotFoundException);
+                await expect(
+                    service.getDownloadURL('asset-1', { id: 'staff-1', role: AccountRole.PlatformAgent } as Account)
+                ).resolves.toBe('https://signed.example/assets/abc');
+            });
         });
 
         it('returns 404 for an asset that does not exist', async () => {

@@ -55,7 +55,11 @@ describe('DataResponse', () => {
 
         interceptor.intercept(context, callHandler).subscribe();
 
-        expect(logger.log).toHaveBeenCalledWith('HTTP POST /account/login', '', JSON.stringify({ email: 'a@b.com' }));
+        expect(logger.log).toHaveBeenCalledWith(
+            'HTTP POST /account/login',
+            'HTTP',
+            JSON.stringify({ email: 'a@b.com' })
+        );
     });
 
     it('falls back to request.url when originalUrl is missing', () => {
@@ -65,6 +69,6 @@ describe('DataResponse', () => {
 
         interceptor.intercept(context, callHandler).subscribe();
 
-        expect(logger.log).toHaveBeenCalledWith('HTTP GET /fallback', '', JSON.stringify({}));
+        expect(logger.log).toHaveBeenCalledWith('HTTP GET /fallback', 'HTTP', JSON.stringify({}));
     });
 });

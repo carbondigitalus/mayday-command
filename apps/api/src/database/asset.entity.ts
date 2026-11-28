@@ -7,7 +7,7 @@ import 'reflect-metadata';
 // Custom Modules
 import Account from './account.entity';
 
-/** One uploaded file: an organization logo now, a ticket attachment later. This row describes the file; the bytes live
+/** One uploaded file: an organization logo or a ticket attachment. This row describes the file; the bytes live
  * in the private storage bucket under {@link Asset.storageKey}. Whatever uses the file points at its Asset (for
  * example `Organization.logo`), rather than the Asset recording what owns it, so every link is a real foreign key. */
 @Entity()

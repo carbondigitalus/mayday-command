@@ -21,7 +21,9 @@ import StorageService from './storage.service';
 import Account from 'src/database/account.entity';
 import Asset from 'src/database/asset.entity';
 import Organization from 'src/database/organization.entity';
+import TicketMessage from 'src/database/ticket-message.entity';
 import LoggerService from 'src/logger/logger.service';
+import canViewTicket from 'src/utils/helpers/canViewTicket';
 import detectContentType from 'src/utils/helpers/detectContentType';
 import AssetUploadRules from 'src/utils/interfaces/AssetUploadRules.interface';
 
@@ -32,6 +34,22 @@ const megabyteBytes = 1024 * 1024;
  * bucket and records the Asset row. */
 @Injectable()
 export default class AssetsService {
+    /** The most files one ticket message can carry. Upload routes pass it to multer as `limits.files`. */
+    static readonly attachmentMaxCount = 5;
+
+    /** Ticket attachments: PNG, JPEG, PDF, plain text, JSON or DOCX, up to 5 MB each, stored as uploaded. */
+    static readonly attachmentRules: AssetUploadRules = {
+        allowedContentTypes: [
+            'application/json',
+            'application/pdf',
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'image/jpeg',
+            'image/png',
+            'text/plain'
+        ],
+        maxBytes: 5 * megabyteBytes
+    };
+
     /** Organization logos: PNG, JPEG or WebP up to 2 MB, stored as a PNG scaled to fit inside 800 by 800 with its
      * shape kept: nothing is cropped, and a smaller logo is enlarged to fill the box. Re-encoding also drops any
      * metadata the original carried, such as a photo's location. */
@@ -44,7 +62,7 @@ export default class AssetsService {
         })
     };
 
-    /** The account, asset and organization repositories, plus the logger and the storage service. */
+    /** The account, asset, organization and ticket message repositories, plus the logger and the storage service. */
     constructor(
         @InjectRepository(Account)
         private accountRepository: Repository<Account>,
@@ -52,6 +70,8 @@ export default class AssetsService {
         private assetRepository: Repository<Asset>,
         @InjectRepository(Organization)
         private organizationRepository: Repository<Organization>,
+        @InjectRepository(TicketMessage)
+        private ticketMessageRepository: Repository<TicketMessage>,
         private logger: LoggerService,
         private storageService: StorageService
     ) {}
@@ -65,8 +85,8 @@ export default class AssetsService {
     }
 
     /** A short-lived signed link to the asset's file, for `account`, if it may see it. Platform admins and agents may
-     * see every asset. Anyone else may see an organization's logo only if they belong to that organization. An asset
-     * the account may not see gets the same 404 as one that doesn't exist, so asset IDs can't be used to learn what
+     * see every asset. Anyone else may see an organization's logo if they belong to that organization, and a ticket
+     * attachment if they may see the ticket, unless it's on an internal note. An asset the account may not see gets the same 404 as one that doesn't exist, so asset IDs can't be used to learn what
      * exists.
      * @throws NotFoundException when the asset doesn't exist or `account` may not see it. */
     async getDownloadURL(assetID: string, account: Account): Promise<string> {
@@ -136,8 +156,9 @@ export default class AssetsService {
         }
     }
 
-    /** Whether `account` may see `asset`: every asset for a platform role; otherwise only an organization's logo, and
-     * only for a member of that organization. An asset nothing uses is visible to platform roles alone. */
+    /** Whether `account` may see `asset`. Platform roles see every asset. For anyone else: an organization's logo is
+     * visible to that organization's members; a ticket attachment follows {@link canViewTicket}, except on an internal
+     * note, which only platform roles see. An asset nothing uses is visible to platform roles alone. */
     private async canView(asset: Asset, account: Account): Promise<boolean> {
         if (account.role && platformRoles.includes(account.role)) {
             return true;
@@ -148,12 +169,28 @@ export default class AssetsService {
             where: { logo: { id: asset.id } }
         });
 
-        if (!organization) {
+        if (organization) {
+            return this.isOrganizationMember(account.id, organization.id);
+        }
+
+        const message = await this.ticketMessageRepository.findOne({
+            relations: { ticket: { organization: true, requester: true } },
+            where: { attachmentList: { id: asset.id } }
+        });
+
+        if (!message || message.isInternal) {
             return false;
         }
 
+        const { ticket } = message;
+
+        return canViewTicket(ticket, account, await this.isOrganizationMember(account.id, ticket.organization.id));
+    }
+
+    /** Whether the account with `accountID` belongs to the organization with `organizationID`. */
+    private isOrganizationMember(accountID: string, organizationID: string): Promise<boolean> {
         return this.accountRepository.exists({
-            where: { id: account.id, organizationList: { id: organization.id } }
+            where: { id: accountID, organizationList: { id: organizationID } }
         });
     }
 }

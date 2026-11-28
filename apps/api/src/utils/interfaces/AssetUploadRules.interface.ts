@@ -1,5 +1,5 @@
-/** What an upload must satisfy, and how it's prepared before storing. Each kind of asset (a logo, later a ticket
- * attachment) has its own rules. */
+/** What an upload must satisfy, and how it's prepared before storing. Each kind of asset (a logo, a ticket attachment)
+ * has its own rules. */
 export default interface AssetUploadRules {
     /** Types allowed, as detected from the file's contents. */
     allowedContentTypes: string[];

@@ -11,17 +11,26 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import AccountModule from './account/account.module';
 import AssetsModule from './assets/assets.module';
 import AuthModule from './auth/auth.module';
+import CronModule from './cron/cron.module';
 import Account from './database/account.entity';
 import Asset from './database/asset.entity';
+import Department from './database/department.entity';
+import DepartmentModule from './department/department.module';
 import Invitation from './database/invitation.entity';
 import MFAChallenge from './database/mfa-challenge.entity';
 import Organization from './database/organization.entity';
+import Tag from './database/tag.entity';
+import TicketEvent from './database/ticket-event.entity';
+import TicketMessage from './database/ticket-message.entity';
+import Ticket from './database/ticket.entity';
 import EmailModule from './email/email.module';
 import InvitationModule from './invitation/invitation.module';
 import LoggerModule from './logger/logger.module';
 import MessageQueueModule from './message-queue/mq.module';
 import MFAModule from './mfa/mfa.module';
 import OrganizationModule from './organization/organization.module';
+import TagModule from './tag/tag.module';
+import TicketModule from './ticket/ticket.module';
 import JWTExceptionFilter from './utils/filters/JWTException.filter';
 import TooManyRequestsFilter from './utils/filters/TooManyRequests.filter';
 import TypeORMExceptionFilter from './utils/filters/TypeORMException.filter';
@@ -69,7 +78,18 @@ import VerificationModule from './verification/verification.module';
             username: process.env.DB_USERNAME,
             password: process.env.DB_PASSWORD,
             database: process.env.DB_TABLE,
-            entities: [Account, Asset, Invitation, MFAChallenge, Organization],
+            entities: [
+                Account,
+                Asset,
+                Department,
+                Invitation,
+                MFAChallenge,
+                Organization,
+                Tag,
+                Ticket,
+                TicketEvent,
+                TicketMessage
+            ],
             ssl:
                 process.env.DB_SSL === 'true'
                     ? {
@@ -81,12 +101,16 @@ import VerificationModule from './verification/verification.module';
         AccountModule,
         AssetsModule,
         AuthModule,
+        CronModule,
+        DepartmentModule,
         EmailModule,
         InvitationModule,
         LoggerModule,
         MessageQueueModule,
         MFAModule,
         OrganizationModule,
+        TagModule,
+        TicketModule,
         VerificationModule
     ],
     controllers: [],

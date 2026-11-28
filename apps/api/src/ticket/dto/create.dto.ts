@@ -1,0 +1,57 @@
+// NPM Modules
+import { IsEnum, IsNotEmpty, IsOptional, IsString, IsUUID } from 'class-validator';
+
+// Custom Modules
+import TicketPriority from 'src/utils/enums/TicketPriority.enum';
+import TicketType from 'src/utils/enums/TicketType.enum';
+
+/** The body of `POST /ticket`, sent as multipart form data so the first message can carry attachments in the `files`
+ * field. `requesterID`, `assignedAccountID` and `tagIDList` are for platform staff only; a customer's are dropped. */
+export default class TicketCreateDTO {
+    /** Short summary of the request. */
+    @IsString()
+    @IsNotEmpty()
+    subject: string;
+
+    /** The first message's text. */
+    @IsString()
+    @IsNotEmpty()
+    body: string;
+
+    /** The organization the ticket belongs to. A customer must belong to it. */
+    @IsUUID()
+    @IsNotEmpty()
+    organizationID: string;
+
+    /** What kind of request it is. General when left out. */
+    @IsOptional()
+    @IsEnum(TicketType)
+    type?: TicketType;
+
+    /** An active department to send the ticket to. */
+    @IsOptional()
+    @IsUUID()
+    departmentID?: string;
+
+    /** Staff only, and required for staff: who the ticket is for, either someone in the organization or the staff
+     * member themselves. A customer is always their own requester. */
+    @IsOptional()
+    @IsUUID()
+    requesterID?: string;
+
+    /** How urgent it is. Normal when left out. */
+    @IsOptional()
+    @IsEnum(TicketPriority)
+    priority?: TicketPriority;
+
+    /** Staff only: the platform admin or agent to assign, who must belong to the department when one is set. */
+    @IsOptional()
+    @IsUUID()
+    assignedAccountID?: string;
+
+    /** Staff only: tags to start the ticket with, as a repeated `tagIDList` form field. Form data sends a single value
+     * as text and several as a list, so both are accepted. */
+    @IsOptional()
+    @IsUUID('all', { each: true })
+    tagIDList?: string | string[];
+}

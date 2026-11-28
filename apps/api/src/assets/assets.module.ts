@@ -9,13 +9,14 @@ import StorageService from './storage.service';
 import Account from 'src/database/account.entity';
 import Asset from 'src/database/asset.entity';
 import Organization from 'src/database/organization.entity';
+import TicketMessage from 'src/database/ticket-message.entity';
 
-/** Files people upload: organization logos now, ticket attachments later. Every file lives in one private,
+/** Files people upload: organization logos and ticket attachments. Every file lives in one private,
  * S3-compatible bucket and is served only through short-lived signed links. */
 @Module({
     controllers: [AssetsController],
     exports: [AssetsService, StorageService, TypeOrmModule],
-    imports: [TypeOrmModule.forFeature([Account, Asset, Organization])],
+    imports: [TypeOrmModule.forFeature([Account, Asset, Organization, TicketMessage])],
     providers: [AssetsService, StorageService]
 })
 export default class AssetsModule {}

@@ -14,11 +14,17 @@ import AssetsController from 'src/assets/assets.controller';
 import AssetsService from 'src/assets/assets.service';
 import configureApp from 'src/app.setup';
 import Account from 'src/database/account.entity';
+import DepartmentController from 'src/department/department.controller';
+import DepartmentService from 'src/department/department.service';
 import LoggerService from 'src/logger/logger.service';
 import MessageQueueController from 'src/message-queue/mq.controller';
 import MessageQueueService from 'src/message-queue/mq.service';
 import MFAController from 'src/mfa/mfa.controller';
 import MFAService from 'src/mfa/mfa.service';
+import TagController from 'src/tag/tag.controller';
+import TagService from 'src/tag/tag.service';
+import TicketController from 'src/ticket/ticket.controller';
+import TicketService from 'src/ticket/ticket.service';
 import AllowUnverifiedEmail from 'src/utils/decorators/AllowUnverifiedEmail.decorator';
 import JWTAccessTokenGuard from 'src/utils/guards/JWTAccessTokenGuard.guard';
 import RolesGuard from 'src/utils/guards/RolesGuard.guard';
@@ -52,10 +58,24 @@ class ProbeController {
 const accessSecret = 'e2e-access-secret';
 const cookieName = 'mayday-command-session';
 
+const accountID = '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f';
+const departmentID = '4d5e6f7a-8b9c-4d0e-9f1a-2b3c4d5e6f7a';
+const organizationID = '0f1e2d3c-4b5a-4968-8776-655443322110';
+const tagID = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
+const otherTagID = '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e';
+const ticketID = '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b';
+
 const verifiedEmail = { email: { provider: VerificationProvider.OTP, status: VerificationStatus.Verified } };
 
 /** Accounts the mocked repository knows about, keyed by email. */
 const accounts: Record<string, Partial<Account>> = {
+    'agent@example.com': {
+        id: 'acc-a',
+        email: 'agent@example.com',
+        isActive: true,
+        role: AccountRole.PlatformAgent,
+        verifications: verifiedEmail
+    },
     'deactivated@example.com': {
         id: 'acc-d',
         email: 'deactivated@example.com',
@@ -67,6 +87,13 @@ const accounts: Record<string, Partial<Account>> = {
         email: 'staff@example.com',
         isActive: true,
         role: AccountRole.PlatformAdmin,
+        verifications: verifiedEmail
+    },
+    'member@example.com': {
+        id: 'acc-m',
+        email: 'member@example.com',
+        isActive: true,
+        role: AccountRole.OrganizationMember,
         verifications: verifiedEmail
     },
     'unverified@example.com': { id: 'acc-u', email: 'unverified@example.com', isActive: true, verifications: null },
@@ -102,6 +129,9 @@ describe('API HTTP contract (e2e)', () => {
     let messageQueueService: { getQueueStats: jest.Mock; removeAllFailedJobs: jest.Mock };
     let mfaService: { resend: jest.Mock; verify: jest.Mock };
     let assetsService: { getDownloadURL: jest.Mock };
+    let departmentService: { create: jest.Mock; removeMember: jest.Mock };
+    let tagService: { readAll: jest.Mock };
+    let ticketService: { addMessage: jest.Mock; create: jest.Mock; readAll: jest.Mock; readOne: jest.Mock };
     let verificationService: { emailConfirm: jest.Mock; emailRequest: jest.Mock; emailResend: jest.Mock };
 
     beforeAll(async () => {
@@ -125,15 +155,21 @@ describe('API HTTP contract (e2e)', () => {
         messageQueueService = { getQueueStats: jest.fn(), removeAllFailedJobs: jest.fn() };
         mfaService = { resend: jest.fn(), verify: jest.fn() };
         assetsService = { getDownloadURL: jest.fn() };
+        departmentService = { create: jest.fn(), removeMember: jest.fn() };
+        tagService = { readAll: jest.fn() };
+        ticketService = { addMessage: jest.fn(), create: jest.fn(), readAll: jest.fn(), readOne: jest.fn() };
         verificationService = { emailConfirm: jest.fn(), emailRequest: jest.fn(), emailResend: jest.fn() };
 
         const moduleRef = await Test.createTestingModule({
             controllers: [
                 AccountController,
                 AssetsController,
+                DepartmentController,
                 MessageQueueController,
                 MFAController,
                 ProbeController,
+                TagController,
+                TicketController,
                 VerificationController
             ],
             providers: [
@@ -142,12 +178,15 @@ describe('API HTTP contract (e2e)', () => {
                 RolesGuard,
                 { provide: AccountService, useValue: accountService },
                 { provide: AssetsService, useValue: assetsService },
+                { provide: DepartmentService, useValue: departmentService },
                 {
                     provide: LoggerService,
                     useValue: { debug: jest.fn(), error: jest.fn(), log: jest.fn(), warn: jest.fn() }
                 },
                 { provide: MessageQueueService, useValue: messageQueueService },
                 { provide: MFAService, useValue: mfaService },
+                { provide: TagService, useValue: tagService },
+                { provide: TicketService, useValue: ticketService },
                 { provide: VerificationService, useValue: verificationService },
                 {
                     provide: getRepositoryToken(Account),
@@ -786,6 +825,168 @@ describe('API HTTP contract (e2e)', () => {
                 .expect(403);
 
             expect(response.body.message).toBe('Verification required: email.');
+        });
+    });
+
+    describe('department routes', () => {
+        it('only let platform admins create a department', async () => {
+            await request(app.getHttpServer())
+                .post('/department')
+                .set('Cookie', sessionCookie('agent@example.com'))
+                .send({ code: 'buildings', name: 'Buildings' })
+                .expect(403);
+            expect(departmentService.create).not.toHaveBeenCalled();
+
+            await request(app.getHttpServer())
+                .post('/department')
+                .set('Cookie', sessionCookie('staff@example.com'))
+                .send({ code: 'buildings', name: 'Buildings' })
+                .expect(201);
+            expect(departmentService.create).toHaveBeenCalledWith({ code: 'buildings', name: 'Buildings' });
+        });
+
+        it('refuse a code email triggers could not read (400)', async () => {
+            await request(app.getHttpServer())
+                .post('/department')
+                .set('Cookie', sessionCookie('staff@example.com'))
+                .send({ code: 'Building Ops', name: 'Buildings' })
+                .expect(400);
+        });
+
+        it('read the member to remove from the body, and pass the admin who removed them', async () => {
+            await request(app.getHttpServer())
+                .delete(`/department/member/${departmentID}`)
+                .set('Cookie', sessionCookie('staff@example.com'))
+                .send({ accountID })
+                .expect(200);
+
+            expect(departmentService.removeMember).toHaveBeenCalledWith(
+                departmentID,
+                accountID,
+                expect.objectContaining({ id: 'acc-s' })
+            );
+        });
+    });
+
+    describe('tag routes', () => {
+        it('are closed to customers (403)', async () => {
+            await request(app.getHttpServer())
+                .get('/tag')
+                .set('Cookie', sessionCookie('member@example.com'))
+                .expect(403);
+            expect(tagService.readAll).not.toHaveBeenCalled();
+        });
+
+        it('are open to platform agents', async () => {
+            tagService.readAll.mockResolvedValue([]);
+
+            await request(app.getHttpServer())
+                .get('/tag')
+                .set('Cookie', sessionCookie('agent@example.com'))
+                .expect(200);
+        });
+    });
+
+    describe('ticket routes', () => {
+        const ticketForm = (agent: request.Test) =>
+            agent
+                .set('Cookie', sessionCookie('member@example.com'))
+                .field('subject', 'Leak in unit 4B')
+                .field('body', 'Water is coming through the ceiling.')
+                .field('organizationID', organizationID);
+
+        it('are closed to an account with no role (403)', async () => {
+            await request(app.getHttpServer())
+                .get('/ticket')
+                .set('Cookie', sessionCookie('verified@example.com'))
+                .expect(403);
+            expect(ticketService.readAll).not.toHaveBeenCalled();
+        });
+
+        it('refuse a ticket ID that is not a UUID (400)', async () => {
+            await request(app.getHttpServer())
+                .get('/ticket/1042')
+                .set('Cookie', sessionCookie('member@example.com'))
+                .expect(400);
+            expect(ticketService.readOne).not.toHaveBeenCalled();
+        });
+
+        it('refuse an unknown status filter (400)', async () => {
+            await request(app.getHttpServer())
+                .get('/ticket?status=archived')
+                .set('Cookie', sessionCookie('member@example.com'))
+                .expect(400);
+        });
+
+        it('create a ticket from form data, handing over the fields and every attached file', async () => {
+            ticketService.create.mockResolvedValue({ id: 'ticket-1' });
+
+            await ticketForm(request(app.getHttpServer()).post('/ticket'))
+                .field('priority', 'urgent')
+                .attach('files', Buffer.from('first'), 'one.txt')
+                .attach('files', Buffer.from('second'), 'two.txt')
+                .expect(201);
+
+            expect(ticketService.create).toHaveBeenCalledWith(
+                {
+                    body: 'Water is coming through the ceiling.',
+                    organizationID,
+                    priority: 'urgent',
+                    subject: 'Leak in unit 4B'
+                },
+                [
+                    expect.objectContaining({ originalname: 'one.txt' }),
+                    expect.objectContaining({ originalname: 'two.txt' })
+                ],
+                expect.objectContaining({ id: 'acc-m' })
+            );
+        });
+
+        it('accept several tags as a repeated form field', async () => {
+            await ticketForm(request(app.getHttpServer()).post('/ticket'))
+                .field('tagIDList', tagID)
+                .field('tagIDList', otherTagID)
+                .expect(201);
+
+            expect(ticketService.create).toHaveBeenCalledWith(
+                expect.objectContaining({ tagIDList: [tagID, otherTagID] }),
+                [],
+                expect.objectContaining({ id: 'acc-m' })
+            );
+        });
+
+        it('refuse more than five attachments (400)', async () => {
+            let form = ticketForm(request(app.getHttpServer()).post('/ticket'));
+            for (const index of [1, 2, 3, 4, 5, 6]) {
+                form = form.attach('files', Buffer.from('x'), `file-${index}.txt`);
+            }
+
+            await form.expect(400);
+            expect(ticketService.create).not.toHaveBeenCalled();
+        });
+
+        it('refuse an attachment over 5 MB while it is still arriving (413)', async () => {
+            await ticketForm(request(app.getHttpServer()).post('/ticket'))
+                .attach('files', Buffer.alloc(5 * 1024 * 1024 + 1), 'big.txt')
+                .expect(413);
+            expect(ticketService.create).not.toHaveBeenCalled();
+        });
+
+        it('take a reply as form data, with the internal flag as text', async () => {
+            await request(app.getHttpServer())
+                .post(`/ticket/message/${ticketID}`)
+                .set('Cookie', sessionCookie('agent@example.com'))
+                .field('body', 'Vendor quote attached.')
+                .field('isInternal', 'true')
+                .attach('files', Buffer.from('quote'), 'quote.txt')
+                .expect(201);
+
+            expect(ticketService.addMessage).toHaveBeenCalledWith(
+                ticketID,
+                { body: 'Vendor quote attached.', isInternal: 'true' },
+                [expect.objectContaining({ originalname: 'quote.txt' })],
+                expect.objectContaining({ id: 'acc-a' })
+            );
         });
     });
 });
