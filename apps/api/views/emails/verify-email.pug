@@ -1,0 +1,20 @@
+extends _layout
+
+block content
+  p Hello #{firstName},
+  p One last step before you're in! Enter the code below to verify your email address. This code expires in #{expiresIn}.
+  h2 Verification Code: #{oneTimePasscode}
+  p Or click the button below to open the verification page.
+  table.btn.btn-primary(role='presentation', border='0', cellpadding='0', cellspacing='0')
+    tbody
+      tr
+        td(align='left')
+          table(role='presentation', border='0', cellpadding='0', cellspacing='0')
+            tbody
+              tr
+                td
+                  a(href=`${url}`, target='_blank') Verify My Email
+  p If you did not create a #{brandName} account, you can safely ignore this email.
+  br
+  p
+    span The #{brandName} Team

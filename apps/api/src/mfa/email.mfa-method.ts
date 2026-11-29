@@ -1,7 +1,5 @@
 // NPM Modules
-import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable } from '@nestjs/common';
-import { Queue } from 'bullmq';
 
 // Shared Modules
 import MFAMethod from '@mayday-command/utils/enums/MFAMethod.enum';
@@ -10,7 +8,9 @@ import VerificationType from '@mayday-command/utils/enums/VerificationType.enum'
 // Custom Modules
 import Account from 'src/database/account.entity';
 import MFAChallenge from 'src/database/mfa-challenge.entity';
+import EmailService from 'src/email/email.service';
 import OneTimePasscodeService from 'src/otp/one-time-passcode.service';
+import EmailJob from 'src/utils/enums/EmailJob.enum';
 import MFAMethodHandler from 'src/utils/interfaces/MFAMethodHandler.interface';
 
 /** Second factor by emailed six-digit code. */
@@ -21,9 +21,9 @@ export default class EmailMFAMethod implements MFAMethodHandler {
     /** The account's email must be verified before it can be challenged by email. */
     readonly verificationType = VerificationType.Email;
 
-    /** The 'email' queue the code is sent on, and the one-time passcode service. */
+    /** The email service the code is sent through, and the one-time passcode service. */
     constructor(
-        @InjectQueue('email') private emailQueue: Queue,
+        private emailService: EmailService,
         private oneTimePasscode: OneTimePasscodeService
     ) {}
 
@@ -38,11 +38,11 @@ export default class EmailMFAMethod implements MFAMethodHandler {
     async issue(account: Account) {
         const code = this.oneTimePasscode.generate();
 
-        await this.emailQueue.add('mfa-code', {
+        await this.emailService.queue(EmailJob.MFACode, {
+            expiresAt: this.oneTimePasscode.getExpiresAt(new Date()).toISOString(),
             firstName: account.firstName,
-            lastName: account.lastName,
-            email: account.email,
-            oneTimePasscode: code
+            oneTimePasscode: code,
+            recipient: EmailService.recipient(account)
         });
 
         return { codeHash: await this.oneTimePasscode.hash(code) };

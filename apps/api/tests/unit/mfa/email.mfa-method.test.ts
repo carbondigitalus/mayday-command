@@ -1,24 +1,26 @@
 // NPM Modules
-import { getQueueToken } from '@nestjs/bullmq';
 import { Test, TestingModule } from '@nestjs/testing';
 
 // Custom Modules
-import EmailMFAMethod from 'src/mfa/email.mfa-method';
-import OneTimePasscodeService from 'src/otp/one-time-passcode.service';
 import MFAMethod from '@mayday-command/utils/enums/MFAMethod.enum';
 import VerificationType from '@mayday-command/utils/enums/VerificationType.enum';
+import EmailService from 'src/email/email.service';
+import EmailMFAMethod from 'src/mfa/email.mfa-method';
+import OneTimePasscodeService from 'src/otp/one-time-passcode.service';
+import EmailJob from 'src/utils/enums/EmailJob.enum';
 
 describe('EmailMFAMethod', () => {
     let method: EmailMFAMethod;
-    let emailQueue: { add: jest.Mock };
-    let oneTimePasscode: { generate: jest.Mock; hash: jest.Mock; matches: jest.Mock };
+    let emailService: { queue: jest.Mock };
+    let oneTimePasscode: { generate: jest.Mock; getExpiresAt: jest.Mock; hash: jest.Mock; matches: jest.Mock };
 
     const account: any = { id: 'acc-1', firstName: 'Jane', lastName: 'Doe', email: 'jared@carbondigital.us' };
 
     beforeEach(async () => {
-        emailQueue = { add: jest.fn() };
+        emailService = { queue: jest.fn() };
         oneTimePasscode = {
             generate: jest.fn().mockReturnValue('123456'),
+            getExpiresAt: jest.fn().mockReturnValue(new Date('2026-12-01T12:10:00.000Z')),
             hash: jest.fn().mockResolvedValue('hashed-code'),
             matches: jest.fn()
         };
@@ -26,7 +28,7 @@ describe('EmailMFAMethod', () => {
         const module: TestingModule = await Test.createTestingModule({
             providers: [
                 EmailMFAMethod,
-                { provide: getQueueToken('email'), useValue: emailQueue },
+                { provide: EmailService, useValue: emailService },
                 { provide: OneTimePasscodeService, useValue: oneTimePasscode }
             ]
         }).compile();
@@ -47,11 +49,11 @@ describe('EmailMFAMethod', () => {
         it('emails the plain code and hands back only its hash', async () => {
             const result = await method.issue(account);
 
-            expect(emailQueue.add).toHaveBeenCalledWith('mfa-code', {
+            expect(emailService.queue).toHaveBeenCalledWith(EmailJob.MFACode, {
+                expiresAt: '2026-12-01T12:10:00.000Z',
                 firstName: 'Jane',
-                lastName: 'Doe',
-                email: 'jared@carbondigital.us',
-                oneTimePasscode: '123456'
+                oneTimePasscode: '123456',
+                recipient: { address: 'jared@carbondigital.us', name: 'Jane Doe' }
             });
             expect(oneTimePasscode.hash).toHaveBeenCalledWith('123456');
             expect(result).toEqual({ codeHash: 'hashed-code' });

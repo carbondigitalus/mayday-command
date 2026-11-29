@@ -1,0 +1,11 @@
+extends _layout
+
+block content
+  p Hello #{firstName},
+  p Someone just entered your password to sign in to #{brandName}. To finish signing in, enter the code below. This code expires in #{expiresIn}.
+  h2 Sign-In Code: #{oneTimePasscode}
+  p If this wasn't you, don't share this code, and change your password right away so no one else can get in.
+  p If you have any questions or concerns, please contact us.
+  br
+  p
+    span The #{brandName} Team

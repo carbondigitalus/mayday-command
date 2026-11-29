@@ -1,0 +1,18 @@
+extends _layout
+
+block content
+  p Hello #{firstName},
+  p Welcome to #{brandName}! Your email is verified and your account is ready.
+  table.btn.btn-primary(role='presentation', border='0', cellpadding='0', cellspacing='0')
+    tbody
+      tr
+        td(align='left')
+          table(role='presentation', border='0', cellpadding='0', cellspacing='0')
+            tbody
+              tr
+                td
+                  a(href=`${url}`, target='_blank') Sign In
+  p If you have any questions or concerns, please contact us.
+  br
+  p
+    span The #{brandName} Team

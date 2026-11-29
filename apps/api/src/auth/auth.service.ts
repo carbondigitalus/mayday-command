@@ -165,7 +165,9 @@ export default class AuthService {
         return { mfaChallengeToken: encryptToken(mfaChallengeToken) };
     }
 
-    /** Signs a password reset token. Its own `exp` is the only expiry: the stored hash just makes it single-use. */
+    /** Signs a password reset token and returns it with the moment it expires, read back from the token's own `exp`
+     * the same way as {@link generateTokenLogin}, for the reset email to state. That `exp` is the only expiry: the
+     * stored hash just makes it single-use. */
     async generateTokenPasswordReset(accountID: string): Promise<PasswordResetTokenType> {
         const logContext = 'AuthService-generateTokenPasswordReset';
 
@@ -179,9 +181,14 @@ export default class AuthService {
             secret: process.env.JWT_TOKEN_PASSWORD_RESET_SECRET
         });
 
+        const { exp } = this.jwt.decode<TokenData>(passwordResetToken);
+
         this.logger.debug('Password reset token generated successfully', logContext);
 
-        return { passwordResetToken: encryptToken(passwordResetToken) };
+        return {
+            passwordResetToken: encryptToken(passwordResetToken),
+            passwordResetTokenExpires: new Date(exp * 1000)
+        };
     }
 
     /** The login cookie's options, shared by setting and clearing it so the two can't drift apart. */

@@ -335,6 +335,7 @@ describe('AuthService', () => {
     describe('generateTokenPasswordReset', () => {
         it('signs a password reset token for the account, with no email in it, and encrypts it', async () => {
             jwt.signAsync.mockResolvedValue('reset-token');
+            jwt.decode.mockReturnValue({ exp: 1_800_000_000 });
 
             const result = await service.generateTokenPasswordReset('1');
 
@@ -343,7 +344,10 @@ describe('AuthService', () => {
                 expect.anything()
             );
             expect(decryptToken(result.passwordResetToken)).toBe('reset-token');
-            expect(result).toEqual({ passwordResetToken: expect.any(String) });
+            expect(result).toEqual({
+                passwordResetToken: expect.any(String),
+                passwordResetTokenExpires: new Date(1_800_000_000 * 1000)
+            });
         });
 
         it('passes a signing failure through unchanged', async () => {

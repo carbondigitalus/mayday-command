@@ -1,6 +1,5 @@
 // NPM Modules
 import { ConflictException, ForbiddenException, InternalServerErrorException, NotFoundException } from '@nestjs/common';
-import { getQueueToken } from '@nestjs/bullmq';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Test, TestingModule } from '@nestjs/testing';
 import * as argon from 'argon2';
@@ -13,8 +12,10 @@ import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
 import AccountService from 'src/account/account.service';
 import AuthService from 'src/auth/auth.service';
 import Account from 'src/database/account.entity';
+import EmailService from 'src/email/email.service';
 import LoggerService from 'src/logger/logger.service';
 import MFAService from 'src/mfa/mfa.service';
+import EmailJob from 'src/utils/enums/EmailJob.enum';
 import VerificationService from 'src/verification/verification.service';
 
 jest.mock('argon2');
@@ -52,7 +53,7 @@ describe('AccountService', () => {
         decodeTokenPasswordReset: jest.Mock;
         generateTokenPasswordReset: jest.Mock;
     };
-    let emailQueue: { add: jest.Mock };
+    let emailService: { queue: jest.Mock };
     let mfaService: { isChallengeRequired: jest.Mock; startChallenge: jest.Mock };
     let verificationService: { issueOneTimePasscode: jest.Mock };
     let logger: {
@@ -97,7 +98,7 @@ describe('AccountService', () => {
             decodeTokenPasswordReset: jest.fn(),
             generateTokenPasswordReset: jest.fn()
         };
-        emailQueue = { add: jest.fn() };
+        emailService = { queue: jest.fn() };
         mfaService = { isChallengeRequired: jest.fn().mockReturnValue(false), startChallenge: jest.fn() };
         verificationService = {
             issueOneTimePasscode: jest.fn().mockResolvedValue({ emailVerificationToken: 'verify-token' })
@@ -117,7 +118,7 @@ describe('AccountService', () => {
                     useValue: accountRepository
                 },
                 { provide: AuthService, useValue: authService },
-                { provide: getQueueToken('email'), useValue: emailQueue },
+                { provide: EmailService, useValue: emailService },
                 { provide: LoggerService, useValue: logger },
                 { provide: MFAService, useValue: mfaService },
                 { provide: VerificationService, useValue: verificationService }
@@ -547,7 +548,7 @@ describe('AccountService', () => {
 
             expect(mockedArgon.hash).not.toHaveBeenCalled();
             expect(accountRepository.save).not.toHaveBeenCalled();
-            expect(emailQueue.add).not.toHaveBeenCalled();
+            expect(emailService.queue).not.toHaveBeenCalled();
             expect(authService.createCookieLogin).not.toHaveBeenCalled();
         });
 
@@ -676,9 +677,9 @@ describe('AccountService', () => {
             );
 
             expect(mockedArgon.hash).toHaveBeenCalledWith('a');
-            expect(emailQueue.add).toHaveBeenCalledWith(
-                'password-reset-done',
-                expect.objectContaining({ email: 'a@b.com' })
+            expect(emailService.queue).toHaveBeenCalledWith(
+                EmailJob.PasswordChanged,
+                expect.objectContaining({ recipient: expect.objectContaining({ address: 'a@b.com' }) })
             );
             expect(authService.createCookieLogin).toHaveBeenCalledWith(user, res);
             // already authenticated: re-issuing the cookie must not trigger a 2FA challenge
@@ -698,13 +699,16 @@ describe('AccountService', () => {
             });
             expect(authService.generateTokenPasswordReset).not.toHaveBeenCalled();
             expect(accountRepository.save).not.toHaveBeenCalled();
-            expect(emailQueue.add).not.toHaveBeenCalled();
+            expect(emailService.queue).not.toHaveBeenCalled();
         });
 
         it('stores only an argon2 hash of the reset token, and emails the token itself', async () => {
             const user = { id: '1', email: 'a@b.com' };
             accountRepository.findOne.mockResolvedValue(user);
-            authService.generateTokenPasswordReset.mockResolvedValue({ passwordResetToken: 'reset-token' });
+            authService.generateTokenPasswordReset.mockResolvedValue({
+                passwordResetToken: 'reset-token',
+                passwordResetTokenExpires: new Date('2026-12-01T12:15:00.000Z')
+            });
             accountRepository.preload.mockResolvedValue({
                 ...user,
                 firstName: 'F',
@@ -721,9 +725,9 @@ describe('AccountService', () => {
                 id: '1',
                 passwordResetToken: 'reset-token-hash'
             });
-            expect(emailQueue.add).toHaveBeenCalledWith(
-                'password-reset-init',
-                expect.objectContaining({ token: 'reset-token' })
+            expect(emailService.queue).toHaveBeenCalledWith(
+                EmailJob.PasswordReset,
+                expect.objectContaining({ expiresAt: '2026-12-01T12:15:00.000Z', token: 'reset-token' })
             );
             expect(result).toEqual({
                 message: 'If an account exists for that email, please check your inbox for instructions.'
@@ -1057,7 +1061,7 @@ describe('AccountService', () => {
                 })
             );
             expect(verificationService.issueOneTimePasscode).toHaveBeenCalledWith(savedUser);
-            expect(emailQueue.add).not.toHaveBeenCalledWith('welcome-email', expect.anything());
+            expect(emailService.queue).not.toHaveBeenCalledWith(EmailJob.Welcome, expect.anything());
             expect(result).toEqual({ account: savedUser, emailVerificationToken: 'verify-token' });
         });
 

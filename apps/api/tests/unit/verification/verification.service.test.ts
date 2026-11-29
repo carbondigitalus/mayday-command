@@ -1,18 +1,19 @@
 // NPM Modules
-import { getQueueToken } from '@nestjs/bullmq';
 import { BadRequestException, ForbiddenException, HttpException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import * as argon from 'argon2';
 
 // Custom Modules
-import AuthService from 'src/auth/auth.service';
-import Account from 'src/database/account.entity';
-import LoggerService from 'src/logger/logger.service';
-import OneTimePasscodeService from 'src/otp/one-time-passcode.service';
-import VerificationService from 'src/verification/verification.service';
 import VerificationProvider from '@mayday-command/utils/enums/VerificationProvider.enum';
 import VerificationStatus from '@mayday-command/utils/enums/VerificationStatus.enum';
+import AuthService from 'src/auth/auth.service';
+import Account from 'src/database/account.entity';
+import EmailService from 'src/email/email.service';
+import LoggerService from 'src/logger/logger.service';
+import OneTimePasscodeService from 'src/otp/one-time-passcode.service';
+import EmailJob from 'src/utils/enums/EmailJob.enum';
+import VerificationService from 'src/verification/verification.service';
 
 jest.mock('argon2');
 
@@ -27,7 +28,7 @@ describe('VerificationService', () => {
         update: jest.Mock;
     };
     let authService: { decodeTokenEmailVerify: jest.Mock; generateTokenEmailVerify: jest.Mock };
-    let emailQueue: { add: jest.Mock };
+    let emailService: { queue: jest.Mock };
     let logger: { debug: jest.Mock; warn: jest.Mock };
     let execute: jest.Mock;
 
@@ -68,7 +69,7 @@ describe('VerificationService', () => {
             decodeTokenEmailVerify: jest.fn().mockResolvedValue({ sub: 'acc-1', email: 'jane@example.com' }),
             generateTokenEmailVerify: jest.fn().mockResolvedValue({ emailVerificationToken: 'verify-token' })
         };
-        emailQueue = { add: jest.fn() };
+        emailService = { queue: jest.fn() };
         logger = { debug: jest.fn(), warn: jest.fn() };
         mockedArgon.hash.mockResolvedValue('hashed-code');
 
@@ -78,7 +79,7 @@ describe('VerificationService', () => {
                 OneTimePasscodeService,
                 { provide: getRepositoryToken(Account), useValue: accountRepository },
                 { provide: AuthService, useValue: authService },
-                { provide: getQueueToken('email'), useValue: emailQueue },
+                { provide: EmailService, useValue: emailService },
                 { provide: LoggerService, useValue: logger }
             ]
         }).compile();
@@ -100,12 +101,12 @@ describe('VerificationService', () => {
                     oneTimePasscodeExpiration: expect.any(Date)
                 })
             );
-            expect(emailQueue.add).toHaveBeenCalledWith('email-verification', {
+            expect(emailService.queue).toHaveBeenCalledWith(EmailJob.Verification, {
+                expiresAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/),
                 firstName: 'Jane',
-                lastName: 'Doe',
-                email: 'jane@example.com',
-                token: 'verify-token',
-                oneTimePasscode: plainCode
+                oneTimePasscode: plainCode,
+                recipient: { address: 'jane@example.com', name: 'Jane Doe' },
+                token: 'verify-token'
             });
             expect(result.emailVerificationToken).toBe('verify-token');
             expect(result.resendAvailableAt.getTime()).toBeGreaterThan(Date.now());
@@ -123,7 +124,7 @@ describe('VerificationService', () => {
             } as unknown as Account;
 
             await expect(service.emailRequest(verified)).rejects.toThrow(BadRequestException);
-            expect(emailQueue.add).not.toHaveBeenCalled();
+            expect(emailService.queue).not.toHaveBeenCalled();
         });
 
         it('issues a code when none is live', async () => {
@@ -131,7 +132,7 @@ describe('VerificationService', () => {
 
             await service.emailRequest(account);
 
-            expect(emailQueue.add).toHaveBeenCalledWith('email-verification', expect.anything());
+            expect(emailService.queue).toHaveBeenCalledWith(EmailJob.Verification, expect.anything());
         });
 
         it('issues a code when the previous one has expired', async () => {
@@ -139,7 +140,7 @@ describe('VerificationService', () => {
 
             await service.emailRequest(account);
 
-            expect(emailQueue.add).toHaveBeenCalledWith('email-verification', expect.anything());
+            expect(emailService.queue).toHaveBeenCalledWith(EmailJob.Verification, expect.anything());
         });
 
         it('does not re-send while a code is live, and still returns a token and cooldown', async () => {
@@ -148,7 +149,7 @@ describe('VerificationService', () => {
 
             const result = await service.emailRequest(account);
 
-            expect(emailQueue.add).not.toHaveBeenCalled();
+            expect(emailService.queue).not.toHaveBeenCalled();
             expect(accountRepository.update).not.toHaveBeenCalled();
             expect(result.emailVerificationToken).toBe('verify-token');
             expect(result.resendAvailableAt.getTime()).toBe(
@@ -182,7 +183,7 @@ describe('VerificationService', () => {
             accountRepository.findOne.mockResolvedValue({ ...account, isActive: false });
 
             await expect(service.emailResend(data)).rejects.toThrow(new ForbiddenException('Account is deactivated.'));
-            expect(emailQueue.add).not.toHaveBeenCalled();
+            expect(emailService.queue).not.toHaveBeenCalled();
             expect(accountRepository.update).not.toHaveBeenCalled();
         });
 
@@ -205,7 +206,7 @@ describe('VerificationService', () => {
             expect((error as HttpException).getResponse()).toEqual(
                 expect.objectContaining({ retryAfterSeconds: expect.any(Number) })
             );
-            expect(emailQueue.add).not.toHaveBeenCalled();
+            expect(emailService.queue).not.toHaveBeenCalled();
         });
 
         it('rotates the code once the cooldown has passed', async () => {
@@ -213,7 +214,7 @@ describe('VerificationService', () => {
 
             const result = await service.emailResend(data);
 
-            expect(emailQueue.add).toHaveBeenCalledWith('email-verification', expect.anything());
+            expect(emailService.queue).toHaveBeenCalledWith(EmailJob.Verification, expect.anything());
             expect(result.emailVerificationToken).toBe('verify-token');
         });
     });
@@ -322,10 +323,9 @@ describe('VerificationService', () => {
                 oneTimePasscodeAttempts: 0,
                 lastMFAValidatedAt: expect.any(Date)
             });
-            expect(emailQueue.add).toHaveBeenCalledWith('welcome-email', {
+            expect(emailService.queue).toHaveBeenCalledWith(EmailJob.Welcome, {
                 firstName: 'Jane',
-                lastName: 'Doe',
-                email: 'jane@example.com'
+                recipient: { address: 'jane@example.com', name: 'Jane Doe' }
             });
             expect(result).toEqual({ message: 'Your email address has been verified.' });
         });

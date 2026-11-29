@@ -4,11 +4,13 @@ import { ScheduleModule } from '@nestjs/schedule';
 
 // Custom Modules
 import CronService from './cron.service';
+import MessageQueueModule from 'src/message-queue/mq.module';
 import TicketModule from 'src/ticket/ticket.module';
 
-/** Wires up the scheduler and the API's scheduled jobs. `TicketModule` provides the ticket timers. */
+/** Wires up the scheduler and the API's scheduled jobs. `MessageQueueModule` provides the failed-job cleanup and
+ * `TicketModule` the ticket timers. */
 @Module({
-    imports: [ScheduleModule.forRoot(), TicketModule],
+    imports: [MessageQueueModule, ScheduleModule.forRoot(), TicketModule],
     providers: [CronService]
 })
 export default class CronModule {}

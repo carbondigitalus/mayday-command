@@ -2,22 +2,23 @@ declare namespace NodeJS {
     export interface ProcessEnv {
         // Database Connection
         DB_HOST: string;
-        DB_NAME: string;
         DB_PASSWORD: string;
         DB_PORT: number;
         DB_SSL: string;
         DB_TABLE: string;
         DB_USERNAME: string;
+        // Queue Connection (Redis)
+        DB_QUEUE_HOST: string;
+        DB_QUEUE_PASSWORD: string;
+        DB_QUEUE_PORT: number;
+        DB_QUEUE_PREFIX: string;
         // Email Transport
         EMAIL_HOST: string;
         EMAIL_PORT: number;
         EMAIL_USERNAME: string;
         EMAIL_PASSWORD: string;
         EMAIL_FROM: string;
-        EMAIL_HOST_DEV: string;
-        EMAIL_PORT_DEV: number;
-        EMAIL_USERNAME_DEV: string;
-        EMAIL_PASSWORD_DEV: string;
+        EMAIL_FROM_ADDRESS: string;
         // JWTs
         JWT_ENCRYPTION_KEY: string;
         JWT_TOKEN_ACCESS_EXPIRES_IN: string;
@@ -31,12 +32,8 @@ declare namespace NodeJS {
         JWT_TOKEN_PASSWORD_RESET_SECRET: string;
         // MFA
         MFA_REVALIDATION_DAYS: string;
-        // NextJS Items
-        NEXTJS_PORTAL_REVALIDATE_SECRET: string;
-        NEXTJS_PORTAL_URL: string;
-        NEXTJS_PUBLIC_REVALIDATE_SECRET: string;
-        NEXTJS_PUBLIC_URL: string;
-        NEXTJS_SSO_URL: string;
+        // Portal
+        PORTAL_URL: string;
         // Storage
         STORAGE_ACCESS_KEY_ID: string;
         STORAGE_BUCKET: string;

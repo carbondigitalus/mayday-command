@@ -1,8 +1,6 @@
 // NPM Modules
-import { InjectQueue } from '@nestjs/bullmq';
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Queue } from 'bullmq';
 import { Repository } from 'typeorm';
 
 // Shared Modules
@@ -16,9 +14,12 @@ import VerificationEmailConfirmDTO from './dto/email-confirm.dto';
 import VerificationEmailResendDTO from './dto/email-resend.dto';
 import AuthService from 'src/auth/auth.service';
 import Account from 'src/database/account.entity';
+import EmailService from 'src/email/email.service';
 import LoggerService from 'src/logger/logger.service';
 import OneTimePasscodeService from 'src/otp/one-time-passcode.service';
+import EmailJob from 'src/utils/enums/EmailJob.enum';
 import TooManyRequestsException from 'src/utils/exceptions/TooManyRequests.exception';
+
 /** What a client needs after a code is issued: the token that identifies the
  * account to the public confirm/resend routes, and when resend unlocks. */
 export interface EmailVerificationChallenge {
@@ -30,13 +31,13 @@ export interface EmailVerificationChallenge {
  * verified. Uses `OneTimePasscodeService` for the code itself; the code is stored on the account. */
 @Injectable()
 export default class VerificationService {
-    /** The account repository, plus the auth service, the 'email' queue, the logger and the one-time passcode
+    /** The account repository, plus the auth service, the email service, the logger and the one-time passcode
      * service. */
     constructor(
         @InjectRepository(Account)
         private accountRepository: Repository<Account>,
         private authService: AuthService,
-        @InjectQueue('email') private emailQueue: Queue,
+        private emailService: EmailService,
         private logger: LoggerService,
         private oneTimePasscode: OneTimePasscodeService
     ) {}
@@ -111,10 +112,9 @@ export default class VerificationService {
             lastMFAValidatedAt: new Date()
         });
 
-        await this.emailQueue.add('welcome-email', {
+        await this.emailService.queue(EmailJob.Welcome, {
             firstName: account.firstName,
-            lastName: account.lastName,
-            email: account.email
+            recipient: EmailService.recipient(account)
         });
 
         this.logger.debug(`Email verified for ${account.id}`, logContext);
@@ -242,12 +242,12 @@ export default class VerificationService {
 
         const { emailVerificationToken } = await this.authService.generateTokenEmailVerify(account.id, account.email);
 
-        await this.emailQueue.add('email-verification', {
+        await this.emailService.queue(EmailJob.Verification, {
+            expiresAt: oneTimePasscodeExpiration.toISOString(),
             firstName: account.firstName,
-            lastName: account.lastName,
-            email: account.email,
-            token: emailVerificationToken,
-            oneTimePasscode
+            oneTimePasscode,
+            recipient: EmailService.recipient(account),
+            token: emailVerificationToken
         });
 
         this.logger.debug(`Verification email queued for ${account.id}`, logContext);

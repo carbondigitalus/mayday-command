@@ -1,0 +1,26 @@
+extends _layout
+
+block content
+  p Hello,
+  if organizationName
+    p #{inviterName} has invited you to join #{organizationName} on #{brandName} with the #{roleLabel} role.
+  else
+    p #{inviterName} has invited you to join the #{brandName} support team with the #{roleLabel} role.
+  p= roleDescription
+  p Click below to accept this invitation. This link expires in #{expiresIn}.
+  table.btn.btn-primary(role='presentation', border='0', cellpadding='0', cellspacing='0')
+    tbody
+      tr
+        td(align='left')
+          table(role='presentation', border='0', cellpadding='0', cellspacing='0')
+            tbody
+              tr
+                td
+                  a(href=`${url}`, target='_blank') Accept Invitation
+  p If the button above doesn't work, copy and paste this link into your browser:
+  p
+    a(href=`${url}`, target='_blank', style='word-break: break-all;') #{url}
+  p If you did not expect this invitation, you can safely ignore this email.
+  br
+  p
+    span The #{brandName} Team

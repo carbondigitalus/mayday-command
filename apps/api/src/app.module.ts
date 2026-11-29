@@ -2,8 +2,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
-import { MailerModule } from '@nestjs-modules/mailer';
-import { PugAdapter } from '@nestjs-modules/mailer/adapters/pug.adapter';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
@@ -41,28 +39,6 @@ import VerificationModule from './verification/verification.module';
         ConfigModule.forRoot({
             envFilePath: `.env.${process.env.NODE_ENV}`,
             isGlobal: true
-        }),
-        MailerModule.forRoot({
-            transport: {
-                host: process.env.EMAIL_HOST,
-                port: process.env.EMAIL_PORT,
-                ignoreTLS: true,
-                secure: false,
-                auth: {
-                    user: process.env.EMAIL_USERNAME,
-                    pass: process.env.EMAIL_PASSWORD
-                }
-            },
-            defaults: {
-                from: `"${process.env.EMAIL_FROM}" <${process.env.EMAIL_FROM_ADDRESS}>`
-            },
-            template: {
-                dir: `${process.cwd()}/views/emails`,
-                adapter: new PugAdapter(),
-                options: {
-                    strict: true
-                }
-            }
         }),
         // app-wide ceiling per IP; sensitive routes tighten it with StrictThrottle
         // an IPv6 client is counted by its /64, the block one subscriber holds, so rotating addresses within it

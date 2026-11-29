@@ -7,7 +7,7 @@ import AccountController from './account.controller';
 import AccountService from './account.service';
 import AuthModule from 'src/auth/auth.module';
 import Account from 'src/database/account.entity';
-import MessageQueueModule from 'src/message-queue/mq.module';
+import EmailModule from 'src/email/email.module';
 import MFAModule from 'src/mfa/mfa.module';
 import AccessTokenStrategy from 'src/utils/strategy/AccessTokenStrategy.strategy';
 import VerificationModule from 'src/verification/verification.module';
@@ -15,12 +15,12 @@ import VerificationModule from 'src/verification/verification.module';
 @Module({
     imports: [
         forwardRef(() => AuthModule),
-        MessageQueueModule,
+        EmailModule,
         MFAModule,
         TypeOrmModule.forFeature([Account]),
         VerificationModule
     ],
-    exports: [TypeOrmModule],
+    exports: [AccountService, TypeOrmModule],
     controllers: [AccountController],
     providers: [AccessTokenStrategy, AccountService]
 })

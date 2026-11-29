@@ -1,5 +1,4 @@
 // NPM Modules
-import { InjectQueue } from '@nestjs/bullmq';
 import {
     BadRequestException,
     ConflictException,
@@ -8,7 +7,6 @@ import {
     NotFoundException
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Queue } from 'bullmq';
 import { FindOptionsSelect, In, IsNull, MoreThan, Not, Repository } from 'typeorm';
 
 // Shared Modules
@@ -23,12 +21,13 @@ import AuthService from 'src/auth/auth.service';
 import Account from 'src/database/account.entity';
 import Invitation from 'src/database/invitation.entity';
 import Organization from 'src/database/organization.entity';
+import EmailService from 'src/email/email.service';
 import LoggerService from 'src/logger/logger.service';
+import EmailJob from 'src/utils/enums/EmailJob.enum';
 
 /** How long a newly-created invitation stays redeemable. The one source for its lifetime: the stored `expiresAt` and
  * the emailed token's own expiry both come from it. */
 const invitationLifetimeMS = 7 * 24 * 60 * 60 * 1000;
-const invitationLifetimeDays = invitationLifetimeMS / (24 * 60 * 60 * 1000);
 
 /** The fields an invitation list returns. The inviter is limited to their name: the rest of their account (email,
  * phone, role, login and lockout times, verification records) is never shown to invitees or other members. */
@@ -47,8 +46,8 @@ const invitationListSelect: FindOptionsSelect<Invitation> = {
  * an encrypted, signed reference to it. */
 @Injectable()
 export default class InvitationService {
-    /** The invitation, account and organization repositories, plus the account and auth services, the 'email'
-     * queue and the logger. */
+    /** The invitation, account and organization repositories, plus the account, auth and email services and
+     * the logger. */
     constructor(
         @InjectRepository(Invitation)
         private invitationRepository: Repository<Invitation>,
@@ -58,7 +57,7 @@ export default class InvitationService {
         private organizationRepository: Repository<Organization>,
         private accountService: AccountService,
         private authService: AuthService,
-        @InjectQueue('email') private emailQueue: Queue,
+        private emailService: EmailService,
         private logger: LoggerService
     ) {}
 
@@ -234,14 +233,13 @@ export default class InvitationService {
 
         const { invitationToken } = await this.authService.generateTokenInvitation(savedInvitation.id, expiresAt);
 
-        await this.emailQueue.add('invitation-email', {
-            email: savedInvitation.invitedEmail,
-            inviterFirstName: invitedBy.firstName,
-            inviterLastName: invitedBy.lastName,
-            roleLabel: data.role,
-            organizationName: organization?.name,
+        await this.emailService.queue(EmailJob.Invitation, {
+            expiresAt: expiresAt.toISOString(),
             invitationToken,
-            expiresInDays: invitationLifetimeDays
+            inviterName: `${invitedBy.firstName} ${invitedBy.lastName}`,
+            organizationName: organization?.name,
+            recipient: { address: savedInvitation.invitedEmail },
+            role: data.role
         });
 
         this.logger.debug(`Invitation ${savedInvitation.id} created: ${data.role}`, logContext);

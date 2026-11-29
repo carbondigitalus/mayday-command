@@ -6,10 +6,8 @@ import {
     InternalServerErrorException,
     NotFoundException
 } from '@nestjs/common';
-import { InjectQueue } from '@nestjs/bullmq';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as argon from 'argon2';
-import { Queue } from 'bullmq';
 import { Response } from 'express';
 import { FindOptionsWhere, IsNull, QueryFailedError, Raw, Repository } from 'typeorm';
 
@@ -25,8 +23,10 @@ import AccountRegisterDTO from './dto/register.dto';
 import AccountUpdateDTO from './dto/update.dto';
 import AuthService from 'src/auth/auth.service';
 import Account from 'src/database/account.entity';
+import EmailService from 'src/email/email.service';
 import LoggerService from 'src/logger/logger.service';
 import MFAService from 'src/mfa/mfa.service';
+import EmailJob from 'src/utils/enums/EmailJob.enum';
 import TooManyRequestsException from 'src/utils/exceptions/TooManyRequests.exception';
 import VerificationService from 'src/verification/verification.service';
 
@@ -51,7 +51,7 @@ export default class AccountService {
         @InjectRepository(Account)
         private accountRepository: Repository<Account>,
         private authService: AuthService,
-        @InjectQueue('email') private emailQueue: Queue,
+        private emailService: EmailService,
         private logger: LoggerService,
         private mfaService: MFAService,
         private verificationService: VerificationService
@@ -350,10 +350,9 @@ export default class AccountService {
 
         await this.accountRepository.save(updatedAccount);
 
-        await this.emailQueue.add('password-reset-done', {
+        await this.emailService.queue(EmailJob.PasswordChanged, {
             firstName: updatedAccount.firstName,
-            lastName: updatedAccount.lastName,
-            email: updatedAccount.email
+            recipient: EmailService.recipient(updatedAccount)
         });
         this.logger.debug(`Password updated successfully for ${account.id}`, logContext);
 
@@ -408,10 +407,10 @@ export default class AccountService {
 
         await this.accountRepository.save(updatedAccount);
 
-        await this.emailQueue.add('password-reset-init', {
+        await this.emailService.queue(EmailJob.PasswordReset, {
+            expiresAt: token.passwordResetTokenExpires.toISOString(),
             firstName: updatedAccount.firstName,
-            lastName: updatedAccount.lastName,
-            email: updatedAccount.email,
+            recipient: EmailService.recipient(updatedAccount),
             token: token.passwordResetToken
         });
         this.logger.debug(`Password reset token generated and email queued for ${account.id}`, logContext);
@@ -468,10 +467,9 @@ export default class AccountService {
 
         await this.accountRepository.save(updatedAccount);
 
-        await this.emailQueue.add('password-reset-done', {
+        await this.emailService.queue(EmailJob.PasswordChanged, {
             firstName: updatedAccount.firstName,
-            lastName: updatedAccount.lastName,
-            email: updatedAccount.email
+            recipient: EmailService.recipient(updatedAccount)
         });
         this.logger.debug(`Password reset successful for ${account.id}`, logContext);
 

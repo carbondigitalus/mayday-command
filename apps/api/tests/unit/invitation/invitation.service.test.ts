@@ -1,5 +1,4 @@
 // NPM Modules
-import { getQueueToken } from '@nestjs/bullmq';
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { In, IsNull, MoreThan, Not } from 'typeorm';
@@ -10,13 +9,15 @@ import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
 import InvitationStatus from '@mayday-command/utils/enums/InvitationStatus.enum';
 
 // Custom Modules
-import InvitationService from 'src/invitation/invitation.service';
 import AccountService from 'src/account/account.service';
 import AuthService from 'src/auth/auth.service';
 import Account from 'src/database/account.entity';
 import Invitation from 'src/database/invitation.entity';
 import Organization from 'src/database/organization.entity';
+import EmailService from 'src/email/email.service';
+import InvitationService from 'src/invitation/invitation.service';
 import LoggerService from 'src/logger/logger.service';
+import EmailJob from 'src/utils/enums/EmailJob.enum';
 
 describe('InvitationService', () => {
     let service: InvitationService;
@@ -35,7 +36,7 @@ describe('InvitationService', () => {
         generateTokenInvitation: jest.Mock;
         decodeTokenInvitation: jest.Mock;
     };
-    let emailQueue: { add: jest.Mock };
+    let emailService: { queue: jest.Mock };
     let logger: { debug: jest.Mock; warn: jest.Mock };
 
     beforeEach(async () => {
@@ -56,7 +57,7 @@ describe('InvitationService', () => {
             generateTokenInvitation: jest.fn(),
             decodeTokenInvitation: jest.fn()
         };
-        emailQueue = { add: jest.fn() };
+        emailService = { queue: jest.fn() };
         logger = { debug: jest.fn(), warn: jest.fn() };
 
         const module: TestingModule = await Test.createTestingModule({
@@ -76,7 +77,7 @@ describe('InvitationService', () => {
                 },
                 { provide: AccountService, useValue: accountService },
                 { provide: AuthService, useValue: authService },
-                { provide: getQueueToken('email'), useValue: emailQueue },
+                { provide: EmailService, useValue: emailService },
                 { provide: LoggerService, useValue: logger }
             ]
         }).compile();
@@ -238,14 +239,13 @@ describe('InvitationService', () => {
             );
             const [{ expiresAt }] = invitationRepository.create.mock.calls[0] as [{ expiresAt: Date }];
             expect(authService.generateTokenInvitation).toHaveBeenCalledWith('invite-1', expiresAt);
-            expect(emailQueue.add).toHaveBeenCalledWith('invitation-email', {
-                email: 'a@b.com',
-                inviterFirstName: 'Jane',
-                inviterLastName: 'Doe',
-                roleLabel: AccountRole.PlatformAgent,
-                organizationName: undefined,
+            expect(emailService.queue).toHaveBeenCalledWith(EmailJob.Invitation, {
+                expiresAt: expiresAt.toISOString(),
                 invitationToken: 'signed-token',
-                expiresInDays: 7
+                inviterName: 'Jane Doe',
+                organizationName: undefined,
+                recipient: { address: 'a@b.com' },
+                role: AccountRole.PlatformAgent
             });
             expect(result).toEqual({ invitation: { id: 'invite-1', invitedEmail: 'a@b.com' } });
             expect(JSON.stringify(result)).not.toContain('signed-token');
