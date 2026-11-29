@@ -6,7 +6,7 @@
     "scripts": {
         "build": "next build",
         "format": "prettier --write \"src/**/*.{ts,tsx}\" \"tests/**/*.{ts,tsx}\"",
-        "lint": "eslint src tests --fix",
+        "lint": "eslint --fix",
         "start:dev": "NODE_ENV=development next dev --port 3000",
         "start:prod": "NODE_ENV=production next start",
         "test:unit": "jest --coverage --config jest.config.ts",
