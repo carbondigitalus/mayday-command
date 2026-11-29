@@ -4,11 +4,13 @@ import { Injectable } from '@nestjs/common';
 import { ISendMailOptions, MailerService } from '@nestjs-modules/mailer';
 import { Queue } from 'bullmq';
 
+// Shared Modules
+import { accountRoleDetails } from '@mayday-command/utils/constants/roles.constants';
+
 // Custom Modules
 import Account from 'src/database/account.entity';
 import LoggerService from 'src/logger/logger.service';
 import { emailQueueName } from 'src/message-queue/mq.options';
-import accountRoleDetails from 'src/utils/constants/account-role-details';
 import EmailJob from 'src/utils/enums/EmailJob.enum';
 import formatDuration from 'src/utils/helpers/formatDuration';
 import EmailJobPayloads from 'src/utils/interfaces/EmailJobPayloads.interface';

@@ -1,0 +1,69 @@
+name: mayday-command
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_TABLE:-mayday}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+      POSTGRES_USER: ${DB_USERNAME:-postgres}
+    ports:
+      - ${DB_PORT:-5432}:5432
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes', '--requirepass', '${DB_QUEUE_PASSWORD:-redis}']
+    ports:
+      - ${DB_QUEUE_PORT:-6379}:6379
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'redis-cli -a "${DB_QUEUE_PASSWORD:-redis}" --no-auth-warning ping | grep PONG']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  rustfs:
+    image: rustfs/rustfs:latest
+    restart: unless-stopped
+    environment:
+      RUSTFS_ACCESS_KEY: ${STORAGE_ACCESS_KEY_ID:-rustfsadmin}
+      RUSTFS_ADDRESS: ':9000'
+      RUSTFS_CONSOLE_ADDRESS: ':9001'
+      RUSTFS_CONSOLE_ENABLE: 'true'
+      RUSTFS_SECRET_KEY: ${STORAGE_SECRET_ACCESS_KEY:-rustfsadmin}
+      RUSTFS_VOLUMES: /data
+    ports:
+      - ${STORAGE_PORT:-9000}:9000
+      - ${STORAGE_CONSOLE_PORT:-9001}:9001
+    volumes:
+      - rustfs-data:/data
+
+  rustfs-init:
+    image: amazon/aws-cli:latest
+    depends_on:
+      - rustfs
+    environment:
+      AWS_ACCESS_KEY_ID: ${STORAGE_ACCESS_KEY_ID:-rustfsadmin}
+      AWS_DEFAULT_REGION: ${STORAGE_REGION:-us-east-1}
+      AWS_SECRET_ACCESS_KEY: ${STORAGE_SECRET_ACCESS_KEY:-rustfsadmin}
+    entrypoint: ['/bin/sh', '-c']
+    command:
+      - |
+        until aws --endpoint-url http://rustfs:9000 s3 ls > /dev/null 2>&1; do sleep 2; done
+        aws --endpoint-url http://rustfs:9000 s3 mb s3://${STORAGE_BUCKET:-mayday} || true
+    restart: 'no'
+
+volumes:
+  postgres-data:
+  redis-data:
+  rustfs-data:

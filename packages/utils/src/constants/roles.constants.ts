@@ -12,3 +12,24 @@ export const organizationManagerRoles: AccountRole[] = [AccountRole.Organization
 /** Roles that let an account skip the "you need an org" prompt even with zero organizations: staff access the
  * platform through their staff role, not a personally-owned organization. */
 export const staffAccessRoles: AccountRole[] = [AccountRole.PlatformAdmin];
+
+/** How each {@link AccountRole} is described to people: its display name, and one sentence on what someone with it
+ * can do. The API's invitation email and the portal's member and invitation lists use it. */
+export const accountRoleDetails: Record<AccountRole, { description: string; label: string }> = {
+    [AccountRole.OrganizationAdmin]: {
+        description: "As an admin, you can manage your organization's members and see all of its tickets.",
+        label: 'Organization Admin'
+    },
+    [AccountRole.OrganizationMember]: {
+        description: 'You can open support tickets and follow your own requests.',
+        label: 'Organization Member'
+    },
+    [AccountRole.PlatformAdmin]: {
+        description: 'As an admin, you manage agents, departments and settings.',
+        label: 'Platform Admin'
+    },
+    [AccountRole.PlatformAgent]: {
+        description: 'As an agent, you work tickets.',
+        label: 'Platform Agent'
+    }
+};

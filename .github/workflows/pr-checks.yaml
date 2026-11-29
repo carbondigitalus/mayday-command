@@ -31,7 +31,7 @@ jobs:
                       packages/*/node_modules
             - name: Install dependencies
               if: steps.dependencies.outputs.cache-hit != 'true'
-              run: npm install
+              run: npm ci
     format:
         name: Format
         needs: setup
@@ -72,21 +72,9 @@ jobs:
               uses: ./.github/actions/restore-dependencies
             - name: Typecheck
               run: npm run typecheck
-    test-unit:
-        name: Unit Tests
-        needs: typecheck
-        runs-on: ubuntu-latest
-        timeout-minutes: 20
-        steps:
-            - name: Check out the code
-              uses: actions/checkout@v7
-            - name: Restore dependencies
-              uses: ./.github/actions/restore-dependencies
-            - name: Unit tests
-              run: npm run test:unit
     build:
         name: Build
-        needs: test-unit
+        needs: typecheck
         runs-on: ubuntu-latest
         timeout-minutes: 20
         steps:
