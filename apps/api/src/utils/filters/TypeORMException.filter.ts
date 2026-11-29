@@ -8,7 +8,6 @@ import {
     HttpException,
     InternalServerErrorException
 } from '@nestjs/common';
-import * as Sentry from '@sentry/nestjs';
 import { Response } from 'express';
 import { QueryFailedError } from 'typeorm';
 
@@ -79,14 +78,6 @@ export default class TypeORMExceptionFilter implements ExceptionFilter {
         const httpException = translation
             ? new translation.exception(translation.defaultMessage)
             : new InternalServerErrorException('An unexpected database error occurred.');
-
-        // Only unmapped errors go to Sentry; mapped 4xx codes are user-actionable noise.
-        if (!translation) {
-            Sentry.captureException(exception, {
-                tags: { sqlstate: code ?? 'unknown' },
-                extra: { detail: driverError?.detail }
-            });
-        }
 
         const response = host.switchToHttp().getResponse<Response>();
         response.status(httpException.getStatus()).json(httpException.getResponse());
