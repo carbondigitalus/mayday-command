@@ -44,7 +44,6 @@ coverage
 
 # Custom Sections
 .env*
-package-lock.json
 
 # Cached Files
 .cache/
