@@ -1,22 +1,29 @@
 // NPM Modules
 import { Alert, Button, Form, Input, Select, SelectItem } from '@heroui/react';
-import { organizationMembersSchema } from '@mayday-command/utils/schema/OrganizationMembers.schema';
-import { flattenZodError } from '@mayday-command/utils/schema/shared/ZodErrorFormatter';
 import axios from 'axios';
 import * as React from 'react';
 
-// Custom Modules
-import AccessDTO from '@mayday-command/utils/dtos/Access.dto';
+// Shared Modules
+import { accountRoleDetails } from '@mayday-command/utils/constants/roles.constants';
+import AccountDTO from '@mayday-command/utils/dtos/Account.dto';
 import InvitationDTO from '@mayday-command/utils/dtos/Invitation.dto';
-import ModuleDTO from '@mayday-command/utils/dtos/Module.dto';
-import RoleDTO from '@mayday-command/utils/dtos/Role.dto';
+import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
+import {
+    OrganizationMembers,
+    organizationMembersSchema
+} from '@mayday-command/utils/schema/OrganizationMembers.schema';
+import { flattenZodError } from '@mayday-command/utils/schema/shared/ZodErrorFormatter';
 
+/** The roles someone can be invited to in an organization. */
+const organizationRoles: AccountRole[] = [AccountRole.OrganizationAdmin, AccountRole.OrganizationMember];
+
+/** The organization whose members are managed. */
 interface PageProps {
     organizationID: string;
 }
 
+/** The member and invitation lists, and each request's loading and error state. */
 interface PageState {
-    accessList: AccessDTO[];
     cancelingID: string | null;
     errorMessage: string;
     fieldErrors: Record<string, string>;
@@ -27,19 +34,17 @@ interface PageState {
     isInviting: boolean;
     isLoading: boolean;
     isLoadingInvitations: boolean;
-    revokingID: string | null;
-    roleOptions: RoleDTO[];
+    memberList: AccountDTO[];
+    removingID: string | null;
 }
 
-/** Lists every active Access grant on `organizationID`, lets an
- * organization:admin revoke one, invite someone to a role on this
- * organization, and manage the resulting pending invitations. */
+/** Lists `organizationID`'s members, lets an organization admin remove one, invite someone as an organization admin
+ * or member, and cancel the resulting pending invitations. */
 export default class OrganizationMembersForm extends React.Component<PageProps, PageState> {
     constructor(props: PageProps) {
         super(props);
 
         this.state = {
-            accessList: [],
             cancelingID: null,
             errorMessage: '',
             fieldErrors: {},
@@ -50,42 +55,118 @@ export default class OrganizationMembersForm extends React.Component<PageProps, 
             isInviting: false,
             isLoading: true,
             isLoadingInvitations: true,
-            revokingID: null,
-            roleOptions: []
+            memberList: [],
+            removingID: null
         };
 
-        this.handleRevokeClick = this.handleRevokeClick.bind(this);
         this.handleCancelInvitationClick = this.handleCancelInvitationClick.bind(this);
+        this.handleRemoveClick = this.handleRemoveClick.bind(this);
     }
 
     componentDidMount(): void {
         this.onLoadMemberList();
         this.onLoadPendingInvitationList();
-        this.onLoadRoleOptions();
     }
 
+    /** Cancels the pending invitation with `invitationID`, and drops it from the list. */
+    private async handleCancelInvitationClick(invitationID: string) {
+        this.setState({ cancelingID: invitationID });
+
+        return await axios({
+            method: 'post',
+            url: `${process.env.NEXT_PUBLIC_API_URL}/invitation/${invitationID}/revoke`,
+            withCredentials: true
+        })
+            .then(() => {
+                this.setState((prevState) => ({
+                    cancelingID: null,
+                    invitationList: prevState.invitationList.filter((invitation) => invitation.id !== invitationID)
+                }));
+            })
+            .catch((error) => {
+                this.setState({
+                    cancelingID: null,
+                    invitationErrorMessage: error.response?.data?.message ?? 'Unable to cancel that invitation.',
+                    isInvitationError: true
+                });
+                console.log('Error Received:\n', error);
+            });
+    }
+
+    /** Invites `data.invitedEmail` to the organization with `data.role`, then reloads the pending invitations. */
+    private async handleInviteSubmit(data: OrganizationMembers) {
+        this.setState({ isInvitationError: false, isInviting: true });
+
+        return await axios({
+            method: 'post',
+            url: `${process.env.NEXT_PUBLIC_API_URL}/invitation/organization/${this.props.organizationID}`,
+            data,
+            withCredentials: true
+        })
+            .then(() => {
+                this.setState({ isInviting: false });
+                this.onLoadPendingInvitationList();
+            })
+            .catch((error) => {
+                this.setState({
+                    invitationErrorMessage: error.response?.data?.message ?? 'Unable to send that invitation.',
+                    isInvitationError: true,
+                    isInviting: false
+                });
+                console.log('Error Received:\n', error);
+            });
+    }
+
+    /** Removes the member with `accountID` from the organization, and drops them from the list. The API refuses to
+     * remove the organization's last admin. */
+    private async handleRemoveClick(accountID: string) {
+        this.setState({ removingID: accountID });
+
+        return await axios({
+            method: 'delete',
+            url: `${process.env.NEXT_PUBLIC_API_URL}/organization/${this.props.organizationID}/member/${accountID}`,
+            withCredentials: true
+        })
+            .then(() => {
+                this.setState((prevState) => ({
+                    memberList: prevState.memberList.filter((member) => member.id !== accountID),
+                    removingID: null
+                }));
+            })
+            .catch((error) => {
+                this.setState({
+                    errorMessage: error.response?.data?.message ?? 'Unable to remove that member.',
+                    isError: true,
+                    removingID: null
+                });
+                console.log('Error Received:\n', error);
+            });
+    }
+
+    /** Loads the organization's members, with their roles. */
     private async onLoadMemberList() {
         return await axios({
             method: 'get',
-            url: `${process.env.NEXT_PUBLIC_API_URL}/access/organization/${this.props.organizationID}`,
+            url: `${process.env.NEXT_PUBLIC_API_URL}/organization/${this.props.organizationID}/member`,
             withCredentials: true
         })
             .then((res) => {
                 this.setState({
-                    accessList: res.data.data,
-                    isLoading: false
+                    isLoading: false,
+                    memberList: res.data.data
                 });
             })
             .catch((error) => {
                 this.setState({
-                    isError: true,
                     errorMessage: error.response?.data?.message ?? 'Unable to load members.',
+                    isError: true,
                     isLoading: false
                 });
                 console.log('Error Received:\n', error);
             });
     }
 
+    /** Loads the organization's pending invitations. */
     private async onLoadPendingInvitationList() {
         return await axios({
             method: 'get',
@@ -100,100 +181,9 @@ export default class OrganizationMembersForm extends React.Component<PageProps, 
             })
             .catch((error) => {
                 this.setState({
-                    isInvitationError: true,
                     invitationErrorMessage: error.response?.data?.message ?? 'Unable to load pending invitations.',
+                    isInvitationError: true,
                     isLoadingInvitations: false
-                });
-                console.log('Error Received:\n', error);
-            });
-    }
-
-    /** The role options for the invite form are the `organization` module's
-     * roles (admin/editor/contributor) — the only ones relevant here. */
-    private async onLoadRoleOptions() {
-        return await axios({
-            method: 'get',
-            url: `${process.env.NEXT_PUBLIC_API_URL}/role/module`,
-            withCredentials: true
-        })
-            .then((res) => {
-                const modules: ModuleDTO[] = res.data.data;
-                const organizationModule = modules.find((moduleItem) => moduleItem.key === 'organization');
-                this.setState({
-                    roleOptions: organizationModule?.roleList ?? []
-                });
-            })
-            .catch((error) => {
-                console.log('Error Received:\n', error);
-            });
-    }
-
-    private async handleInviteSubmit(data: { invitedEmail: string; roleID: string }) {
-        this.setState({ isInviting: true, isInvitationError: false });
-
-        return await axios({
-            method: 'post',
-            url: `${process.env.NEXT_PUBLIC_API_URL}/invitation/organization/${this.props.organizationID}`,
-            data,
-            withCredentials: true
-        })
-            .then(() => {
-                this.setState({ isInviting: false });
-                this.onLoadPendingInvitationList();
-            })
-            .catch((error) => {
-                this.setState({
-                    isInvitationError: true,
-                    invitationErrorMessage: error.response?.data?.message ?? 'Unable to send that invitation.',
-                    isInviting: false
-                });
-                console.log('Error Received:\n', error);
-            });
-    }
-
-    private async handleRevokeClick(accessID: string) {
-        this.setState({ revokingID: accessID });
-
-        return await axios({
-            method: 'delete',
-            url: `${process.env.NEXT_PUBLIC_API_URL}/access/${accessID}`,
-            withCredentials: true
-        })
-            .then(() => {
-                this.setState((prevState) => ({
-                    accessList: prevState.accessList.filter((access) => access.id !== accessID),
-                    revokingID: null
-                }));
-            })
-            .catch((error) => {
-                this.setState({
-                    isError: true,
-                    errorMessage: error.response?.data?.message ?? 'Unable to revoke that member.',
-                    revokingID: null
-                });
-                console.log('Error Received:\n', error);
-            });
-    }
-
-    private async handleCancelInvitationClick(invitationID: string) {
-        this.setState({ cancelingID: invitationID });
-
-        return await axios({
-            method: 'post',
-            url: `${process.env.NEXT_PUBLIC_API_URL}/invitation/${invitationID}/revoke`,
-            withCredentials: true
-        })
-            .then(() => {
-                this.setState((prevState) => ({
-                    invitationList: prevState.invitationList.filter((invitation) => invitation.id !== invitationID),
-                    cancelingID: null
-                }));
-            })
-            .catch((error) => {
-                this.setState({
-                    isInvitationError: true,
-                    invitationErrorMessage: error.response?.data?.message ?? 'Unable to cancel that invitation.',
-                    cancelingID: null
                 });
                 console.log('Error Received:\n', error);
             });
@@ -235,7 +225,7 @@ export default class OrganizationMembersForm extends React.Component<PageProps, 
                         const rawFormData = new FormData(event.currentTarget);
                         const result = organizationMembersSchema.safeParse({
                             invitedEmail: String(rawFormData.get('invitedEmail') ?? ''),
-                            roleID: String(rawFormData.get('roleID') ?? '')
+                            role: String(rawFormData.get('role') ?? '')
                         });
 
                         if (!result.success) {
@@ -266,15 +256,15 @@ export default class OrganizationMembersForm extends React.Component<PageProps, 
                         classNames={{
                             label: 'font-bold text-greenDarkest! text-md'
                         }}
-                        errorMessage={this.state.fieldErrors.roleID}
-                        isInvalid={Boolean(this.state.fieldErrors.roleID)}
+                        errorMessage={this.state.fieldErrors.role}
+                        isInvalid={Boolean(this.state.fieldErrors.role)}
                         label='Role'
                         labelPlacement='outside'
-                        name='roleID'
+                        name='role'
                         placeholder='Select a role'
                     >
-                        {this.state.roleOptions.map((role) => (
-                            <SelectItem key={role.id}>{role.label}</SelectItem>
+                        {organizationRoles.map((role) => (
+                            <SelectItem key={role}>{accountRoleDetails[role].label}</SelectItem>
                         ))}
                     </Select>
                     <Button
@@ -290,28 +280,30 @@ export default class OrganizationMembersForm extends React.Component<PageProps, 
 
                 {this.state.isLoading && <p>Loading members...</p>}
 
-                {!this.state.isLoading && this.state.accessList.length === 0 && <p>No members yet.</p>}
+                {!this.state.isLoading && this.state.memberList.length === 0 && <p>No members yet.</p>}
 
-                {!this.state.isLoading && this.state.accessList.length > 0 && (
+                {!this.state.isLoading && this.state.memberList.length > 0 && (
                     <div className='flex flex-col gap-4 mb-8'>
-                        {this.state.accessList.map((access) => (
+                        {this.state.memberList.map((member) => (
                             <div
-                                key={access.id}
+                                key={member.id}
                                 className='bg-gray-50 border border-gray-200 rounded-lg flex gap-4 items-center justify-between p-4'
                             >
                                 <div className='min-w-0 wrap-break-word'>
                                     <p className='font-bold text-greenDarkest'>
-                                        {access.account?.firstName} {access.account?.lastName}
+                                        {member.firstName} {member.lastName}
                                     </p>
-                                    <p className='text-gray-600 text-sm'>{access.account?.email}</p>
-                                    <p className='text-gray-600 text-sm'>{access.role?.label}</p>
+                                    <p className='text-gray-600 text-sm'>{member.email}</p>
+                                    <p className='text-gray-600 text-sm'>
+                                        {member.role ? accountRoleDetails[member.role].label : ''}
+                                    </p>
                                 </div>
                                 <Button
                                     className='bg-red-600 hover:bg-red-700 font-bold shrink-0 text-white uppercase'
-                                    isLoading={this.state.revokingID === access.id}
-                                    onPress={() => this.handleRevokeClick(access.id)}
+                                    isLoading={this.state.removingID === member.id}
+                                    onPress={() => this.handleRemoveClick(member.id)}
                                 >
-                                    Revoke
+                                    Remove
                                 </Button>
                             </div>
                         ))}
@@ -335,7 +327,9 @@ export default class OrganizationMembersForm extends React.Component<PageProps, 
                             >
                                 <div className='min-w-0 wrap-break-word'>
                                     <p className='font-bold text-greenDarkest'>{invitation.invitedEmail}</p>
-                                    <p className='text-gray-600 text-sm'>{invitation.role?.label}</p>
+                                    <p className='text-gray-600 text-sm'>
+                                        {invitation.role ? accountRoleDetails[invitation.role].label : ''}
+                                    </p>
                                 </div>
                                 <Button
                                     className='bg-red-600 hover:bg-red-700 font-bold shrink-0 text-white uppercase'

@@ -92,23 +92,13 @@ const organization = { id: 'org-1', name: 'Acme Org' };
 const buildRouter = (id = 'org-1') => ({ query: { id } }) as any;
 
 const adminAccount = {
-    accessList: [
-        {
-            status: 'active',
-            role: { name: 'admin', module: { key: 'organization' } },
-            organization: { id: 'org-1' }
-        }
-    ]
+    organizationList: [{ id: 'org-1' }],
+    role: 'organization:admin'
 } as any;
 
 const nonAdminAccount = {
-    accessList: [
-        {
-            status: 'active',
-            role: { name: 'contributor', module: { key: 'organization' } },
-            organization: { id: 'org-1' }
-        }
-    ]
+    organizationList: [{ id: 'org-1' }],
+    role: 'organization:member'
 } as any;
 
 describe('OrganizationSinglePage', () => {
@@ -215,7 +205,7 @@ describe('OrganizationSinglePage', () => {
 
         it('shows the logo upload form and the current logo preview for an org:admin', async () => {
             mockedAxios.mockResolvedValue({
-                data: { data: { ...organization, logo: 'organization-logo-org-1.png' } }
+                data: { data: { ...organization, logo: { id: 'asset-1', fileName: 'acme.png' } } }
             });
 
             await act(async () => {
@@ -229,7 +219,7 @@ describe('OrganizationSinglePage', () => {
             expect(screen.getByTestId('organization-logo-form')).toBeTruthy();
             expect(screen.getByAltText('Acme Org Logo')).toHaveAttribute(
                 'src',
-                `${process.env.NEXT_PUBLIC_STORAGE_URL_UPLOADS}/organization-logo-org-1.png`
+                `${process.env.NEXT_PUBLIC_API_URL}/asset/asset-1`
             );
             expect(screen.getByAltText('Acme Org Logo')).toHaveClass('border', 'border-greenDarkest');
         });
@@ -245,15 +235,12 @@ describe('OrganizationSinglePage', () => {
                 );
             });
 
-            expect(screen.getByAltText('Acme Org Logo')).toHaveAttribute(
-                'src',
-                `${process.env.NEXT_PUBLIC_STORAGE_URL_UPLOADS}/default-logo.png`
-            );
+            expect(screen.getByAltText('Acme Org Logo')).toHaveAttribute('src', '/img/logo/icon-black.png');
         });
 
         it('shows only the preview, with no upload form, for a non-admin', async () => {
             mockedAxios.mockResolvedValue({
-                data: { data: { ...organization, logo: 'organization-logo-org-1.png' } }
+                data: { data: { ...organization, logo: { id: 'asset-1', fileName: 'acme.png' } } }
             });
 
             await act(async () => {

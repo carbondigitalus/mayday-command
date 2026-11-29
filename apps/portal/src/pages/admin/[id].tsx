@@ -5,55 +5,46 @@ import { withRouter } from 'next/router';
 import type { NextRouter } from 'next/router';
 import * as React from 'react';
 
+// Shared Modules
+import { accountRoleDetails } from '@mayday-command/utils/constants/roles.constants';
+import AccountDTO from '@mayday-command/utils/dtos/Account.dto';
+
 // Custom Modules
 import { PortalTemplate } from 'components/templates';
-import { AccountVerificationForm } from 'components/molecules/forms';
-import AccessDTO from '@mayday-command/utils/dtos/Access.dto';
-import AccountDTO from '@mayday-command/utils/dtos/Account.dto';
-import AccessStatus from '@mayday-command/utils/enums/AccessStatus.enum';
-import VerificationType from '@mayday-command/utils/enums/VerificationType.enum';
 
+/** The router, for the account ID in the URL. */
 interface PageProps {
     router: NextRouter;
 }
 
+/** The account, and the loading, error and activation-toggle state. */
 interface PageState {
     account: AccountDTO | null;
-    accessErrorMessage: string;
-    accessList: AccessDTO[];
     errorMessage: string;
-    isAccessError: boolean;
     isError: boolean;
-    isTogglingActive: boolean;
-    isLoadingAccess: boolean;
     isLoadingAccount: boolean;
+    isTogglingActive: boolean;
 }
 
-/** platform:admin-only detail view of a single account — the operational
- * replacement for querying the database directly. */
+/** platform:admin-only detail view of a single account — the operational replacement for querying the database
+ * directly. Shows the account's role and organizations, and can deactivate or reactivate it. */
 class AdminAccountDetailPage extends React.Component<PageProps, PageState> {
     constructor(props: PageProps) {
         super(props);
 
         this.state = {
             account: null,
-            accessErrorMessage: '',
-            accessList: [],
             errorMessage: '',
-            isAccessError: false,
             isError: false,
-            isTogglingActive: false,
-            isLoadingAccess: true,
-            isLoadingAccount: true
+            isLoadingAccount: true,
+            isTogglingActive: false
         };
 
         this.handleToggleActiveClick = this.handleToggleActiveClick.bind(this);
-        this.handleVerificationUpdated = this.handleVerificationUpdated.bind(this);
     }
 
     componentDidMount(): void {
         this.onLoadAccount();
-        this.onLoadAccessList();
     }
 
     /** This page has no `getStaticProps`/`getServerSideProps`, so on a hard
@@ -63,7 +54,6 @@ class AdminAccountDetailPage extends React.Component<PageProps, PageState> {
     componentDidUpdate(previousProps: PageProps): void {
         if (previousProps.router.query.id !== this.props.router.query.id) {
             this.onLoadAccount();
-            this.onLoadAccessList();
         }
     }
 
@@ -89,29 +79,6 @@ class AdminAccountDetailPage extends React.Component<PageProps, PageState> {
                     isError: true,
                     errorMessage: error.response?.data?.message ?? 'Unable to load this account.',
                     isLoadingAccount: false
-                });
-                console.log('Error Received:\n', error);
-            });
-    }
-
-    private async onLoadAccessList() {
-        if (!this.accountID) {
-            return;
-        }
-
-        return await axios({
-            method: 'get',
-            url: `${process.env.NEXT_PUBLIC_API_URL}/access/account/${this.accountID}`,
-            withCredentials: true
-        })
-            .then((res) => {
-                this.setState({ accessList: res.data.data, isLoadingAccess: false });
-            })
-            .catch((error) => {
-                this.setState({
-                    isAccessError: true,
-                    accessErrorMessage: error.response?.data?.message ?? 'Unable to load roles for this account.',
-                    isLoadingAccess: false
                 });
                 console.log('Error Received:\n', error);
             });
@@ -145,13 +112,8 @@ class AdminAccountDetailPage extends React.Component<PageProps, PageState> {
             });
     }
 
-    private handleVerificationUpdated(account: AccountDTO) {
-        this.setState({ account });
-    }
-
     render() {
-        const { account, accessList, isError, errorMessage, isAccessError, accessErrorMessage, isLoadingAccount } =
-            this.state;
+        const { account, errorMessage, isError, isLoadingAccount } = this.state;
 
         return (
             <PortalTemplate pageTitle='User Administration'>
@@ -194,12 +156,8 @@ class AdminAccountDetailPage extends React.Component<PageProps, PageState> {
 
                             <div className='flex flex-wrap gap-6 mb-8'>
                                 <div>
-                                    <p className='font-bold text-greenDarkest text-sm uppercase'>Account Type</p>
-                                    <p>{account.accountType}</p>
-                                </div>
-                                <div>
-                                    <p className='font-bold text-greenDarkest text-sm uppercase'>Account Status</p>
-                                    <p>{account.accountStatus}</p>
+                                    <p className='font-bold text-greenDarkest text-sm uppercase'>Role</p>
+                                    <p>{account.role ? accountRoleDetails[account.role].label : 'No role'}</p>
                                 </div>
                                 <div>
                                     <p className='font-bold text-greenDarkest text-sm uppercase'>Active</p>
@@ -209,60 +167,20 @@ class AdminAccountDetailPage extends React.Component<PageProps, PageState> {
                                 </div>
                             </div>
 
-                            <h3 className='font-bold mb-3 text-greenDarkest text-lg'>Verification</h3>
+                            <h3 className='font-bold mb-3 text-greenDarkest text-lg'>Organizations</h3>
 
-                            <div className='flex flex-col gap-4 mb-8'>
-                                <AccountVerificationForm
-                                    accountID={this.accountID}
-                                    type={VerificationType.Veteran}
-                                    record={account.verifications?.veteran}
-                                    onUpdated={this.handleVerificationUpdated}
-                                />
-                                <AccountVerificationForm
-                                    accountID={this.accountID}
-                                    type={VerificationType.Dependent}
-                                    record={account.verifications?.dependent}
-                                    onUpdated={this.handleVerificationUpdated}
-                                />
-                            </div>
-
-                            <h3 className='font-bold mb-3 text-greenDarkest text-lg'>
-                                Roles &amp; Organization Access
-                            </h3>
-
-                            {isAccessError && (
-                                <Alert
-                                    color='danger'
-                                    variant='faded'
-                                    title='Error Received'
-                                    description={accessErrorMessage}
-                                    role='alert'
-                                    aria-live='assertive'
-                                    className='mb-4'
-                                />
+                            {(account.organizationList ?? []).length === 0 && (
+                                <p>This account does not belong to any organizations.</p>
                             )}
 
-                            {this.state.isLoadingAccess && <p>Loading roles...</p>}
-
-                            {!this.state.isLoadingAccess && accessList.length === 0 && (
-                                <p>This account has no additional roles.</p>
-                            )}
-
-                            {!this.state.isLoadingAccess && accessList.length > 0 && (
+                            {(account.organizationList ?? []).length > 0 && (
                                 <div className='flex flex-col gap-4'>
-                                    {accessList.map((access) => (
+                                    {(account.organizationList ?? []).map((organization) => (
                                         <div
-                                            key={access.id}
+                                            key={organization.id}
                                             className='bg-gray-50 border border-gray-200 rounded-lg p-4'
                                         >
-                                            <p className='font-bold text-greenDarkest'>
-                                                {access.role?.module?.key}:{access.role?.name}
-                                            </p>
-                                            <p className='text-gray-600 text-sm'>
-                                                {access.status === AccessStatus.Pending ? 'Pending Approval' : 'Active'}
-                                                {' · '}
-                                                {access.organization?.name ?? 'Platform-wide'}
-                                            </p>
+                                            <p className='font-bold text-greenDarkest'>{organization.name}</p>
                                         </div>
                                     ))}
                                 </div>

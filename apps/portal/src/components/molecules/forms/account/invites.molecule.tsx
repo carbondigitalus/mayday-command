@@ -6,6 +6,7 @@ import * as React from 'react';
 // Custom Modules
 import AccountContext from 'utils/context/account.context';
 import InvitationDTO from '@mayday-command/utils/dtos/Invitation.dto';
+import { accountRoleDetails } from '@mayday-command/utils/constants/roles.constants';
 
 interface PageState {
     errorMessage: string;
@@ -140,7 +141,7 @@ export default class AccountInvitesForm extends React.Component<Record<string, n
                                     {invitation.organization?.name ?? 'Platform-wide'}
                                 </p>
                                 <p className='text-gray-600 text-sm'>
-                                    {invitation.role?.label}
+                                    {invitation.role ? accountRoleDetails[invitation.role].label : ''}
                                     {invitation.invitedBy
                                         ? ` · Invited by ${invitation.invitedBy.firstName} ${invitation.invitedBy.lastName}`
                                         : ''}

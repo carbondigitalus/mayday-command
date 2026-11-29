@@ -6,7 +6,7 @@ interface PageProps {
     bgColor?: string;
     opacity?: number;
     showSpinner: boolean;
-    /** Optional size in pixels */
+    /** Optional logo width in pixels */
     size?: number;
 }
 
@@ -36,10 +36,10 @@ export default class Spinner extends React.Component<PageProps> {
                 style={{ opacity: opacity }}
             >
                 <img
-                    src='/img/logo/icon-light.svg'
+                    src='/img/logo/logo-horizontal-white.png'
                     alt='Loading...'
                     className='animate-pulse'
-                    style={{ height: size, width: size }}
+                    style={{ height: 'auto', width: size }}
                 />
                 <p className='font-bold text-3xl text-white'>Loading...</p>
             </div>

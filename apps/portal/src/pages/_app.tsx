@@ -42,9 +42,6 @@ export default class App extends React.Component<AppProps, State> {
         if (process.env.NODE_ENV === 'development') {
             console.log('NODE_ENV', process.env.NODE_ENV);
             console.log('NEXT_PUBLIC_API_URL', process.env.NEXT_PUBLIC_API_URL);
-            console.log('NEXT_PUBLIC_STORAGE_URL_FILES', process.env.NEXT_PUBLIC_STORAGE_URL_FILES);
-            console.log('NEXT_PUBLIC_STORAGE_URL_UPLOADS', process.env.NEXT_PUBLIC_STORAGE_URL_UPLOADS);
-            console.log('NEXT_PUBLIC_STORAGE_URL_WIDGET', process.env.NEXT_PUBLIC_STORAGE_URL_WIDGET);
         }
     }
 

@@ -75,7 +75,7 @@ describe('EmailStep', () => {
     beforeEach(() => {
         jest.clearAllMocks();
         jest.useFakeTimers();
-        process.env.NEXT_PUBLIC_API_URL = 'https://api.veterandb.com';
+        process.env.NEXT_PUBLIC_API_URL = 'https://api.example.test';
         mockedAxios.mockResolvedValue(challenge());
     });
 
@@ -96,7 +96,7 @@ describe('EmailStep', () => {
 
             expect(mockedAxios).toHaveBeenCalledWith({
                 method: 'post',
-                url: 'https://api.veterandb.com/verification/email/request',
+                url: 'https://api.example.test/verification/email/request',
                 withCredentials: true
             });
             expect(props.onBusyChange).toHaveBeenNthCalledWith(1, true);
@@ -157,7 +157,7 @@ describe('EmailStep', () => {
 
             expect(mockedAxios).toHaveBeenLastCalledWith({
                 method: 'post',
-                url: 'https://api.veterandb.com/verification/email/confirm',
+                url: 'https://api.example.test/verification/email/confirm',
                 data: { emailVerificationToken: 'verify-token', oneTimePasscode: '123456' }
             });
             expect(props.onStepComplete).toHaveBeenCalledTimes(1);
@@ -189,7 +189,7 @@ describe('EmailStep', () => {
 
             expect(mockedAxios).toHaveBeenLastCalledWith({
                 method: 'post',
-                url: 'https://api.veterandb.com/verification/email/resend',
+                url: 'https://api.example.test/verification/email/resend',
                 data: { emailVerificationToken: 'verify-token' }
             });
             expect(screen.getByText('Code Sent')).toBeTruthy();

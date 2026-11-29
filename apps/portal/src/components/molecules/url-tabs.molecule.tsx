@@ -5,7 +5,9 @@ import { withRouter } from 'next/router';
 import type { NextRouter } from 'next/router';
 import * as React from 'react';
 
-interface ComponentProps extends Omit<TabsProps, 'children' | 'onSelectionChange' | 'selectedKey'> {
+/** HeroUI's `Tabs` props, less the ones this component sets itself. `key` is left out too: React never passes it to a
+ * component, so forwarding it would only clash with React's own `key` type. */
+interface ComponentProps extends Omit<TabsProps, 'children' | 'key' | 'onSelectionChange' | 'selectedKey'> {
     /** The `Tab` elements, each with a `key`. Only static children are supported, not HeroUI's render-function form. */
     children: React.ReactNode;
     /** Name of the URL query parameter that holds the selected tab. */
@@ -87,10 +89,7 @@ class URLTabs extends React.Component<ComponentProps> {
         return (
             <div className={this.props.router.isReady ? 'contents' : 'invisible'}>
                 <HeroUIProvider navigate={this.handleNavigate}>
-                    <Tabs
-                        {...(tabsProps as Omit<TabsProps, 'onSelectionChange' | 'selectedKey'>)}
-                        selectedKey={this.selectedKey}
-                    >
+                    <Tabs {...tabsProps} selectedKey={this.selectedKey}>
                         {this.tabs}
                     </Tabs>
                 </HeroUIProvider>

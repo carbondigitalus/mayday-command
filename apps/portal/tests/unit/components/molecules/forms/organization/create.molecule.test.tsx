@@ -1,12 +1,18 @@
 // NPM Modules
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import axios from 'axios';
+import Router from 'next/router';
 import * as React from 'react';
 
 // Custom Modules
 import OrganizationCreateForm from '@/components/molecules/forms/organization/create.molecule';
 
 jest.mock('axios');
+jest.mock('next/router', () => ({
+    __esModule: true,
+    default: { push: jest.fn() }
+}));
+
 const mockedAxios = axios as unknown as jest.Mock;
 
 jest.mock('@heroui/react', () => ({
@@ -148,6 +154,7 @@ describe('OrganizationCreateForm', () => {
             });
 
             expect(screen.queryByRole('alert')).toBeNull();
+            expect(Router.push).toHaveBeenCalledWith('/organization');
 
             jest.useRealTimers();
         });

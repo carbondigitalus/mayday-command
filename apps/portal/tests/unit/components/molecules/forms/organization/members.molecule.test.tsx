@@ -48,24 +48,20 @@ jest.mock('@heroui/react', () => ({
     SelectItem: ({ children }: any) => <>{children}</>
 }));
 
-const accessList = [
+const memberList = [
     {
-        id: 'access-1',
-        account: {
-            firstName: 'Jane',
-            lastName: 'Doe',
-            email: 'jane@mayday-command.com'
-        },
-        role: { label: 'Organization Editor' }
+        id: 'acc-1',
+        firstName: 'Jane',
+        lastName: 'Doe',
+        email: 'jane@mayday-command.com',
+        role: 'organization:member'
     },
     {
-        id: 'access-2',
-        account: {
-            firstName: 'John',
-            lastName: 'Smith',
-            email: 'john@mayday-command.com'
-        },
-        role: { label: 'Organization Admin' }
+        id: 'acc-2',
+        firstName: 'John',
+        lastName: 'Smith',
+        email: 'john@mayday-command.com',
+        role: 'organization:admin'
     }
 ];
 
@@ -73,41 +69,24 @@ const invitationList = [
     {
         id: 'invite-1',
         invitedEmail: 'pending1@mayday-command.com',
-        role: { label: 'Organization Editor' }
+        role: 'organization:member'
     },
     {
         id: 'invite-2',
         invitedEmail: 'pending2@mayday-command.com',
-        role: { label: 'Organization Admin' }
+        role: 'organization:admin'
     }
 ];
 
-const roleModules = [
-    {
-        key: 'organization',
-        roleList: [
-            { id: 'role-admin', label: 'Organization Admin' },
-            { id: 'role-editor', label: 'Organization Editor' }
-        ]
-    },
-    {
-        key: 'blog',
-        roleList: [{ id: 'role-blog', label: 'Blog Contributor' }]
-    }
-];
-
-/** Routes the three concurrent GETs fired on mount by URL, since they all
- * share the same mocked axios function and settle in no guaranteed order. */
+/** Routes the two concurrent GETs fired on mount by URL, since they share the same mocked axios function and settle
+ * in no guaranteed order. */
 function mockDefaultResponses() {
     mockedAxios.mockImplementation((config: any) => {
-        if (config.method === 'get' && config.url.includes('/access/organization/')) {
-            return Promise.resolve({ data: { data: accessList } });
+        if (config.method === 'get' && config.url.endsWith('/member')) {
+            return Promise.resolve({ data: { data: memberList } });
         }
         if (config.method === 'get' && config.url.includes('/invitation/organization/')) {
             return Promise.resolve({ data: { data: invitationList } });
-        }
-        if (config.method === 'get' && config.url.includes('/role/module')) {
-            return Promise.resolve({ data: { data: roleModules } });
         }
         return Promise.resolve({ data: {} });
     });
@@ -127,7 +106,7 @@ describe('OrganizationMembersForm', () => {
             expect(screen.getByText('Loading members...')).toBeTruthy();
         });
 
-        it('fetches members, pending invitations, and role options for the given organization', async () => {
+        it('fetches members and pending invitations for the given organization', async () => {
             mockDefaultResponses();
 
             await act(async () => {
@@ -136,17 +115,12 @@ describe('OrganizationMembersForm', () => {
 
             expect(mockedAxios).toHaveBeenCalledWith({
                 method: 'get',
-                url: `${process.env.NEXT_PUBLIC_API_URL}/access/organization/org-1`,
+                url: `${process.env.NEXT_PUBLIC_API_URL}/organization/org-1/member`,
                 withCredentials: true
             });
             expect(mockedAxios).toHaveBeenCalledWith({
                 method: 'get',
                 url: `${process.env.NEXT_PUBLIC_API_URL}/invitation/organization/org-1`,
-                withCredentials: true
-            });
-            expect(mockedAxios).toHaveBeenCalledWith({
-                method: 'get',
-                url: `${process.env.NEXT_PUBLIC_API_URL}/role/module`,
                 withCredentials: true
             });
         });
@@ -165,7 +139,7 @@ describe('OrganizationMembersForm', () => {
 
         it('shows an empty state when there are no members', async () => {
             mockedAxios.mockImplementation((config: any) => {
-                if (config.method === 'get' && config.url.includes('/access/organization/')) {
+                if (config.method === 'get' && config.url.endsWith('/member')) {
                     return Promise.resolve({ data: { data: [] } });
                 }
                 return Promise.resolve({ data: { data: [] } });
@@ -180,7 +154,7 @@ describe('OrganizationMembersForm', () => {
 
         it('shows an error message when the member fetch fails', async () => {
             mockedAxios.mockImplementation((config: any) => {
-                if (config.method === 'get' && config.url.includes('/access/organization/')) {
+                if (config.method === 'get' && config.url.endsWith('/member')) {
                     return Promise.reject({
                         response: { data: { message: 'Forbidden.' } }
                     });
@@ -197,7 +171,7 @@ describe('OrganizationMembersForm', () => {
 
         it('shows a default error message when the member fetch failure carries no response', async () => {
             mockedAxios.mockImplementation((config: any) => {
-                if (config.method === 'get' && config.url.includes('/access/organization/')) {
+                if (config.method === 'get' && config.url.endsWith('/member')) {
                     return Promise.reject(new Error('Network Error'));
                 }
                 return Promise.resolve({ data: { data: [] } });
@@ -210,7 +184,7 @@ describe('OrganizationMembersForm', () => {
             expect(screen.getByText('Unable to load members.')).toBeTruthy();
         });
 
-        it('populates the role select with the organization module roles only', async () => {
+        it('offers only the organization roles, by name', async () => {
             mockDefaultResponses();
 
             await act(async () => {
@@ -218,8 +192,19 @@ describe('OrganizationMembersForm', () => {
             });
 
             expect(screen.getByRole('option', { name: 'Organization Admin' })).toBeTruthy();
-            expect(screen.getByRole('option', { name: 'Organization Editor' })).toBeTruthy();
-            expect(screen.queryByText('Blog Contributor')).toBeNull();
+            expect(screen.getByRole('option', { name: 'Organization Member' })).toBeTruthy();
+            expect(screen.queryByRole('option', { name: 'Platform Admin' })).toBeNull();
+        });
+
+        it("shows each member's and invitation's role by name, never the raw value", async () => {
+            mockDefaultResponses();
+
+            await act(async () => {
+                render(<OrganizationMembersForm organizationID='org-1' />);
+            });
+
+            expect(screen.queryByText('organization:member')).toBeNull();
+            expect(screen.getAllByText('Organization Member').length).toBeGreaterThan(1);
         });
 
         it('renders a row for each pending invitation', async () => {
@@ -279,25 +264,6 @@ describe('OrganizationMembersForm', () => {
 
             expect(screen.getByText('Unable to load pending invitations.')).toBeTruthy();
         });
-
-        it('logs an error without throwing when the role options fetch fails', async () => {
-            const consoleLogSpy = jest.spyOn(console, 'log').mockImplementation(() => undefined);
-
-            mockedAxios.mockImplementation((config: any) => {
-                if (config.method === 'get' && config.url.includes('/role/module')) {
-                    return Promise.reject(new Error('Network Error'));
-                }
-                return Promise.resolve({ data: { data: [] } });
-            });
-
-            await act(async () => {
-                render(<OrganizationMembersForm organizationID='org-1' />);
-            });
-
-            expect(consoleLogSpy).toHaveBeenCalledWith('Error Received:\n', expect.any(Error));
-
-            consoleLogSpy.mockRestore();
-        });
     });
 
     describe('handleInviteSubmit', () => {
@@ -312,7 +278,7 @@ describe('OrganizationMembersForm', () => {
                 target: { value: 'new-invite@mayday-command.com' }
             });
             fireEvent.change(screen.getByLabelText('Role'), {
-                target: { value: 'role-editor' }
+                target: { value: 'organization:member' }
             });
 
             await act(async () => {
@@ -324,7 +290,7 @@ describe('OrganizationMembersForm', () => {
                 url: `${process.env.NEXT_PUBLIC_API_URL}/invitation/organization/org-1`,
                 data: {
                     invitedEmail: 'new-invite@mayday-command.com',
-                    roleID: 'role-editor'
+                    role: 'organization:member'
                 },
                 withCredentials: true
             });
@@ -348,7 +314,7 @@ describe('OrganizationMembersForm', () => {
                 target: { value: 'new-invite@mayday-command.com' }
             });
             fireEvent.change(screen.getByLabelText('Role'), {
-                target: { value: 'role-editor' }
+                target: { value: 'organization:member' }
             });
 
             mockedAxios.mockImplementationOnce(() =>
@@ -375,7 +341,7 @@ describe('OrganizationMembersForm', () => {
                 target: { value: 'new-invite@mayday-command.com' }
             });
             fireEvent.change(screen.getByLabelText('Role'), {
-                target: { value: 'role-editor' }
+                target: { value: 'organization:member' }
             });
 
             mockedAxios.mockImplementationOnce(() => Promise.reject(new Error('Network Error')));
@@ -388,8 +354,8 @@ describe('OrganizationMembersForm', () => {
         });
     });
 
-    describe('handleRevokeClick', () => {
-        it('removes the member row on a successful revoke', async () => {
+    describe('handleRemoveClick', () => {
+        it('removes the member row on a successful removal', async () => {
             mockDefaultResponses();
 
             await act(async () => {
@@ -399,19 +365,19 @@ describe('OrganizationMembersForm', () => {
             mockedAxios.mockImplementationOnce(() => Promise.resolve({ statusText: 'OK' }));
 
             await act(async () => {
-                fireEvent.click(screen.getAllByRole('button', { name: 'Revoke' })[0]);
+                fireEvent.click(screen.getAllByRole('button', { name: 'Remove' })[0]);
             });
 
             expect(mockedAxios).toHaveBeenCalledWith({
                 method: 'delete',
-                url: `${process.env.NEXT_PUBLIC_API_URL}/access/access-1`,
+                url: `${process.env.NEXT_PUBLIC_API_URL}/organization/org-1/member/acc-1`,
                 withCredentials: true
             });
             expect(screen.queryByText('Jane Doe')).toBeNull();
             expect(screen.getByText('John Smith')).toBeTruthy();
         });
 
-        it('shows an error message when the revoke fails', async () => {
+        it('shows an error message when the removal fails', async () => {
             mockDefaultResponses();
 
             await act(async () => {
@@ -420,19 +386,19 @@ describe('OrganizationMembersForm', () => {
 
             mockedAxios.mockImplementationOnce(() =>
                 Promise.reject({
-                    response: { data: { message: 'Cannot revoke.' } }
+                    response: { data: { message: 'Cannot remove the last admin.' } }
                 })
             );
 
             await act(async () => {
-                fireEvent.click(screen.getAllByRole('button', { name: 'Revoke' })[0]);
+                fireEvent.click(screen.getAllByRole('button', { name: 'Remove' })[0]);
             });
 
-            expect(screen.getByText('Cannot revoke.')).toBeTruthy();
+            expect(screen.getByText('Cannot remove the last admin.')).toBeTruthy();
             expect(screen.getByText('Jane Doe')).toBeTruthy();
         });
 
-        it('shows a default error message when the revoke failure carries no response', async () => {
+        it('shows a default error message when the removal failure carries no response', async () => {
             mockDefaultResponses();
 
             await act(async () => {
@@ -442,10 +408,10 @@ describe('OrganizationMembersForm', () => {
             mockedAxios.mockImplementationOnce(() => Promise.reject(new Error('Network Error')));
 
             await act(async () => {
-                fireEvent.click(screen.getAllByRole('button', { name: 'Revoke' })[0]);
+                fireEvent.click(screen.getAllByRole('button', { name: 'Remove' })[0]);
             });
 
-            expect(screen.getByText('Unable to revoke that member.')).toBeTruthy();
+            expect(screen.getByText('Unable to remove that member.')).toBeTruthy();
         });
     });
 

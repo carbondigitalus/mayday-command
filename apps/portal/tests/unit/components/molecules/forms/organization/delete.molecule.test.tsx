@@ -1,6 +1,7 @@
 // NPM Modules
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import axios from 'axios';
+import Router from 'next/router';
 import * as React from 'react';
 
 // Custom Modules
@@ -8,6 +9,11 @@ import OrganizationDeleteForm from '@/components/molecules/forms/organization/de
 import OrganizationDTO from '@mayday-command/utils/dtos/Organization.dto';
 
 jest.mock('axios');
+jest.mock('next/router', () => ({
+    __esModule: true,
+    default: { push: jest.fn() }
+}));
+
 const mockedAxios = axios as unknown as jest.Mock;
 
 jest.mock('@heroui/react', () => ({
@@ -167,6 +173,7 @@ describe('OrganizationDeleteForm', () => {
             });
 
             expect(screen.queryByRole('alert')).toBeNull();
+            expect(Router.push).toHaveBeenCalledWith('/organization');
         });
 
         it('shows the error alert and calls onFormResponseReceived on failure', async () => {

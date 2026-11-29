@@ -1,20 +1,8 @@
-// Custom Modules
+// Shared Modules
 import AccountDTO from '@mayday-command/utils/dtos/Account.dto';
-import AccessStatus from '@mayday-command/utils/enums/AccessStatus.enum';
 import OrganizationDTO from '@mayday-command/utils/dtos/Organization.dto';
 
-/** Every distinct Organization `account` holds an active role on — any
- * organization-scoped role counts, not just admin. Deduped by id, since an
- * account could in principle hold more than one role on the same org. */
+/** Every organization `account` belongs to, whatever its role. Empty for no account, or one with no memberships. */
 export function getAccessibleOrganizations(account: AccountDTO | null | undefined): OrganizationDTO[] {
-    const accessList = account?.accessList ?? [];
-    const organizations = new Map<string, OrganizationDTO>();
-
-    for (const access of accessList) {
-        if (access.status === AccessStatus.Active && access.organization?.id) {
-            organizations.set(access.organization.id, access.organization);
-        }
-    }
-
-    return Array.from(organizations.values());
+    return account?.organizationList ?? [];
 }

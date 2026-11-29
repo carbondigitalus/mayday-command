@@ -59,10 +59,6 @@ jest.mock('components/organisms/onboarding/organization.step', () => ({
     __esModule: true,
     default: (props: any) => mockStep('organization-step')(props)
 }));
-jest.mock('components/organisms/onboarding/veteran.step', () => ({
-    __esModule: true,
-    default: (props: any) => mockStep('veteran-step')(props)
-}));
 
 const account: any = { id: '1', email: 'a@b.com' };
 
@@ -95,19 +91,15 @@ describe('OnboardingModal', () => {
             const { rerender } = render(<OnboardingModal {...defaultProps} />);
             expect(screen.getByTestId('email-step')).toBeTruthy();
 
-            rerender(<OnboardingModal {...defaultProps} activeStep={stepByID('veteran')} />);
-            expect(screen.getByTestId('veteran-step')).toBeTruthy();
-            expect(screen.queryByTestId('email-step')).toBeNull();
-
             rerender(<OnboardingModal {...defaultProps} activeStep={stepByID('organization')} />);
             expect(screen.getByTestId('organization-step')).toBeTruthy();
+            expect(screen.queryByTestId('email-step')).toBeNull();
         });
 
         it('renders no step when onboarding is complete', () => {
             render(<OnboardingModal {...defaultProps} activeStep={null} isOpen={false} />);
 
             expect(screen.queryByTestId('email-step')).toBeNull();
-            expect(screen.queryByTestId('veteran-step')).toBeNull();
             expect(screen.queryByTestId('organization-step')).toBeNull();
         });
 
@@ -127,8 +119,8 @@ describe('OnboardingModal', () => {
     });
 
     describe('dismissal', () => {
-        it.each(['email', 'veteran'] as const)('locks the modal on the %s step', (id) => {
-            render(<OnboardingModal {...defaultProps} activeStep={stepByID(id)} />);
+        it('locks the modal on the email step', () => {
+            render(<OnboardingModal {...defaultProps} activeStep={stepByID('email')} />);
 
             const modal = screen.getByTestId('modal');
             expect(modal).toHaveAttribute('data-hide-close', 'true');
@@ -158,7 +150,7 @@ describe('OnboardingModal', () => {
         it('shows the progress indicator with the applicable steps', () => {
             render(<OnboardingModal {...defaultProps} />);
 
-            expect(screen.getByTestId('stepper')).toHaveTextContent('email,veteran,organization');
+            expect(screen.getByTestId('stepper')).toHaveTextContent('email,organization');
             expect(screen.getByTestId('stepper')).toHaveAttribute('data-active', 'email');
         });
 

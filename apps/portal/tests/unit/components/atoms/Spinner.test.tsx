@@ -25,7 +25,7 @@ describe('Spinner', () => {
 
         expect(div).toHaveClass('bg-black');
         expect(div).toHaveStyle({ opacity: 0.95 });
-        expect(img).toHaveStyle({ height: '250px', width: '250px' });
+        expect(img).toHaveStyle({ height: 'auto', width: '250px' });
     });
 
     it('applies a custom bgColor when provided', () => {
@@ -49,12 +49,12 @@ describe('Spinner', () => {
 
         const img = screen.getByAltText('Loading...') as HTMLImageElement;
 
-        expect(img).toHaveStyle({ height: '100px', width: '100px' });
+        expect(img).toHaveStyle({ height: 'auto', width: '100px' });
     });
 
-    it('uses the veterandb logo asset', () => {
+    it('uses the white Mayday Command logo', () => {
         render(<Spinner showSpinner={true} />);
 
-        expect(screen.getByAltText('Loading...')).toHaveAttribute('src', '/img/logo/icon-light.svg');
+        expect(screen.getByAltText('Loading...')).toHaveAttribute('src', '/img/logo/logo-horizontal-white.png');
     });
 });

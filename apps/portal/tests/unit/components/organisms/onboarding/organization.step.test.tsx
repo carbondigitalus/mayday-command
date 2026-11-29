@@ -1,9 +1,15 @@
 // NPM Modules
 import { fireEvent, render, screen } from '@testing-library/react';
+import Router from 'next/router';
 import * as React from 'react';
 
 // Custom Modules
 import OrganizationStep from '@/components/organisms/onboarding/organization.step';
+
+jest.mock('next/router', () => ({
+    __esModule: true,
+    default: { push: jest.fn() }
+}));
 
 jest.mock('@heroui/react', () => ({
     Button: ({ children, onPress, ...props }: any) => (
@@ -90,14 +96,12 @@ describe('OrganizationStep', () => {
 
     describe('handleJoinClick', () => {
         it('closes the modal and navigates to the invites tab', () => {
-            const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
             render(<OrganizationStep {...defaultProps} />);
 
             fireEvent.click(screen.getByText("I'm Joining an Organization"));
 
             expect(defaultProps.onClose).toHaveBeenCalledTimes(1);
-
-            consoleErrorSpy.mockRestore();
+            expect(Router.push).toHaveBeenCalledWith('/account?tab=invites');
         });
     });
 

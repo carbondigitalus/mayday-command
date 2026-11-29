@@ -1,11 +1,11 @@
 // NPM Modules
-import React from 'react';
 import { Html, Head, Main, NextScript } from 'next/document';
 import Script from 'next/script';
-
-// Custom Modules
 import { BreadcrumbJsonLd, ImageJsonLd, OrganizationJsonLd } from 'next-seo';
+import React from 'react';
 
+/** The portal's HTML shell: Mayday Command structured data, the favicon, and a splash screen that shows on first
+ * paint until the app hydrates. */
 export default class Document extends React.Component {
     render() {
         return (
@@ -14,65 +14,53 @@ export default class Document extends React.Component {
                     items={[
                         {
                             name: 'Home',
-                            item: 'https://veterandb.com'
+                            item: process.env.NEXT_PUBLIC_PORTAL_URL
                         }
                     ]}
                 />
                 <ImageJsonLd
                     images={[
                         {
-                            contentUrl: `${process.env.NEXT_PUBLIC_STORAGE_URL_FILES}/logo-green.png`,
+                            acquireLicensePage:
+                                'https://github.com/carbondigitalus/mayday-command/blob/main/license.md',
+                            contentUrl: `${process.env.NEXT_PUBLIC_PORTAL_URL}/img/logo/knowledge-graph-logo.png`,
                             creator: {
                                 '@type': 'Organization',
-                                'name': 'Veteran Database'
+                                'name': 'Mayday Command'
                             },
-                            creditText: 'Veteran Database',
-                            copyrightNotice: '© Veteran Database',
-                            license: 'https://veterandb.com/legal/terms-conditions'
+                            creditText: 'Mayday Command',
+                            copyrightNotice: '© Carbon Digital',
+                            license: 'https://github.com/carbondigitalus/mayday-command/blob/main/license.md'
                         }
                     ]}
                 />
                 <OrganizationJsonLd
                     type='Organization'
-                    logo={`${process.env.NEXT_PUBLIC_STORAGE_URL_FILES}/logo-green.png`}
-                    legalName='Veteran Database'
-                    name='Veteran Database'
+                    logo={`${process.env.NEXT_PUBLIC_PORTAL_URL}/img/logo/seo-schema-logo.png`}
+                    legalName='Carbon Digital'
+                    name='Mayday Command'
                     address={{
-                        streetAddress: '2436 Saddleridge Dr.',
-                        addressLocality: 'Midway Park',
+                        addressLocality: 'Charlotte',
                         addressRegion: 'NC',
-                        postalCode: '28544',
                         addressCountry: 'US'
                     }}
                     contactPoint={[
                         {
-                            telephone: '+1-704-750-0963',
                             contactType: 'Customer Service',
-                            email: 'hello@mayday-command.com'
+                            email: 'hello@maydaycommand.com'
                         }
                     ]}
-                    sameAs={[
-                        'https://api.veterandb.com/',
-                        'https://app.veterandb.com/',
-                        'https://veterandb.canny.io/',
-                        'https://status.veterandb.com/',
-                        'https://support.veterandb.com/',
-                        'https://www.facebook.com/veterandb',
-                        'https://www.instagram.com/veterandatabase/',
-                        'https://www.linkedin.com/company/veterandb/',
-                        'https://twitter.com/VeteranDatabase',
-                        'https://www.youtube.com/@mayday-command'
-                    ]}
-                    url='https://veterandb.com/'
+                    sameAs={['https://github.com/carbondigitalus/mayday-command']}
+                    url={process.env.NEXT_PUBLIC_PORTAL_URL}
                 />
                 <Head>
-                    <link rel='icon' href='img/favicon.ico' />
-                    {/* Preload spinner logo for instant display */}
-                    <link rel='preload' as='image' href='img/logo/icon-light.svg' />
+                    <link rel='icon' href='/img/favicon.ico' />
+                    {/** Preload the splash logo so it shows on first paint. */}
+                    <link rel='preload' as='image' href='/img/logo/logo-horizontal-white.png' />
                     <Script src='js/spinner.js' strategy='beforeInteractive' />
                 </Head>
-                <body style={{ background: '#ece2c6', minHeight: '100vh' }}>
-                    {/* Place splash BEFORE Main/NextScript so it's there on first paint */}
+                <body style={{ background: '#fff', minHeight: '100vh' }}>
+                    {/** The splash sits before Main/NextScript so it's there on first paint. */}
                     <div
                         id='ssr-splash'
                         style={{
@@ -87,12 +75,12 @@ export default class Document extends React.Component {
                     >
                         <div style={{ textAlign: 'center' }}>
                             <img
-                                src='/img/logo/icon-light.svg'
+                                src='/img/logo/logo-horizontal-white.png'
                                 alt='Loading...'
                                 width={250}
-                                height={250}
                                 style={{
-                                    animation: 'vdb-pulse 1.6s ease-in-out infinite'
+                                    animation: 'splash-pulse 1.6s ease-in-out infinite',
+                                    height: 'auto'
                                 }}
                             />
                             <p
@@ -109,7 +97,7 @@ export default class Document extends React.Component {
                         <style
                             dangerouslySetInnerHTML={{
                                 __html: `
-                  @keyframes vdb-pulse {
+                  @keyframes splash-pulse {
                     0%, 100% { opacity: .6; transform: scale(.98); }
                     50%      { opacity: 1;  transform: scale(1); }
                   }

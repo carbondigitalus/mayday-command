@@ -1,10 +1,7 @@
 // Shared Modules
 import AccountDTO from '@mayday-command/utils/dtos/Account.dto';
 import { staffAccessRoles } from '@mayday-command/utils/constants/roles.constants';
-import {
-    universalVerificationTypes,
-    verificationRequiredAccountTypes
-} from '@mayday-command/utils/constants/verification.constants';
+import { universalVerificationTypes } from '@mayday-command/utils/constants/verification.constants';
 import VerificationType from '@mayday-command/utils/enums/VerificationType.enum';
 import isVerified from '@mayday-command/utils/helpers/isVerified';
 
@@ -14,7 +11,7 @@ import { hasAnyRole } from 'utils/access/hasRole';
 
 /** Widen this union (and `onboardingSteps`, and the component map in
  * `OnboardingModal`) to add a step, e.g. `'phone'` for a 2FA number. */
-export type OnboardingStepID = 'email' | 'organization' | 'veteran';
+export type OnboardingStepID = 'email' | 'organization';
 
 /** Everything a step needs to decide whether it applies and is satisfied. */
 export interface OnboardingState {
@@ -56,8 +53,8 @@ export function getOnboardingState(
 }
 
 /** Where an account stands in onboarding, in the order steps are shown:
- * email first (the welcome email and everything else waits on it), then
- * Veteran/Dependent verification, then an Organization. */
+ * email first (the welcome email and everything else waits on it), then an
+ * Organization. */
 export const onboardingSteps: OnboardingStep[] = [
     {
         id: 'email',
@@ -65,17 +62,6 @@ export const onboardingSteps: OnboardingStep[] = [
         isApplicable: () => universalVerificationTypes.includes(VerificationType.Email),
         isComplete: ({ account }) => isVerified(account, VerificationType.Email),
         label: 'Email'
-    },
-    {
-        id: 'veteran',
-        isDismissable: false,
-        isApplicable: ({ account }) => Boolean(verificationRequiredAccountTypes[account.accountType]),
-        isComplete: ({ account }) => {
-            const type = verificationRequiredAccountTypes[account.accountType];
-
-            return !type || isVerified(account, type);
-        },
-        label: 'Status'
     },
     {
         id: 'organization',

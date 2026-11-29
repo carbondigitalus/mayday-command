@@ -36,19 +36,10 @@ jest.mock('components/templates', () => ({
     }
 }));
 
-const accessList = [
-    {
-        status: 'active',
-        organization: { id: 'org-1', name: 'Acme Org', logo: 'organization-logo-org-1.png' }
-    },
-    {
-        status: 'active',
-        organization: { id: 'org-2', name: 'Beta Org' }
-    },
-    {
-        status: 'revoked',
-        organization: { id: 'org-3', name: 'Revoked Org' }
-    }
+/** The signed-in account's memberships: one organization with an uploaded logo, one without. */
+const organizationList = [
+    { id: 'org-1', name: 'Acme Org', logo: { id: 'asset-1', fileName: 'acme.png' } },
+    { id: 'org-2', name: 'Beta Org', logo: null }
 ];
 
 describe('OrganizationArchivePage', () => {
@@ -59,7 +50,7 @@ describe('OrganizationArchivePage', () => {
     it('renders the portal template with the Organizations title', () => {
         const openCreateOrganizationModal = jest.fn();
         render(
-            <AccountContext.Provider value={{ accessList: [] } as any}>
+            <AccountContext.Provider value={{ organizationList: [] } as any}>
                 <OrganizationContext.Provider
                     value={{
                         organization: null,
@@ -80,7 +71,7 @@ describe('OrganizationArchivePage', () => {
 
     it('renders a card for each accessible organization', () => {
         render(
-            <AccountContext.Provider value={{ accessList } as any}>
+            <AccountContext.Provider value={{ organizationList } as any}>
                 <OrganizationContext.Provider
                     value={{
                         organization: null,
@@ -95,7 +86,6 @@ describe('OrganizationArchivePage', () => {
 
         expect(screen.getByText('Acme Org')).toBeTruthy();
         expect(screen.getByText('Beta Org')).toBeTruthy();
-        expect(screen.queryByText('Revoked Org')).toBeNull();
 
         const links = screen
             .getAllByRole('link')
@@ -105,11 +95,11 @@ describe('OrganizationArchivePage', () => {
     });
 
     it('shows each organization logo on its card, falling back to the default logo', () => {
-        const originalUploadsURL = process.env.NEXT_PUBLIC_STORAGE_URL_UPLOADS;
-        process.env.NEXT_PUBLIC_STORAGE_URL_UPLOADS = 'https://storage.example.test/images';
+        const originalAPIURL = process.env.NEXT_PUBLIC_API_URL;
+        process.env.NEXT_PUBLIC_API_URL = 'https://api.example.test';
 
         render(
-            <AccountContext.Provider value={{ accessList } as any}>
+            <AccountContext.Provider value={{ organizationList } as any}>
                 <OrganizationContext.Provider
                     value={{
                         organization: null,
@@ -122,20 +112,13 @@ describe('OrganizationArchivePage', () => {
             </AccountContext.Provider>
         );
 
-        expect(screen.getByAltText('Acme Org Logo')).toHaveAttribute(
-            'src',
-            'https://storage.example.test/images/organization-logo-org-1.png'
-        );
-        expect(screen.getByAltText('Beta Org Logo')).toHaveAttribute(
-            'src',
-            'https://storage.example.test/images/default-logo.png'
-        );
-        expect(screen.queryByAltText('Revoked Org Logo')).toBeNull();
+        expect(screen.getByAltText('Acme Org Logo')).toHaveAttribute('src', 'https://api.example.test/asset/asset-1');
+        expect(screen.getByAltText('Beta Org Logo')).toHaveAttribute('src', '/img/logo/icon-black.png');
         // Natural aspect ratio: width-driven, no fixed height forcing a squeeze.
         expect(screen.getByAltText('Acme Org Logo')).toHaveClass('w-full', 'h-auto');
         expect(screen.getByAltText('Acme Org Logo').className).not.toMatch(/\bh-\d/);
 
-        process.env.NEXT_PUBLIC_STORAGE_URL_UPLOADS = originalUploadsURL;
+        process.env.NEXT_PUBLIC_API_URL = originalAPIURL;
     });
 
     it('renders nothing extra when the account has no organization access', () => {

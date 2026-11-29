@@ -12,6 +12,7 @@ import {
     NavbarContent
 } from '@heroui/react';
 import axios from 'axios';
+import Router from 'next/router';
 import * as React from 'react';
 import { getCookie, setCookie } from 'typescript-cookie';
 
@@ -24,15 +25,12 @@ import { staffAccessRoles } from '@mayday-command/utils/constants/roles.constant
 import BuildingIcon from 'components/atoms/BuildingIcon';
 import ChevronDownIcon from 'components/atoms/ChevronDownIcon';
 import HouseIcon from 'components/atoms/HouseIcon';
-import NewspaperIcon from 'components/atoms/NewspaperIcon';
-import ShopIcon from 'components/atoms/ShopIcon';
 import SkullIcon from 'components/atoms/SkullIcon';
 import Spinner from 'components/atoms/Spinner';
-import TableListIcon from 'components/atoms/TableListIcon';
 import { OnboardingModal } from 'components/organisms';
 import PortalMenu, { PortalMenuSection, getActiveSectionKeys } from 'components/organisms/portal.menu';
 import { getAccessibleOrganizations } from 'utils/access/getAccessibleOrganizations';
-import { hasAnyModuleRole, hasAnyRole } from 'utils/access/hasRole';
+import { hasAnyRole } from 'utils/access/hasRole';
 import AccountContext from 'utils/context/account.context';
 import OrganizationContext from 'utils/context/organization.context';
 import { getActiveStep, getApplicableSteps, getOnboardingState } from 'utils/onboarding/steps';
@@ -62,13 +60,9 @@ export interface PageState {
     organizationList: OrganizationDTO[];
 }
 
-/** Cookie holding the currently-selected organization's id, mirroring
- * FortEmbr's own org-selector pattern (cookie + full reload on switch,
- * rather than in-memory context propagation). */
-const organizationCookieName = 'veterandb-organizationID';
-
-/** Modules whose roles admit an account to the CMS admin (see `admitModuleKeys` in the content app's SSO strategy). */
-const cmsAccessModules = ['platform', 'cms', 'magazine'];
+/** Cookie holding the currently-selected organization's ID (cookie + full
+ * reload on switch, rather than in-memory context propagation). */
+const organizationCookieName = 'mayday-command-organizationID';
 
 export default class PortalTemplate extends React.Component<PageProps, PageState> {
     static contextType = AccountContext;
@@ -119,53 +113,17 @@ export default class PortalTemplate extends React.Component<PageProps, PageState
             {
                 icon: <SkullIcon />,
                 isVisible: isStaff,
-                items: [
-                    { href: '/admin', key: 'admin', label: 'Accounts' },
-                    { href: '/access/pending', key: 'approval-queue', label: 'Approvals' }
-                ],
+                items: [{ href: '/admin', key: 'admin', label: 'Accounts' }],
                 key: 'admin',
                 label: 'Admin'
             },
             { href: '/', icon: <HouseIcon />, isVisible: true, key: 'dashboard', label: 'Dashboard' },
-            {
-                external: true,
-                href: `${process.env.NEXT_PUBLIC_CONTENT_URL}/admin`,
-                icon: <NewspaperIcon />,
-                isVisible: hasAnyModuleRole(this.state.account, cmsAccessModules),
-                key: 'content',
-                label: 'Content'
-            },
-            {
-                icon: <TableListIcon />,
-                isVisible: this.state.hasOrgs,
-                items: [
-                    { href: '/business', key: 'business', label: 'Business' },
-                    { href: '/directory', key: 'directory', label: 'Directory' },
-                    { href: '/nonprofit', key: 'nonprofit', label: 'NonProfit' },
-                    { href: '/podcast', key: 'podcast', label: 'Podcast' }
-                ],
-                key: 'listings',
-                label: 'Listings'
-            },
             {
                 href: '/organization',
                 icon: <BuildingIcon />,
                 isVisible: true,
                 key: 'organization',
                 label: 'Organizations'
-            },
-            {
-                comingSoon: true,
-                icon: <ShopIcon />,
-                isVisible: this.state.hasOrgs,
-                items: [
-                    { key: 'exchange', label: 'Exchange' },
-                    { key: 'profile', label: 'Profile' },
-                    { key: 'veterandb-magazine', label: 'VeteranDB Magazine' },
-                    { key: 'veterandb-podcast', label: 'VeteranDB Podcast' }
-                ],
-                key: 'more',
-                label: 'More'
             }
         ];
     }
@@ -206,7 +164,7 @@ export default class PortalTemplate extends React.Component<PageProps, PageState
             .then((res) => {
                 console.log('Header-handleClickLogout: Success\n', res.statusText);
                 window.sessionStorage.clear();
-                window.location.assign('https://veterandb.com');
+                window.location.assign(process.env.NEXT_PUBLIC_PORTAL_URL);
             })
             .catch((error) => {
                 console.log('Header-handleClickLogout: Error Received\n', error);
@@ -258,23 +216,14 @@ export default class PortalTemplate extends React.Component<PageProps, PageState
 
     private redirectIfUserNotFound() {
         if (this.state.isLoginActive === false) {
-            this.redirectToSSO();
+            this.redirectToLogin();
         }
         return;
     }
 
-    /**
-     * Sends the user to the SSO app to log in, and points the SSO redirect
-     * cookie back at this page so they land here again once authenticated.
-     */
-    private redirectToSSO() {
-        setCookie('veterandb-sso-redirect', window.location.href, {
-            domain: process.env.NEXT_PUBLIC_DOMAIN_COOKIE,
-            path: '/',
-            sameSite: 'lax',
-            secure: true
-        });
-        window.location.assign(process.env.NEXT_PUBLIC_SSO_URL);
+    /** Sends the user to the portal's login page. */
+    private redirectToLogin() {
+        Router.push('/login');
     }
 
     render() {
@@ -297,8 +246,8 @@ export default class PortalTemplate extends React.Component<PageProps, PageState
                         <NavbarBrand>
                             <Link href='/'>
                                 <img
-                                    src={`${process.env.NEXT_PUBLIC_STORAGE_URL_WIDGET}/logo-horizontal-dark.png`}
-                                    alt='VeteranDB Logo'
+                                    src='/img/logo/logo-horizontal-black.png'
+                                    alt='Mayday Command Logo'
                                     loading='lazy'
                                     width={200}
                                 />
@@ -352,47 +301,6 @@ export default class PortalTemplate extends React.Component<PageProps, PageState
                                             My Account
                                         </Link>
                                     </DropdownItem>
-                                    <DropdownItem key='docs'>
-                                        <Link
-                                            className='dropdown-item text-sandLight'
-                                            href='https://docs.veterandb.com'
-                                            target='_blank'
-                                            rel='noreferrer'
-                                        >
-                                            Docs
-                                        </Link>
-                                    </DropdownItem>
-                                    <DropdownItem key='roadmap'>
-                                        <Link
-                                            className='dropdown-item text-sandLight'
-                                            href='https://veterandb.canny.io'
-                                            target='_blank'
-                                            rel='noreferrer'
-                                        >
-                                            Roadmap
-                                        </Link>
-                                    </DropdownItem>
-                                    <DropdownItem key='veteran-status'>
-                                        <Link
-                                            className='dropdown-item text-sandLight'
-                                            href='https://veterandb.com/verify'
-                                            target='_blank'
-                                            rel='noreferrer'
-                                        >
-                                            Veteran Status
-                                        </Link>
-                                    </DropdownItem>
-                                    <DropdownItem key='veteran-status'>
-                                        <Link
-                                            className='dropdown-item text-sandLight'
-                                            href='https://fortembr.atlassian.net/servicedesk/customer/portal/1/group/12'
-                                            target='_blank'
-                                            rel='noreferrer'
-                                        >
-                                            Support
-                                        </Link>
-                                    </DropdownItem>
-
                                     <DropdownItem
                                         key='logout'
                                         className='text-sandLight'

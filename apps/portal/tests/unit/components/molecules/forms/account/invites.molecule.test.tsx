@@ -29,14 +29,14 @@ const account: any = { id: 'acc-1' };
 const invitationList = [
     {
         id: 'invite-1',
-        role: { label: 'Organization Admin' },
+        role: 'organization:admin',
         organization: { name: 'Acme Org' },
         invitedBy: { firstName: 'Jane', lastName: 'Doe' },
         expiresAt: '2026-12-01T00:00:00.000Z'
     },
     {
         id: 'invite-2',
-        role: { label: 'Platform Admin' },
+        role: 'platform:admin',
         invitedBy: { firstName: 'John', lastName: 'Smith' }
     }
 ];

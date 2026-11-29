@@ -46,14 +46,14 @@ describe('Document page', () => {
         expect(html).toContain('data-testid="breadcrumb-json-ld"');
         expect(html).toContain('data-testid="image-json-ld"');
         expect(html).toContain('data-testid="organization-json-ld"');
-        expect(html).toContain('Veteran Database');
+        expect(html).toContain('data-name="Mayday Command"');
     });
 
     it('renders the favicon link', () => {
         const html = renderDocument();
 
         expect(html).toContain('rel="icon"');
-        expect(html).toContain('href="img/favicon.ico"');
+        expect(html).toContain('href="/img/favicon.ico"');
     });
 
     it('renders the preload image link', () => {
@@ -61,7 +61,7 @@ describe('Document page', () => {
 
         expect(html).toContain('rel="preload"');
         expect(html).toContain('as="image"');
-        expect(html).toContain('href="img/logo/icon-light.svg"');
+        expect(html).toContain('href="/img/logo/logo-horizontal-white.png"');
     });
 
     it('renders the spinner script with beforeInteractive strategy', () => {
@@ -81,16 +81,16 @@ describe('Document page', () => {
     it('renders the splash logo with the correct asset path', () => {
         const html = renderDocument();
 
-        expect(html).toContain('src="/img/logo/icon-light.svg"');
+        expect(html).toContain('src="/img/logo/logo-horizontal-white.png"');
         expect(html).toContain('alt="Loading..."');
         expect(html).toContain('width="250"');
-        expect(html).toContain('height="250"');
+        expect(html).toContain('height:auto');
     });
 
     it('renders the inline animation styles for the splash screen', () => {
         const html = renderDocument();
 
-        expect(html).toContain('@keyframes vdb-pulse');
+        expect(html).toContain('@keyframes splash-pulse');
         expect(html).toContain('transform: scale(1)');
     });
 
@@ -98,7 +98,7 @@ describe('Document page', () => {
         const html = renderDocument();
 
         expect(html).toContain('<body');
-        expect(html).toContain('background:#ece2c6');
+        expect(html).toContain('background:#fff');
         expect(html).toContain('min-height:100vh');
     });
 });

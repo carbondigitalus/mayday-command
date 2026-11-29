@@ -26,9 +26,9 @@ export default class PortalPage extends React.Component<PageProps> {
             <>
                 <Head>
                     {generateNextSeo({
-                        title: 'Dashboard | Veteran Database',
-                        canonical: 'https://app.veterandb.com/',
-                        openGraph: { url: 'https://app.veterandb.com/' }
+                        title: 'Dashboard | Mayday Command',
+                        canonical: process.env.NEXT_PUBLIC_PORTAL_URL,
+                        openGraph: { url: process.env.NEXT_PUBLIC_PORTAL_URL }
                     })}
                 </Head>
                 <PortalTemplate pageTitle='Dashboard'>

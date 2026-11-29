@@ -1,31 +1,28 @@
+// Shared Modules
+import AssetDTO from '@mayday-command/utils/dtos/Asset.dto';
+
 // Custom Modules
-import { getOrganizationLogoURL } from '@/utils/organization/getOrganizationLogoURL';
+import { defaultOrganizationLogoURL, getOrganizationLogoURL } from '@/utils/organization/getOrganizationLogoURL';
 
 describe('getOrganizationLogoURL', () => {
-    const originalUploadsURL = process.env.NEXT_PUBLIC_STORAGE_URL_UPLOADS;
+    const originalAPIURL = process.env.NEXT_PUBLIC_API_URL;
 
     beforeEach(() => {
-        process.env.NEXT_PUBLIC_STORAGE_URL_UPLOADS = 'https://storage.example.test/images';
+        process.env.NEXT_PUBLIC_API_URL = 'https://api.example.test';
     });
 
     afterEach(() => {
-        process.env.NEXT_PUBLIC_STORAGE_URL_UPLOADS = originalUploadsURL;
+        process.env.NEXT_PUBLIC_API_URL = originalAPIURL;
     });
 
-    it('builds the URL from the uploads storage URL and the logo blob name', () => {
-        expect(getOrganizationLogoURL({ logo: 'organization-logo-org-1.png' })).toBe(
-            'https://storage.example.test/images/organization-logo-org-1.png'
-        );
+    it("loads an uploaded logo through the API's asset route", () => {
+        const logo = Object.assign(new AssetDTO(), { id: 'asset-1', fileName: 'logo.png' });
+
+        expect(getOrganizationLogoURL({ logo })).toBe('https://api.example.test/asset/asset-1');
     });
 
-    it('falls back to the default logo when the logo is undefined', () => {
-        expect(getOrganizationLogoURL({})).toBe('https://storage.example.test/images/default-logo.png');
-    });
-
-    it('falls back to the default logo when the logo is null or empty', () => {
-        expect(getOrganizationLogoURL({ logo: null as unknown as string })).toBe(
-            'https://storage.example.test/images/default-logo.png'
-        );
-        expect(getOrganizationLogoURL({ logo: '' })).toBe('https://storage.example.test/images/default-logo.png');
+    it('falls back to the default logo when the organization has none', () => {
+        expect(getOrganizationLogoURL({})).toBe(defaultOrganizationLogoURL);
+        expect(getOrganizationLogoURL({ logo: null })).toBe(defaultOrganizationLogoURL);
     });
 });

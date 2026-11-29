@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import axios from 'axios';
+import Router from 'next/router';
 import * as React from 'react';
 import { getCookie, removeCookie, setCookie } from 'typescript-cookie';
 
@@ -7,6 +8,10 @@ import PortalTemplate from '@/components/templates/portal.template';
 import OrganizationContext from '@/utils/context/organization.context';
 
 jest.mock('axios');
+jest.mock('next/router', () => ({
+    __esModule: true,
+    default: { push: jest.fn() }
+}));
 const mockedAxios = axios as unknown as jest.Mock;
 
 jest.mock(
@@ -25,8 +30,8 @@ const mockedSetCookie = setCookie as jest.Mock;
 jest.mock('@heroui/react', () => ({
     Accordion: ({ children, onSelectionChange, selectedKeys }: any) => (
         <div data-selected={JSON.stringify(selectedKeys)} data-testid='accordion'>
-            <button onClick={() => onSelectionChange(new Set(['listings']))}>open-listings</button>
-            <button onClick={() => onSelectionChange(new Set())}>close-listings</button>
+            <button onClick={() => onSelectionChange(new Set(['admin']))}>open-group</button>
+            <button onClick={() => onSelectionChange(new Set())}>close-group</button>
             {children}
         </div>
     ),
@@ -104,13 +109,8 @@ const account: any = {
     firstName: 'Jane',
     lastName: 'Doe',
     email: 'jane@mayday-command.com',
-    accessList: [
-        {
-            status: 'active',
-            role: { name: 'admin', module: { key: 'organization' } },
-            organization: { id: 'org-1', name: 'Acme Org' }
-        }
-    ]
+    organizationList: [{ id: 'org-1', name: 'Acme Org' }],
+    role: 'organization:admin'
 };
 
 const accountWithNoAccess: any = {
@@ -119,7 +119,8 @@ const accountWithNoAccess: any = {
     firstName: 'Civ',
     lastName: 'Ilian',
     email: 'civ@mayday-command.com',
-    accessList: []
+    organizationList: [],
+    role: null
 };
 
 const accountWithTwoOrgs: any = {
@@ -128,18 +129,11 @@ const accountWithTwoOrgs: any = {
     firstName: 'Two',
     lastName: 'Orgs',
     email: 'twoorgs@mayday-command.com',
-    accessList: [
-        {
-            status: 'active',
-            role: { name: 'admin', module: { key: 'organization' } },
-            organization: { id: 'org-1', name: 'Acme Org' }
-        },
-        {
-            status: 'active',
-            role: { name: 'editor', module: { key: 'organization' } },
-            organization: { id: 'org-2', name: 'Beta Org' }
-        }
-    ]
+    organizationList: [
+        { id: 'org-1', name: 'Acme Org' },
+        { id: 'org-2', name: 'Beta Org' }
+    ],
+    role: 'organization:admin'
 };
 
 const accountWithPlatformAdmin: any = {
@@ -148,32 +142,8 @@ const accountWithPlatformAdmin: any = {
     firstName: 'Plat',
     lastName: 'Admin',
     email: 'platadmin@mayday-command.com',
-    accessList: [
-        {
-            status: 'active',
-            role: { name: 'admin', module: { key: 'platform' } }
-        }
-    ]
-};
-
-const accountUnverifiedVeteran: any = {
-    id: '6',
-    firstName: 'Unverified',
-    lastName: 'Vet',
-    email: 'unverified@mayday-command.com',
-    accountType: 'veteran',
-    verifications: emailVerified,
-    accessList: []
-};
-
-const accountVerifiedVeteran: any = {
-    id: '7',
-    firstName: 'Verified',
-    lastName: 'Vet',
-    email: 'verified@mayday-command.com',
-    accountType: 'veteran',
-    verifications: { ...emailVerified, veteran: { status: 'verified', provider: 'manual', verifiedOn: null } },
-    accessList: []
+    organizationList: [],
+    role: 'platform:admin'
 };
 
 const accountUnverifiedEmail: any = {
@@ -181,9 +151,8 @@ const accountUnverifiedEmail: any = {
     firstName: 'Unverified',
     lastName: 'Email',
     email: 'unverified-email@mayday-command.com',
-    accountType: 'civilian',
     verifications: undefined,
-    accessList: []
+    organizationList: []
 };
 
 const accountWithOnlyRevokedAccess: any = {
@@ -192,12 +161,8 @@ const accountWithOnlyRevokedAccess: any = {
     firstName: 'Rev',
     lastName: 'Oked',
     email: 'rev@mayday-command.com',
-    accessList: [
-        {
-            status: 'revoked',
-            role: { name: 'admin', module: { key: 'organization' } }
-        }
-    ]
+    organizationList: [],
+    role: 'organization:admin'
 };
 
 // NOTE: this jsdom/jest-environment version marks `window.location` and
@@ -215,11 +180,9 @@ describe('PortalTemplate', () => {
         jest.clearAllMocks();
         process.env = {
             ...originalEnv,
-            NEXT_PUBLIC_API_URL: 'https://api.veterandb.com',
-            NEXT_PUBLIC_SSO_URL: 'https://sso.veterandb.com',
-            NEXT_PUBLIC_STORAGE_URL_WIDGET: 'https://storage.veterandb.com',
-            NEXT_PUBLIC_DOMAIN_COOKIE: '.veterandb.com'
-        } as NodeJS.ProcessEnv;
+            NEXT_PUBLIC_API_URL: 'https://api.example.test',
+            NEXT_PUBLIC_DOMAIN_COOKIE: '.example.test'
+        };
         jest.spyOn(window.sessionStorage.__proto__, 'clear').mockImplementation(() => undefined);
         jest.spyOn(console, 'error').mockImplementation(() => undefined);
     });
@@ -230,7 +193,7 @@ describe('PortalTemplate', () => {
     });
 
     describe('when the API rejects the session', () => {
-        it('redirects to the SSO app and renders the spinner', async () => {
+        it('redirects to the login page and renders the spinner', async () => {
             mockedAxios.mockRejectedValue({ response: { status: 401 } });
 
             await act(async () => {
@@ -242,11 +205,8 @@ describe('PortalTemplate', () => {
             });
 
             expect(screen.getByAltText('Loading...')).toBeTruthy();
-            expect(mockedSetCookie).toHaveBeenCalledWith(
-                'veterandb-sso-redirect',
-                window.location.href,
-                expect.objectContaining({ domain: '.veterandb.com' })
-            );
+            expect(Router.push).toHaveBeenCalledWith('/login');
+            expect(mockedSetCookie).not.toHaveBeenCalled();
         });
     });
 
@@ -266,13 +226,15 @@ describe('PortalTemplate', () => {
             expect(mockedAxios).toHaveBeenCalledWith(
                 expect.objectContaining({
                     method: 'post',
-                    url: 'https://api.veterandb.com/account/',
+                    url: 'https://api.example.test/account/',
                     withCredentials: true
                 })
             );
             // the session cookie is httpOnly: the page never reads it, nor sends it in the body
             expect(mockedAxios.mock.calls[0][0]).not.toHaveProperty('data');
-            expect(mockedGetCookie).not.toHaveBeenCalledWith('veterandb-access');
+            expect(mockedGetCookie.mock.calls.map(([name]) => name)).toEqual(
+                mockedGetCookie.mock.calls.map(() => 'mayday-command-organizationID')
+            );
             expect(screen.getAllByText('Dashboard').length).toBeGreaterThan(0);
             expect(screen.getByText('Jane Doe')).toBeTruthy();
             expect(screen.getByTestId('page-content')).toBeTruthy();
@@ -299,7 +261,7 @@ describe('PortalTemplate', () => {
             expect(mockedAxios).toHaveBeenCalledWith(
                 expect.objectContaining({
                     method: 'post',
-                    url: 'https://api.veterandb.com/account/logout'
+                    url: 'https://api.example.test/account/logout'
                 })
             );
             // the server clears the httpOnly cookie, which page script cannot remove
@@ -327,7 +289,7 @@ describe('PortalTemplate', () => {
             expect(mockedAxios).toHaveBeenCalledWith(
                 expect.objectContaining({
                     method: 'post',
-                    url: 'https://api.veterandb.com/account/logout'
+                    url: 'https://api.example.test/account/logout'
                 })
             );
         });
@@ -346,20 +308,34 @@ describe('PortalTemplate', () => {
 
             expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/');
             expect(screen.getByRole('link', { name: 'Organizations' })).toHaveAttribute('href', '/organization');
-            expect(screen.getByRole('link', { name: 'Business' })).toHaveAttribute('href', '/business');
-            expect(screen.getByRole('link', { name: 'Directory' })).toHaveAttribute('href', '/directory');
-            expect(screen.getByRole('link', { name: 'NonProfit' })).toHaveAttribute('href', '/nonprofit');
-            expect(screen.getByRole('link', { name: 'Podcast' })).toHaveAttribute('href', '/podcast');
-            expect(screen.getByText('Listings')).toBeTruthy();
-            expect(screen.getByText('More')).toBeTruthy();
-            expect(screen.getByText('Exchange')).toBeTruthy();
-            expect(screen.getByText('Profile')).toBeTruthy();
-            expect(screen.getByText('VeteranDB Podcast')).toBeTruthy();
-            // One pill on the More group, none repeated on Exchange, Profile, VeteranDB Magazine and VeteranDB Podcast.
-            expect(screen.getAllByTestId('chip').map((chip) => chip.textContent)).toEqual(['Coming Soon']);
+            expect(screen.queryByText('More')).toBeNull();
+            expect(screen.queryAllByTestId('chip')).toHaveLength(0);
         });
 
-        it('hides the Admin group and Content link from an account that is only an organization member', async () => {
+        it('shows the Mayday Command logo and only the account and logout profile actions', async () => {
+            mockedGetCookie.mockReturnValue('token123');
+            mockedAxios.mockResolvedValue({ data: { data: account } });
+
+            await act(async () => {
+                render(
+                    <PortalTemplate pageTitle='Dashboard'>
+                        <div />
+                    </PortalTemplate>
+                );
+            });
+
+            expect(screen.getByAltText('Mayday Command Logo')).toHaveAttribute(
+                'src',
+                '/img/logo/logo-horizontal-black.png'
+            );
+            expect(screen.getByRole('link', { name: 'My Account' })).toHaveAttribute('href', '/account');
+            expect(screen.getByText('Logout')).toBeTruthy();
+            expect(screen.queryByText('Docs')).toBeNull();
+            expect(screen.queryByText('Roadmap')).toBeNull();
+            expect(screen.queryByText('Support')).toBeNull();
+        });
+
+        it('hides the Admin group from an account that is only an organization member', async () => {
             mockedGetCookie.mockReturnValue('token123');
             mockedAxios.mockResolvedValue({ data: { data: account } });
 
@@ -372,10 +348,9 @@ describe('PortalTemplate', () => {
             });
 
             expect(screen.queryByText('Admin')).toBeNull();
-            expect(screen.queryByText('Content')).toBeNull();
         });
 
-        it('hides the Admin-Approvals link for a non-platform:admin account', async () => {
+        it('hides the Admin menu for a non-platform:admin account', async () => {
             mockedGetCookie.mockReturnValue('token123');
             mockedAxios.mockResolvedValue({ data: { data: account } });
 
@@ -387,10 +362,10 @@ describe('PortalTemplate', () => {
                 );
             });
 
-            expect(screen.queryByText('Approvals')).toBeNull();
+            expect(screen.queryByRole('link', { name: 'Accounts' })).toBeNull();
         });
 
-        it('shows the Admin-Approvals link for a platform:admin account', async () => {
+        it('shows the Admin menu, with its Accounts link, for a platform:admin account', async () => {
             mockedGetCookie.mockReturnValue('token123');
             mockedAxios.mockResolvedValue({
                 data: { data: accountWithPlatformAdmin }
@@ -406,60 +381,6 @@ describe('PortalTemplate', () => {
 
             expect(screen.getByText('Admin')).toBeTruthy();
             expect(screen.getByRole('link', { name: 'Accounts' })).toHaveAttribute('href', '/admin');
-            expect(screen.getByRole('link', { name: 'Approvals' })).toHaveAttribute('href', '/access/pending');
-        });
-
-        it.each([
-            ['platform', 'admin'],
-            ['cms', 'contributor'],
-            ['magazine', 'editor']
-        ])('links Content to the CMS admin in a new tab for a %s:%s account', async (moduleKey, roleName) => {
-            process.env.NEXT_PUBLIC_CONTENT_URL = 'https://content.example.com';
-            mockedGetCookie.mockReturnValue('token123');
-            mockedAxios.mockResolvedValue({
-                data: {
-                    data: {
-                        ...accountWithNoAccess,
-                        accessList: [{ status: 'active', role: { name: roleName, module: { key: moduleKey } } }]
-                    }
-                }
-            });
-
-            await act(async () => {
-                render(
-                    <PortalTemplate pageTitle='Dashboard'>
-                        <div />
-                    </PortalTemplate>
-                );
-            });
-
-            const link = screen.getByRole('link', { name: 'Content' });
-
-            expect(link).toHaveAttribute('href', 'https://content.example.com/admin');
-            expect(link).toHaveAttribute('target', '_blank');
-            expect(link).toHaveAttribute('rel', 'noopener noreferrer');
-        });
-
-        it('hides Content when the CMS grant has been revoked', async () => {
-            mockedGetCookie.mockReturnValue('token123');
-            mockedAxios.mockResolvedValue({
-                data: {
-                    data: {
-                        ...accountWithNoAccess,
-                        accessList: [{ status: 'revoked', role: { name: 'editor', module: { key: 'cms' } } }]
-                    }
-                }
-            });
-
-            await act(async () => {
-                render(
-                    <PortalTemplate pageTitle='Dashboard'>
-                        <div />
-                    </PortalTemplate>
-                );
-            });
-
-            expect(screen.queryByText('Content')).toBeNull();
         });
 
         it('keeps the page title out of a list, which may only hold list items', async () => {
@@ -481,13 +402,13 @@ describe('PortalTemplate', () => {
         });
 
         it('opens the sidebar group holding the current page', async () => {
-            window.history.pushState({}, '', '/directory');
+            window.history.pushState({}, '', '/admin');
             mockedGetCookie.mockReturnValue('token123');
-            mockedAxios.mockResolvedValue({ data: { data: account } });
+            mockedAxios.mockResolvedValue({ data: { data: accountWithPlatformAdmin } });
 
             await act(async () => {
                 render(
-                    <PortalTemplate pageTitle='Directory'>
+                    <PortalTemplate pageTitle='Accounts'>
                         <div />
                     </PortalTemplate>
                 );
@@ -497,13 +418,13 @@ describe('PortalTemplate', () => {
                 .getAllByTestId('accordion')
                 .map((accordion) => accordion.getAttribute('data-selected'));
 
-            expect(opened).toEqual(['["listings"]', '[]']);
+            expect(opened).toEqual(['["admin"]']);
             window.history.pushState({}, '', '/');
         });
 
         it('opens and closes a sidebar group when it is toggled', async () => {
             mockedGetCookie.mockReturnValue('token123');
-            mockedAxios.mockResolvedValue({ data: { data: account } });
+            mockedAxios.mockResolvedValue({ data: { data: accountWithPlatformAdmin } });
 
             await act(async () => {
                 render(
@@ -515,11 +436,11 @@ describe('PortalTemplate', () => {
 
             expect(screen.getAllByTestId('accordion')[0]).toHaveAttribute('data-selected', '[]');
 
-            fireEvent.click(screen.getAllByText('open-listings')[0]);
+            fireEvent.click(screen.getAllByText('open-group')[0]);
 
-            expect(screen.getAllByTestId('accordion')[0]).toHaveAttribute('data-selected', '["listings"]');
+            expect(screen.getAllByTestId('accordion')[0]).toHaveAttribute('data-selected', '["admin"]');
 
-            fireEvent.click(screen.getAllByText('close-listings')[0]);
+            fireEvent.click(screen.getAllByText('close-group')[0]);
 
             expect(screen.getAllByTestId('accordion')[0]).toHaveAttribute('data-selected', '[]');
         });
@@ -540,56 +461,6 @@ describe('PortalTemplate', () => {
 
             expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/');
             expect(screen.getByText('Civ Ilian')).toBeTruthy();
-        });
-
-        it('hides the listing links (Business/Directory/NonProfit/Podcast) for an orgless account', async () => {
-            mockedGetCookie.mockReturnValue('token123');
-            mockedAxios.mockResolvedValue({
-                data: { data: accountWithNoAccess }
-            });
-
-            await act(async () => {
-                render(
-                    <PortalTemplate pageTitle='Dashboard'>
-                        <div />
-                    </PortalTemplate>
-                );
-            });
-
-            expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/');
-            expect(screen.getByRole('link', { name: 'Organizations' })).toHaveAttribute('href', '/organization');
-            expect(screen.queryByRole('link', { name: 'Business' })).toBeNull();
-            expect(screen.queryByRole('link', { name: 'Directory' })).toBeNull();
-            expect(screen.queryByRole('link', { name: 'NonProfit' })).toBeNull();
-            expect(screen.queryByRole('link', { name: 'Podcast' })).toBeNull();
-            expect(screen.queryByText('Listings')).toBeNull();
-            expect(screen.queryByText('More')).toBeNull();
-            expect(screen.queryByText('Exchange')).toBeNull();
-            expect(screen.queryByText('Profile')).toBeNull();
-            expect(screen.queryByText('VeteranDB Podcast')).toBeNull();
-        });
-
-        it('shows the listing links for an account with organization access', async () => {
-            mockedGetCookie.mockReturnValue('token123');
-            mockedAxios.mockResolvedValue({ data: { data: account } });
-
-            await act(async () => {
-                render(
-                    <PortalTemplate pageTitle='Dashboard'>
-                        <div />
-                    </PortalTemplate>
-                );
-            });
-
-            expect(screen.getByRole('link', { name: 'Business' })).toHaveAttribute('href', '/business');
-            expect(screen.getByRole('link', { name: 'Directory' })).toHaveAttribute('href', '/directory');
-            expect(screen.getByRole('link', { name: 'NonProfit' })).toHaveAttribute('href', '/nonprofit');
-            expect(screen.getByRole('link', { name: 'Podcast' })).toHaveAttribute('href', '/podcast');
-            expect(screen.getByText('Listings')).toBeTruthy();
-            expect(screen.getByText('More')).toBeTruthy();
-            expect(screen.getByText('Exchange')).toBeTruthy();
-            expect(screen.getByText('Profile')).toBeTruthy();
-            expect(screen.getByText('VeteranDB Podcast')).toBeTruthy();
         });
 
         it('still renders the sidebar when the account only holds a revoked grant', async () => {
@@ -658,9 +529,7 @@ describe('PortalTemplate', () => {
         });
 
         it('switches the active organization when a different organization is selected', async () => {
-            mockedGetCookie.mockImplementation((name: string) =>
-                name === 'veterandb-access' ? 'token123' : undefined
-            );
+            mockedGetCookie.mockReturnValue(undefined);
             mockedAxios.mockResolvedValue({
                 data: { data: accountWithTwoOrgs }
             });
@@ -680,9 +549,9 @@ describe('PortalTemplate', () => {
             });
 
             expect(mockedSetCookie).toHaveBeenCalledWith(
-                'veterandb-organizationID',
+                'mayday-command-organizationID',
                 'org-2',
-                expect.objectContaining({ domain: '.veterandb.com' })
+                expect.objectContaining({ domain: '.example.test' })
             );
         });
     });
@@ -856,66 +725,15 @@ describe('PortalTemplate', () => {
         });
     });
 
-    describe('veteran step', () => {
+    describe('email step', () => {
         afterEach(() => {
             window.history.pushState({}, '', '/');
-        });
-
-        it('shows on the dashboard for an unverified Veteran account, ahead of the organization step', async () => {
-            mockedGetCookie.mockReturnValue('token123');
-            mockedAxios.mockResolvedValue({ data: { data: accountUnverifiedVeteran } });
-
-            await act(async () => {
-                render(
-                    <PortalTemplate pageTitle='Dashboard'>
-                        <div data-testid='page-content' />
-                    </PortalTemplate>
-                );
-            });
-
-            const modal = screen.getByTestId('onboarding-modal');
-            expect(modal).toHaveAttribute('data-active-step', 'veteran');
-            expect(modal).toHaveAttribute('data-applicable-steps', 'email,veteran,organization');
-            expect(screen.queryByTestId('page-content')).toBeNull();
-        });
-
-        it('does not show for a Verified Veteran account', async () => {
-            mockedGetCookie.mockReturnValue('token123');
-            mockedAxios.mockResolvedValue({ data: { data: accountVerifiedVeteran } });
-
-            await act(async () => {
-                render(
-                    <PortalTemplate pageTitle='Dashboard'>
-                        <div />
-                    </PortalTemplate>
-                );
-            });
-
-            expect(screen.getByTestId('onboarding-modal')).toHaveAttribute('data-active-step', 'organization');
-        });
-
-        it('does not apply to a Civilian account', async () => {
-            mockedGetCookie.mockReturnValue('token123');
-            mockedAxios.mockResolvedValue({ data: { data: accountWithNoAccess } });
-
-            await act(async () => {
-                render(
-                    <PortalTemplate pageTitle='Dashboard'>
-                        <div />
-                    </PortalTemplate>
-                );
-            });
-
-            expect(screen.getByTestId('onboarding-modal')).toHaveAttribute(
-                'data-applicable-steps',
-                'email,organization'
-            );
         });
 
         it('shows on non-dashboard routes too — the block is global, not page-scoped', async () => {
             window.history.pushState({}, '', '/account');
             mockedGetCookie.mockReturnValue('token123');
-            mockedAxios.mockResolvedValue({ data: { data: accountUnverifiedVeteran } });
+            mockedAxios.mockResolvedValue({ data: { data: accountUnverifiedEmail } });
 
             await act(async () => {
                 render(
@@ -925,12 +743,12 @@ describe('PortalTemplate', () => {
                 );
             });
 
-            expect(screen.getByTestId('onboarding-modal')).toHaveAttribute('data-active-step', 'veteran');
+            expect(screen.getByTestId('onboarding-modal')).toHaveAttribute('data-active-step', 'email');
         });
 
         it('stays open when the locked step is "dismissed"', async () => {
             mockedGetCookie.mockReturnValue('token123');
-            mockedAxios.mockResolvedValue({ data: { data: accountUnverifiedVeteran } });
+            mockedAxios.mockResolvedValue({ data: { data: accountUnverifiedEmail } });
 
             await act(async () => {
                 render(
@@ -943,11 +761,9 @@ describe('PortalTemplate', () => {
                 fireEvent.click(screen.getByText('Close Modal'));
             });
 
-            expect(screen.getByTestId('onboarding-modal')).toHaveAttribute('data-active-step', 'veteran');
+            expect(screen.getByTestId('onboarding-modal')).toHaveAttribute('data-active-step', 'email');
         });
-    });
 
-    describe('email step', () => {
         it('comes first for an account whose email is not verified, and withholds the page behind it', async () => {
             mockedGetCookie.mockReturnValue('token123');
             mockedAxios.mockResolvedValue({ data: { data: accountUnverifiedEmail } });
@@ -983,7 +799,7 @@ describe('PortalTemplate', () => {
             });
 
             expect(mockedAxios).toHaveBeenLastCalledWith(
-                expect.objectContaining({ url: 'https://api.veterandb.com/account/' })
+                expect.objectContaining({ url: 'https://api.example.test/account/' })
             );
             expect(screen.getByTestId('onboarding-modal')).toHaveAttribute('data-active-step', 'organization');
             expect(screen.getByTestId('page-content')).toBeTruthy();
@@ -1030,13 +846,13 @@ describe('PortalTemplate', () => {
             });
 
             expect(mockedAxios).toHaveBeenLastCalledWith(
-                expect.objectContaining({ method: 'post', url: 'https://api.veterandb.com/account/logout' })
+                expect.objectContaining({ method: 'post', url: 'https://api.example.test/account/logout' })
             );
         });
     });
 
     describe('when the account retrieval API call fails', () => {
-        it('redirects to the SSO app', async () => {
+        it('redirects to the login page', async () => {
             mockedGetCookie.mockReturnValue('token123');
             mockedAxios.mockRejectedValue(new Error('Not found'));
 
@@ -1048,11 +864,7 @@ describe('PortalTemplate', () => {
                 );
             });
 
-            expect(mockedSetCookie).toHaveBeenCalledWith(
-                'veterandb-sso-redirect',
-                window.location.href,
-                expect.objectContaining({ domain: '.veterandb.com' })
-            );
+            expect(Router.push).toHaveBeenCalledWith('/login');
         });
     });
 });

@@ -18,6 +18,7 @@ import AccountContext from 'utils/context/account.context';
 import { hasRoleForOrganization } from 'utils/access/hasRoleForOrganization';
 import { getOrganizationLogoURL } from 'utils/organization/getOrganizationLogoURL';
 import OrganizationDTO from '@mayday-command/utils/dtos/Organization.dto';
+import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
 
 interface PageProps {
     router: NextRouter;
@@ -118,7 +119,11 @@ class OrganizationSinglePage extends React.Component<PageProps, PageState> {
                 {organization && (
                     <AccountContext.Consumer>
                         {(context) => {
-                            const isOrgAdmin = hasRoleForOrganization(context, 'organization:admin', organization.id);
+                            const isOrgAdmin = hasRoleForOrganization(
+                                context,
+                                AccountRole.OrganizationAdmin,
+                                organization.id
+                            );
 
                             return (
                                 <div id='organization-page' className='bg-greenDarkest m-20 p-10 rounded-2xl w-8/12'>
@@ -148,25 +153,11 @@ class OrganizationSinglePage extends React.Component<PageProps, PageState> {
                                                 <CardBody className='p-10'>
                                                     <h3 className='font-bold mb-5 text-2xl text-greenDarkest'>Logo</h3>
                                                     {isOrgAdmin && (
-                                                        <>
-                                                            <p className='pb-6'>
-                                                                Notice: Please read our{' '}
-                                                                <a
-                                                                    className='underline'
-                                                                    href='https://docs.veterandb.com/docs/uploads/images#logos'
-                                                                    target='_blank'
-                                                                    rel='noreferrer'
-                                                                >
-                                                                    official docs
-                                                                </a>{' '}
-                                                                about image sizing and specs.
-                                                            </p>
-                                                            <OrganizationLogoForm
-                                                                organization={organization}
-                                                                onFormResponseReceived={this.handleFormResponseReceived}
-                                                                onFormSubmit={this.handleFormSubmit}
-                                                            />
-                                                        </>
+                                                        <OrganizationLogoForm
+                                                            organization={organization}
+                                                            onFormResponseReceived={this.handleFormResponseReceived}
+                                                            onFormSubmit={this.handleFormSubmit}
+                                                        />
                                                     )}
                                                     <h3 className='font-bold my-5 text-2xl text-greenDarkest'>
                                                         Current Logo Preview

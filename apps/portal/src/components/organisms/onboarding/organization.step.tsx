@@ -11,7 +11,7 @@ interface PageState {
     view: 'choice' | 'create';
 }
 
-/** Step 3: "Organizations are required to do anything within VeteranDB"
+/** Step 2: "Organizations are required to do anything within Mayday Command"
  * prompt, shown to accounts with none. Offers the two real ways to get one:
  * create an organization (inline form, right here), or check pending
  * invites (redirects to the Invites tab on the account page — see
@@ -79,8 +79,8 @@ export default class OrganizationStep extends React.Component<OnboardingStepProp
                 </ModalHeader>
                 <ModalBody className='pb-8'>
                     <p className='mb-6'>
-                        Organizations are required to do anything within VeteranDB. Create your own, or if someone has
-                        already invited you to theirs, check your pending invites.
+                        Organizations are required to do anything within Mayday Command. Create your own, or if someone
+                        has already invited you to theirs, check your pending invites.
                     </p>
                     <div className='flex flex-col gap-4'>
                         <Button

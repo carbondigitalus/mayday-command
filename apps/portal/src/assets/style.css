@@ -47,14 +47,6 @@ input[type='password']::-webkit-textfield-decoration-container {
     visibility: hidden;
 }
 
-/* Path to Assets
-
-$path--rel: '../img';
-$path-image-static: 'https://cdn.veterandb.com/military';
-$path-image-uploads: 'https://cdn.veterandb.com/images';
-
-*/
-
 /*--- Searchable Select Lists (countries, business categories) ---*/
 /* These lists are long. A long list is virtualized by HeroUI, so it scrolls inside a second scroller within the popover,
    while a short, filtered list scrolls in the popover itself. Both get the same yellow scrollbar, whose thumb keeps a

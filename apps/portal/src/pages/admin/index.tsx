@@ -3,18 +3,25 @@ import { Alert, Button, Chip, Form, Input, Link, Select, SelectItem } from '@her
 import axios from 'axios';
 import * as React from 'react';
 
+// Shared Modules
+import { accountRoleDetails } from '@mayday-command/utils/constants/roles.constants';
+import AccountDTO from '@mayday-command/utils/dtos/Account.dto';
+
 // Custom Modules
 import { PortalTemplate } from 'components/templates';
-import AccountDTO from '@mayday-command/utils/dtos/Account.dto';
-import AccountStatus from '@mayday-command/utils/enums/AccountStatus.enum';
-import AccountType from '@mayday-command/utils/enums/AccountType.enum';
 
+/** The status filter's choices, as the API's `isActive` query value. Empty means every account. */
+const statusOptions: { key: 'false' | 'true'; label: string }[] = [
+    { key: 'true', label: 'Active' },
+    { key: 'false', label: 'Deactivated' }
+];
+
+/** The search filters, the current page of accounts, and the request's loading and error state. */
 interface PageState {
-    accountStatus: string;
-    accountType: string;
     accounts: AccountDTO[];
     errorMessage: string;
     isError: boolean;
+    isActive: '' | 'false' | 'true';
     isLoading: boolean;
     limit: number;
     page: number;
@@ -31,10 +38,9 @@ export default class AdminAccountsPage extends React.Component<Record<string, ne
         super(props);
 
         this.state = {
-            accountStatus: '',
-            accountType: '',
             accounts: [],
             errorMessage: '',
+            isActive: '',
             isError: false,
             isLoading: true,
             limit: defaultPageLimit,
@@ -57,9 +63,8 @@ export default class AdminAccountsPage extends React.Component<Record<string, ne
             method: 'get',
             url: `${process.env.NEXT_PUBLIC_API_URL}/account/admin`,
             params: {
+                isActive: this.state.isActive || undefined,
                 search: this.state.search || undefined,
-                accountType: this.state.accountType || undefined,
-                accountStatus: this.state.accountStatus || undefined,
                 page,
                 limit: this.state.limit
             },
@@ -121,34 +126,19 @@ export default class AdminAccountsPage extends React.Component<Record<string, ne
                         />
                         <Select
                             classNames={{ label: 'font-bold text-greenDarkest! text-md' }}
-                            label='Account Type'
+                            label='Status'
                             labelPlacement='outside'
                             placeholder='All'
-                            selectedKeys={this.state.accountType ? [this.state.accountType] : []}
-                            onSelectionChange={(keys) =>
-                                this.setState({
-                                    accountType: keys === 'all' ? '' : String(Array.from(keys)[0] ?? '')
-                                })
-                            }
+                            selectedKeys={this.state.isActive ? [this.state.isActive] : []}
+                            onSelectionChange={(keys) => {
+                                const selected = keys === 'all' ? undefined : Array.from(keys)[0];
+                                const option = statusOptions.find((status) => status.key === selected);
+
+                                this.setState({ isActive: option?.key ?? '' });
+                            }}
                         >
-                            {Object.values(AccountType).map((value) => (
-                                <SelectItem key={value}>{value}</SelectItem>
-                            ))}
-                        </Select>
-                        <Select
-                            classNames={{ label: 'font-bold text-greenDarkest! text-md' }}
-                            label='Account Status'
-                            labelPlacement='outside'
-                            placeholder='All'
-                            selectedKeys={this.state.accountStatus ? [this.state.accountStatus] : []}
-                            onSelectionChange={(keys) =>
-                                this.setState({
-                                    accountStatus: keys === 'all' ? '' : String(Array.from(keys)[0] ?? '')
-                                })
-                            }
-                        >
-                            {Object.values(AccountStatus).map((value) => (
-                                <SelectItem key={value}>{value}</SelectItem>
+                            {statusOptions.map((status) => (
+                                <SelectItem key={status.key}>{status.label}</SelectItem>
                             ))}
                         </Select>
                         <Button className='bg-greenDarkest font-bold text-sandLight uppercase' type='submit'>
@@ -170,7 +160,9 @@ export default class AdminAccountsPage extends React.Component<Record<string, ne
                                                 {account.firstName} {account.lastName}
                                             </p>
                                             <p className='text-gray-600 text-sm'>{account.email}</p>
-                                            <p className='text-gray-600 text-sm'>{account.accountType}</p>
+                                            <p className='text-gray-600 text-sm'>
+                                                {account.role ? accountRoleDetails[account.role].label : 'No role'}
+                                            </p>
                                         </div>
                                         <Chip color={account.isActive ? 'success' : 'danger'} variant='flat'>
                                             {account.isActive ? 'Active' : 'Deactivated'}

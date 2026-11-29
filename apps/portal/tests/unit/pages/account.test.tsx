@@ -4,9 +4,6 @@ import * as React from 'react';
 
 // Custom Modules
 import AccountPageImport from '@/pages/account';
-import AccountContext from '@/utils/context/account.context';
-import AccountType from '@mayday-command/utils/enums/AccountType.enum';
-import VerificationStatus from '@mayday-command/utils/enums/VerificationStatus.enum';
 
 // `withRouter` is mocked below to an identity function, so the imported
 // component actually accepts `router` directly - cast past the real
@@ -19,16 +16,11 @@ const AccountPage = AccountPageImport as unknown as React.ComponentType<{
     };
 }>;
 
-const verifiedVeteran: any = {
-    accountType: AccountType.Veteran,
-    verifications: { veteran: { status: VerificationStatus.Verified } }
-};
-
-const buildRouter = (tab?: string, role?: string) =>
+const buildRouter = (tab?: string) =>
     ({
         pathname: '/account',
         push: jest.fn(),
-        query: { ...(tab ? { tab } : {}), ...(role ? { role } : {}) }
+        query: { ...(tab ? { tab } : {}) }
     }) as any;
 
 jest.mock('next/router', () => ({
@@ -79,12 +71,6 @@ jest.mock('components/atoms/Spinner', () => {
 });
 
 jest.mock('components/molecules/forms', () => ({
-    AccountAccessForm: function MockAccountAccessForm(props: { preselectedRole?: string }) {
-        return <div data-testid='account-access-form' data-preselected-role={props.preselectedRole ?? ''} />;
-    },
-    AccountDependentsForm: function MockAccountDependentsForm() {
-        return <div data-testid='account-dependents-form' />;
-    },
     AccountDetailsForm: function MockAccountDetailsForm(props: {
         onFormSubmit: () => void;
         onFormResponseReceived: () => void;
@@ -127,36 +113,14 @@ describe('AccountPage', () => {
             expect(screen.getByTestId('portal-template')).toHaveAttribute('data-page-title', 'My Account');
         });
 
-        it('renders all account tabs and their forms for a verified Veteran', () => {
-            render(
-                <AccountContext.Provider value={verifiedVeteran}>
-                    <AccountPage router={buildRouter()} />
-                </AccountContext.Provider>
-            );
+        it('renders every account tab and its form', () => {
+            render(<AccountPage router={buildRouter()} />);
 
             expect(screen.getByTestId('account-details-form')).toBeTruthy();
-            expect(screen.getByTestId('account-dependents-form')).toBeTruthy();
-            expect(screen.getByTestId('account-access-form')).toBeTruthy();
             expect(screen.getByTestId('account-security-form')).toBeTruthy();
             expect(screen.getByTestId('account-invites-form')).toBeTruthy();
             expect(screen.getByTestId('account-settings-form')).toBeTruthy();
             expect(screen.getByText('Notifications: Coming Soon')).toBeTruthy();
-        });
-
-        it('hides the Dependents tab entirely when the account is not a verified Veteran', () => {
-            render(<AccountPage router={buildRouter()} />);
-
-            expect(screen.queryByTestId('tab-Dependents')).toBeNull();
-            expect(screen.queryByTestId('account-dependents-form')).toBeNull();
-        });
-
-        it('hides the Dependents tab for an unverified Veteran', () => {
-            render(
-                <AccountContext.Provider value={{ accountType: AccountType.Veteran, verifications: undefined } as any}>
-                    <AccountPage router={buildRouter()} />
-                </AccountContext.Provider>
-            );
-
             expect(screen.queryByTestId('tab-Dependents')).toBeNull();
         });
 
@@ -180,39 +144,12 @@ describe('AccountPage', () => {
             expect(screen.getByTestId('tabs')).toHaveAttribute('data-selected-key', 'invites');
         });
 
-        it('opens the Access tab when a role is named without a tab', () => {
-            render(<AccountPage router={buildRouter(undefined, 'magazine:contributor')} />);
-
-            expect(screen.getByTestId('tabs')).toHaveAttribute('data-selected-key', 'access');
-        });
-
-        it('keeps an explicitly named tab even when a role is named', () => {
-            render(<AccountPage router={buildRouter('security', 'magazine:contributor')} />);
-
-            expect(screen.getByTestId('tabs')).toHaveAttribute('data-selected-key', 'security');
-        });
-
-        it('passes the role from the URL to the Access form', () => {
-            render(<AccountPage router={buildRouter('access', 'magazine:columnist')} />);
-
-            expect(screen.getByTestId('account-access-form')).toHaveAttribute(
-                'data-preselected-role',
-                'magazine:columnist'
-            );
-        });
-
-        it('passes no role to the Access form when the URL has none', () => {
-            render(<AccountPage router={buildRouter('access')} />);
-
-            expect(screen.getByTestId('account-access-form')).toHaveAttribute('data-preselected-role', '');
-        });
-
         it('disables only the currently active tab', () => {
             render(<AccountPage router={buildRouter('security')} />);
 
             expect(screen.getByTestId('tab-Security')).toHaveAttribute('data-disabled', 'true');
             expect(screen.getByTestId('tab-Account')).toHaveAttribute('data-disabled', 'false');
-            expect(screen.getByTestId('tab-Access')).toHaveAttribute('data-disabled', 'false');
+            expect(screen.queryByTestId('tab-Access')).toBeNull();
         });
 
         it('shallow-pushes the selected tab onto the URL query', () => {

@@ -10,7 +10,6 @@ import Spinner from 'components/atoms/Spinner';
 import OnboardingStepper from 'components/molecules/onboarding-stepper.molecule';
 import EmailStep from './onboarding/email.step';
 import OrganizationStep from './onboarding/organization.step';
-import VeteranStep from './onboarding/veteran.step';
 import OnboardingStepProps from 'utils/interfaces/onboarding-step-props.interface';
 import { OnboardingStep, OnboardingStepID } from 'utils/onboarding/steps';
 
@@ -18,8 +17,7 @@ import { OnboardingStep, OnboardingStepID } from 'utils/onboarding/steps';
  * adding an ID to `OnboardingStepID` fails to compile until it has one. */
 const stepComponents: Record<OnboardingStepID, React.ComponentType<OnboardingStepProps>> = {
     email: EmailStep,
-    organization: OrganizationStep,
-    veteran: VeteranStep
+    organization: OrganizationStep
 };
 
 interface PageProps {
@@ -40,9 +38,9 @@ interface PageState {
     isBusy: boolean;
 }
 
-/** Onboarding for an account that isn't ready to use VeteranDB yet: one
- * modal whose "pages" are the steps in `onboardingSteps` — verify email,
- * verify Veteran status, then create or join an Organization. Steps that
+/** Onboarding for an account that isn't ready to use Mayday Command yet: one
+ * modal whose "pages" are the steps in `onboardingSteps` — verify email, then
+ * create or join an Organization. Steps that
  * gate the session can't be dismissed (no close button, no Escape, no
  * click-away); only the organization step can. Which step shows is decided
  * by the registry, not here, so this component never changes when a step is
