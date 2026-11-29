@@ -1,0 +1,20 @@
+name: Restore Dependencies
+description: Sets up Node from .nvmrc and restores the dependencies the Setup job installed. Fails if they aren't cached, instead of installing again.
+
+runs:
+    using: composite
+    steps:
+        - name: Set up Node from .nvmrc
+          uses: actions/setup-node@v7
+          with:
+              node-version-file: .nvmrc
+
+        - name: Restore installed dependencies
+          uses: actions/cache/restore@v6
+          with:
+              fail-on-cache-miss: true
+              key: node-modules-${{ runner.os }}-${{ hashFiles('.nvmrc', 'package.json', 'apps/*/package.json', 'packages/*/package.json') }}
+              path: |
+                  node_modules
+                  apps/*/node_modules
+                  packages/*/node_modules

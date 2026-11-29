@@ -1,0 +1,98 @@
+name: Pre-Flight Checks
+on:
+    pull_request:
+        branches:
+            - main
+concurrency:
+    cancel-in-progress: true
+    group: pr-checks-${{ github.event.pull_request.number }}
+permissions:
+    contents: read
+jobs:
+    setup:
+        name: Setup
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        steps:
+            - name: Check out the code
+              uses: actions/checkout@v7
+            - name: Set up Node from .nvmrc
+              uses: actions/setup-node@v7
+              with:
+                  node-version-file: .nvmrc
+            - name: Restore installed dependencies
+              id: dependencies
+              uses: actions/cache@v6
+              with:
+                  key: node-modules-${{ runner.os }}-${{ hashFiles('.nvmrc', 'package.json', 'apps/*/package.json', 'packages/*/package.json') }}
+                  path: |
+                      node_modules
+                      apps/*/node_modules
+                      packages/*/node_modules
+            - name: Install dependencies
+              if: steps.dependencies.outputs.cache-hit != 'true'
+              run: npm install
+    format:
+        name: Format
+        needs: setup
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        steps:
+            - name: Check out the code
+              uses: actions/checkout@v7
+            - name: Restore dependencies
+              uses: ./.github/actions/restore-dependencies
+            - name: Format
+              run: npm run format
+            - name: Fail if formatting changed any file
+              run: git diff --exit-code
+    lint:
+        name: Lint
+        needs: format
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        steps:
+            - name: Check out the code
+              uses: actions/checkout@v7
+            - name: Restore dependencies
+              uses: ./.github/actions/restore-dependencies
+            - name: Lint
+              run: npm run lint
+            - name: Fail if lint fixes changed any file
+              run: git diff --exit-code
+    typecheck:
+        name: Typecheck
+        needs: lint
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        steps:
+            - name: Check out the code
+              uses: actions/checkout@v7
+            - name: Restore dependencies
+              uses: ./.github/actions/restore-dependencies
+            - name: Typecheck
+              run: npm run typecheck
+    test-unit:
+        name: Unit Tests
+        needs: typecheck
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        steps:
+            - name: Check out the code
+              uses: actions/checkout@v7
+            - name: Restore dependencies
+              uses: ./.github/actions/restore-dependencies
+            - name: Unit tests
+              run: npm run test:unit
+    build:
+        name: Build
+        needs: test-unit
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        steps:
+            - name: Check out the code
+              uses: actions/checkout@v7
+            - name: Restore dependencies
+              uses: ./.github/actions/restore-dependencies
+            - name: Build
+              run: npm run build

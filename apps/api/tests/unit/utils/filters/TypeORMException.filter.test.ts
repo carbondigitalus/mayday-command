@@ -1,15 +1,10 @@
 // NPM Modules
 import { ArgumentsHost } from '@nestjs/common';
-import * as Sentry from '@sentry/nestjs';
 import { QueryFailedError } from 'typeorm';
 
 // Custom Modules
 import TypeORMExceptionFilter from 'src/utils/filters/TypeORMException.filter';
 import LoggerService from 'src/logger/logger.service';
-
-jest.mock('@sentry/nestjs', () => ({
-    captureException: jest.fn()
-}));
 
 describe('TypeORMExceptionFilter', () => {
     let filter: TypeORMExceptionFilter;
@@ -48,11 +43,10 @@ describe('TypeORMExceptionFilter', () => {
                 message: 'A record with these values already exists.'
             })
         );
-        expect(Sentry.captureException).not.toHaveBeenCalled();
         expect(logger.error).toHaveBeenCalled();
     });
 
-    it('falls back to a 500 and reports to Sentry for unmapped error codes', () => {
+    it('falls back to a 500 and logs the error for unmapped error codes', () => {
         const exception = new QueryFailedError('query', [], {
             code: '99999',
             message: 'unknown db error'
@@ -66,15 +60,15 @@ describe('TypeORMExceptionFilter', () => {
                 message: 'An unexpected database error occurred.'
             })
         );
-        expect(Sentry.captureException).toHaveBeenCalledWith(
-            exception,
-            expect.objectContaining({
-                tags: { sqlstate: '99999' }
-            })
+        expect(logger.error).toHaveBeenCalledWith(
+            expect.stringContaining('QueryFailedError [99999]'),
+            expect.any(String),
+            expect.any(String),
+            expect.anything()
         );
     });
 
-    it('falls back to a 500 and reports to Sentry when no driver error code is present', () => {
+    it('falls back to a 500 and logs the error when no driver error code is present', () => {
         const exception = new QueryFailedError('query', [], {
             message: 'error without a code'
         } as unknown as Error);
@@ -82,11 +76,11 @@ describe('TypeORMExceptionFilter', () => {
         filter.catch(exception, host);
 
         expect(response.status).toHaveBeenCalledWith(500);
-        expect(Sentry.captureException).toHaveBeenCalledWith(
-            exception,
-            expect.objectContaining({
-                tags: { sqlstate: 'unknown' }
-            })
+        expect(logger.error).toHaveBeenCalledWith(
+            expect.stringContaining('QueryFailedError [unknown]'),
+            expect.any(String),
+            expect.any(String),
+            expect.anything()
         );
     });
 
@@ -104,12 +98,5 @@ describe('TypeORMExceptionFilter', () => {
         filter.catch(exception, host);
 
         expect(response.status).toHaveBeenCalledWith(500);
-        expect(Sentry.captureException).toHaveBeenCalledWith(
-            exception,
-            expect.objectContaining({
-                tags: { sqlstate: 'unknown' },
-                extra: { detail: undefined }
-            })
-        );
     });
 });
