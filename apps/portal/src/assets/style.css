@@ -1,0 +1,158 @@
+/* Tailwind Config */
+/* Custom Fonts - Must Be Loaded Before Tailwind */
+@import url('https://fonts.googleapis.com/css2?family=Roboto&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Open+Sans&display=swap');
+
+@import 'tailwindcss';
+
+@theme {
+    /* Brand Colors: black and white come from Tailwind */
+    --color-safetyYellow: #ffcc00;
+
+    /* Temporary aliases for the old VeteranDB color names, mapped to the brand colors so pages not yet converted
+       show the new palette. Remove each one once no class uses it: text-greenDarkest becomes text-black,
+       text-sandLight becomes text-white, and so on. */
+    --color-greenDark: #ffcc00;
+    --color-greenDarkest: #000000;
+    --color-greenLightest: color-mix(in srgb, #ffcc00 20%, #ffffff);
+    --color-sandLight: #ffffff;
+
+    /* Custom Fonts */
+    --font-opensans: 'Open Sans', sans-serif;
+    --font-roboto: 'Roboto', sans-serif;
+    --font-display: var(--font-opensans);
+    --font-body: var(--font-roboto);
+}
+
+/* HeroUI Setup */
+@plugin '../utils/plugins/hero-ui.ts';
+@source '../../../../node_modules/@heroui/theme/dist/**/*.{js,ts,jsx,tsx}';
+
+/* Hide native browser password reveal/autofill icons so only our custom show/hide buttons show */
+input[type='password']::-ms-reveal,
+input[type='password']::-ms-clear {
+    display: none;
+}
+
+input[type='password']::-webkit-credentials-auto-fill-button,
+input[type='password']::-webkit-strong-password-auto-fill-button {
+    display: none !important;
+    visibility: hidden;
+    pointer-events: none;
+    position: absolute;
+    right: 0;
+}
+
+input[type='password']::-webkit-textfield-decoration-container {
+    visibility: hidden;
+}
+
+/* Path to Assets
+
+$path--rel: '../img';
+$path-image-static: 'https://cdn.veterandb.com/military';
+$path-image-uploads: 'https://cdn.veterandb.com/images';
+
+*/
+
+/*--- Searchable Select Lists (countries, business categories) ---*/
+/* These lists are long. A long list is virtualized by HeroUI, so it scrolls inside a second scroller within the popover,
+   while a short, filtered list scrolls in the popover itself. Both get the same yellow scrollbar, whose thumb keeps a
+   minimum height so it stays easy to see and grab even on a very long list. The popover and its list have no vertical
+   padding: the virtualized list is as tall as the popover before padding is added, so padding would make the popover
+   scroll by a few pixels on top of the list. */
+.search-select-list,
+.search-select-list > div {
+    padding-block: 0;
+}
+
+.search-select-list::-webkit-scrollbar,
+.search-select-list div::-webkit-scrollbar {
+    width: 12px;
+}
+
+.search-select-list::-webkit-scrollbar-track,
+.search-select-list div::-webkit-scrollbar-track {
+    background-color: transparent;
+}
+
+.search-select-list::-webkit-scrollbar-thumb,
+.search-select-list div::-webkit-scrollbar-thumb {
+    background-clip: content-box;
+    background-color: var(--color-safetyYellow);
+    border: 2px solid transparent;
+    border-radius: 9999px;
+    min-height: 64px;
+}
+
+.search-select-list::-webkit-scrollbar-thumb:hover,
+.search-select-list div::-webkit-scrollbar-thumb:hover {
+    background-color: black;
+}
+
+/* Firefox has no minimum thumb height to set, and uses these instead of the rules above. */
+@supports not selector(::-webkit-scrollbar) {
+    .search-select-list,
+    .search-select-list div {
+        scrollbar-color: var(--color-safetyYellow) transparent;
+        scrollbar-width: auto;
+    }
+}
+
+/*--- Tab Pages ---*/
+#account-page,
+#business-page,
+#directory-page,
+#nonprofit-page,
+#podcast-page {
+    div[data-slot='base'],
+    div[data-slot='panel'] {
+        background-color: white;
+    }
+    div[data-slot='base'] {
+        border-top-left-radius: var(--radius-2xl);
+        border-bottom-left-radius: var(--radius-2xl);
+        padding: 20px;
+    }
+    div[data-slot='panel'] {
+        border-top-right-radius: var(--radius-2xl);
+        border-bottom-right-radius: var(--radius-2xl);
+        width: 100%;
+    }
+    div[aria-label='Options'] > div,
+    div[data-slot='panel'] > div {
+        background-color: unset;
+        box-shadow: none;
+    }
+    [role='tab'],
+    [role='tab'] span {
+        background-color: black;
+        margin-bottom: 10px;
+    }
+
+    [role='tab'] div[data-slot='tabContent'] {
+        color: white;
+    }
+
+    [role='tab']:not([data-selected='true']):hover,
+    [role='tab']:not([data-selected='true']):hover span {
+        background-color: var(--color-safetyYellow);
+    }
+
+    [role='tab']:not([data-selected='true']):hover div[data-slot='tabContent'] {
+        color: black;
+    }
+
+    [role='tab'][data-selected='true'],
+    [role='tab'][data-selected='true'] span {
+        background-color: white;
+    }
+
+    [role='tab'][data-selected='true'] div[data-slot='tabContent'] {
+        color: black;
+    }
+
+    .account-page-tabs > div {
+        width: 200px;
+    }
+}

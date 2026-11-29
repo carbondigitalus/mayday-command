@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /login
+Allow: /password/forgot
+Allow: /password/reset
+Allow: /register
+Disallow: /

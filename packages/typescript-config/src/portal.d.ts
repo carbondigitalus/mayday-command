@@ -3,6 +3,7 @@ import type * as React from 'react';
 declare global {
     namespace NodeJS {
         export interface ProcessEnv {
+            NEXT_PUBLIC_API_URL: string;
             NEXT_PUBLIC_PORTAL_URL: string;
         }
     }
