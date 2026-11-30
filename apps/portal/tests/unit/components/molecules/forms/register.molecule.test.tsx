@@ -336,7 +336,7 @@ describe('RegisterForm', () => {
 
             await submitForm();
 
-            expect(Router.push).toHaveBeenCalledWith('/verify/email/verify-token');
+            expect(Router.push).toHaveBeenCalledWith('/verify/email?token=verify-token');
             expect(mockOnFormResponseReceived).not.toHaveBeenCalled();
         });
 
@@ -363,7 +363,7 @@ describe('RegisterForm', () => {
 
             await submitForm();
 
-            expect(Router.push).toHaveBeenCalledWith('/verify/email/verify-token?invitationToken=abc%20123');
+            expect(Router.push).toHaveBeenCalledWith('/verify/email?token=verify-token&invitationToken=abc%20123');
         });
 
         it('carries the invitation token to Login when the response carries no verification token', async () => {

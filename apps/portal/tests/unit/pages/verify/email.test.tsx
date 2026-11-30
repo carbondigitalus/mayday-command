@@ -3,21 +3,21 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import * as React from 'react';
 
 // Custom Modules
-import EmailVerifyPage, { getServerSideProps } from '../../../../../src/pages/verify/email/[token]';
+import EmailVerifyPage, { getServerSideProps } from '../../../../src/pages/verify/email';
 
-jest.mock('../../../../../src/components/atoms/Spinner', () => {
+jest.mock('../../../../src/components/atoms/Spinner', () => {
     return function MockSpinner(props: { showSpinner: boolean }) {
         return props.showSpinner ? <div data-testid='spinner'>Loading...</div> : null;
     };
 });
 
-jest.mock('../../../../../src/components/templates/public.template', () => {
+jest.mock('../../../../src/components/templates/public.template', () => {
     return function MockPublicTemplate(props: { children: React.ReactNode }) {
         return <div data-testid='public-template'>{props.children}</div>;
     };
 });
 
-jest.mock('../../../../../src/components/molecules/forms/verify/email.molecule', () => {
+jest.mock('../../../../src/components/molecules/forms/verify/email.molecule', () => {
     return function MockEmailVerifyForm(props: {
         invitationToken?: string;
         onFormSubmit: () => void;
@@ -36,16 +36,22 @@ jest.mock('../../../../../src/components/molecules/forms/verify/email.molecule',
 });
 
 describe('getServerSideProps', () => {
-    it('returns the token from the route params', async () => {
-        const result = await getServerSideProps({ params: { token: 'abc123' } } as any);
+    it('returns the token from the query string', async () => {
+        const result = await getServerSideProps({ query: { token: 'abc123' } });
 
         expect(result).toEqual({ props: { token: 'abc123' } });
     });
 
-    it('returns an undefined token when params are missing', async () => {
-        const result = await getServerSideProps({ params: undefined } as any);
+    it('returns an empty token when the query string has none', async () => {
+        const result = await getServerSideProps({ query: {} });
 
-        expect(result).toEqual({ props: { token: undefined } });
+        expect(result).toEqual({ props: { token: '' } });
+    });
+
+    it('returns an empty token when the token is repeated', async () => {
+        const result = await getServerSideProps({ query: { token: ['abc123', 'def456'] } });
+
+        expect(result).toEqual({ props: { token: '' } });
     });
 });
 
@@ -65,7 +71,7 @@ describe('EmailVerifyPage', () => {
     });
 
     it('reads the invitation token from the URL', async () => {
-        window.history.pushState({}, '', '/verify/email/abc123?invitationToken=inv-1');
+        window.history.pushState({}, '', '/verify/email?token=abc123&invitationToken=inv-1');
 
         await act(async () => {
             render(<EmailVerifyPage {...defaultProps} />);

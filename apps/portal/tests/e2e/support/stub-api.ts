@@ -28,6 +28,11 @@ export interface RecordedRequest {
  * - `taken@...`     the email already has an account (403, as the API answers a duplicate)
  * - anything else   creates the account and returns an email verification token
  *
+ * Forgot password:
+ *
+ * - `throttled@...` an IP throttle (429, the throttler's raw wording, `Retry-After` header)
+ * - anything else   the API's one answer, sent whether or not the email has an account
+ *
  * Email verification, picked by the verification token instead:
  *
  * - confirm         accepts {@link validEmailCode}, and answers any other code as the API does a wrong one (400)
@@ -165,6 +170,21 @@ async function handle(req: IncomingMessage, res: ServerResponse, requests: Recor
                 account: { email: body.email, firstName: body.firstName, id: 'account-2', lastName: body.lastName },
                 emailVerificationToken: 'verify-token'
             }
+        });
+    }
+
+    if (path === '/account/password-forgot') {
+        if (String(body.email ?? '').startsWith('throttled@')) {
+            return send(
+                res,
+                429,
+                { message: 'ThrottlerException: Too Many Requests', statusCode: 429 },
+                { 'Retry-After': '840' }
+            );
+        }
+
+        return send(res, 201, {
+            data: { message: 'If an account exists for that email, please check your inbox for instructions.' }
         });
     }
 

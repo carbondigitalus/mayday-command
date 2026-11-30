@@ -58,18 +58,25 @@ export default class RegisterForm extends React.Component<PageProps, PageState> 
 
     /**
      * Where to send the user after a successful registration: the email
-     * verification page, since the welcome email and login both wait on it.
+     * verification page (`/verify/email?token=`, the same link the
+     * verification email uses), since the welcome email and login both wait on it.
      *
      * Carries the invitation token along when one is present, so the pending
      * grant can be accepted once a session exists. Falls back to Login if the
      * API response somehow omitted the verification token.
      */
     private getPostRegisterRedirectURL(emailVerificationToken?: string): string {
-        const query = this.props.invitationToken
-            ? `?invitationToken=${encodeURIComponent(this.props.invitationToken)}`
+        const invitationQuery = this.props.invitationToken
+            ? `invitationToken=${encodeURIComponent(this.props.invitationToken)}`
             : '';
 
-        return emailVerificationToken ? `/verify/email/${emailVerificationToken}${query}` : `/login${query}`;
+        if (!emailVerificationToken) {
+            return invitationQuery ? `/login?${invitationQuery}` : '/login';
+        }
+
+        const tokenQuery = `token=${encodeURIComponent(emailVerificationToken)}`;
+
+        return `/verify/email?${[tokenQuery, invitationQuery].filter(Boolean).join('&')}`;
     }
 
     /** Creates the account. The spinner stays up on success, until the redirect leaves this page. */

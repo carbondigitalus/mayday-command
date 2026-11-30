@@ -20,8 +20,9 @@ describe('Email verification (browser)', () => {
     const lastConfirmation = async () =>
         (await recordedRequests()).filter((request) => request.path === '/verification/email/confirm').pop();
 
+    /** Opens the page the way the verification email's link does, with the token in `?token=`. */
     const openVerifyEmail = async (token: string, query = '') => {
-        await driver.get(`${verifyEmailURL}/${token}${query}`);
+        await driver.get(`${verifyEmailURL}?token=${token}${query}`);
         await waitForText(driver, 'Verify Your Email');
     };
 
@@ -49,7 +50,7 @@ describe('Email verification (browser)', () => {
         await submitCode('000000');
 
         await waitForText(driver, 'Incorrect code. 4 attempts remaining.');
-        expect(await driver.getCurrentUrl()).toBe(`${verifyEmailURL}/verify-token`);
+        expect(await driver.getCurrentUrl()).toBe(`${verifyEmailURL}?token=verify-token`);
     });
 
     it('sends a new code, holds the resend button, and confirms with the new token', async () => {
@@ -77,7 +78,7 @@ describe('Email verification (browser)', () => {
     });
 
     it('carries an invitation on to login', async () => {
-        await openVerifyEmail('verify-token', '?invitationToken=inv-123');
+        await openVerifyEmail('verify-token', '&invitationToken=inv-123');
         await submitCode(validEmailCode);
 
         await waitForURL(driver, '/login?invitationToken=inv-123');
