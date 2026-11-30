@@ -235,7 +235,7 @@ describe('OrganizationSinglePage', () => {
                 );
             });
 
-            expect(screen.getByAltText('Acme Org Logo')).toHaveAttribute('src', '/img/logo/icon-black.png');
+            expect(screen.getByAltText('Acme Org Logo')).toHaveAttribute('src', '/img/logo/logo-horizontal-black.png');
         });
 
         it('shows only the preview, with no upload form, for a non-admin', async () => {

@@ -113,7 +113,7 @@ describe('OrganizationArchivePage', () => {
         );
 
         expect(screen.getByAltText('Acme Org Logo')).toHaveAttribute('src', 'https://api.example.test/asset/asset-1');
-        expect(screen.getByAltText('Beta Org Logo')).toHaveAttribute('src', '/img/logo/icon-black.png');
+        expect(screen.getByAltText('Beta Org Logo')).toHaveAttribute('src', '/img/logo/logo-horizontal-black.png');
         // Natural aspect ratio: width-driven, no fixed height forcing a squeeze.
         expect(screen.getByAltText('Acme Org Logo')).toHaveClass('w-full', 'h-auto');
         expect(screen.getByAltText('Acme Org Logo').className).not.toMatch(/\bh-\d/);
