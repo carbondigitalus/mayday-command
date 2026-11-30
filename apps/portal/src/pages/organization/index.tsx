@@ -2,14 +2,15 @@
 import { Button, Card, CardBody, Link } from '@heroui/react';
 import * as React from 'react';
 
+// Shared Modules
+import OrganizationDTO from '@mayday-command/utils/dtos/Organization.dto';
+
 // Custom Modules
 import { PortalTemplate } from 'components/templates';
 import AccountContext from 'utils/context/account.context';
 import OrganizationContext from 'utils/context/organization.context';
 import { getAccessibleOrganizations } from 'utils/access/getAccessibleOrganizations';
 import { getOrganizationLogoURL } from 'utils/organization/getOrganizationLogoURL';
-import OrganizationDTO from '@mayday-command/utils/dtos/Organization.dto';
-
 export default class OrganizationArchivePage extends React.Component {
     static contextType = AccountContext;
 
