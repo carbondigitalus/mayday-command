@@ -1,6 +1,6 @@
 {
     "name": "mayday-command",
-    "version": "0.0.16",
+    "version": "0.0.22",
     "private": true,
     "license": "MIT",
     "scripts": {

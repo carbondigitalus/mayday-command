@@ -6,6 +6,7 @@ export const appURL = `http://localhost:${appPort}`;
 export const forgotPasswordURL = `${appURL}/password/forgot`;
 export const loginURL = `${appURL}/login`;
 export const registerURL = `${appURL}/register`;
+export const resetPasswordURL = `${appURL}/password/reset`;
 export const verifyEmailURL = `${appURL}/verify/email`;
 export const stubAPIURL = `http://localhost:${stubAPIPort}`;
 
