@@ -219,7 +219,7 @@ export default class MFAForm extends React.Component<PageProps, PageState> {
                         Verify
                     </Button>
                     <Button
-                        className='bg-transparent border-white border-2 font-bold p-6 text-lg text-white uppercase w-full'
+                        className='bg-transparent border-safetyYellow border-2 font-bold p-6 text-lg text-safetyYellow uppercase w-full'
                         isDisabled={this.state.isResending || this.state.secondsUntilResend > 0}
                         type='button'
                         onPress={() => this.handleResend()}
