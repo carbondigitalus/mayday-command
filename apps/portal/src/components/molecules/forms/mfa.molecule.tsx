@@ -155,7 +155,7 @@ export default class MFAForm extends React.Component<PageProps, PageState> {
     render() {
         return (
             <div>
-                <p className='mb-6 text-center text-sandLight'>
+                <p className='mb-6 text-center text-white'>
                     {destinationCopy[this.props.challenge.method](this.props.challenge.destination)}
                 </p>
                 {this.state.isError && (
@@ -199,7 +199,7 @@ export default class MFAForm extends React.Component<PageProps, PageState> {
                         isRequired
                         autoComplete='one-time-code'
                         classNames={{
-                            label: 'text-sandLight!',
+                            label: 'text-white!',
                             inputWrapper: ['pl-6! py-6!']
                         }}
                         errorMessage={this.state.fieldErrors.oneTimePasscode}
@@ -213,13 +213,13 @@ export default class MFAForm extends React.Component<PageProps, PageState> {
                         type='text'
                     />
                     <Button
-                        className='bg-sandLight font-bold mt-2 p-6 text-greenDarkest text-lg uppercase w-full'
+                        className='bg-safetyYellow font-bold mt-2 p-6 text-black text-lg uppercase w-full'
                         type='submit'
                     >
                         Verify
                     </Button>
                     <Button
-                        className='bg-transparent border-sandLight border-2 font-bold p-6 text-lg text-sandLight uppercase w-full'
+                        className='bg-transparent border-white border-2 font-bold p-6 text-lg text-white uppercase w-full'
                         isDisabled={this.state.isResending || this.state.secondsUntilResend > 0}
                         type='button'
                         onPress={() => this.handleResend()}
@@ -229,7 +229,7 @@ export default class MFAForm extends React.Component<PageProps, PageState> {
                             : 'Resend Code'}
                     </Button>
                     <Button
-                        className='bg-transparent font-bold text-sandLight underline w-full'
+                        className='bg-transparent font-bold text-white underline w-full'
                         type='button'
                         variant='light'
                         onPress={this.props.onBack}

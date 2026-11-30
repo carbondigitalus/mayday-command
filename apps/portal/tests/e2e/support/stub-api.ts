@@ -12,15 +12,21 @@ export interface RecordedRequest {
 }
 
 /**
- * A stand-in for the Mayday Command API that answers only what the login page and the dashboard's
- * account load call, so the
- * browser tests need no database, email or shared dev data. Which answer comes
- * back is picked by the email in the login request:
+ * A stand-in for the Mayday Command API that answers only what the login and register pages and the
+ * dashboard's account load call, so the browser tests need no database, email or shared dev data.
+ * Which answer comes back is picked by the email in the request.
+ *
+ * Login:
  *
  * - `locked@...`    an account lockout (429, with `retryAfterSeconds`)
  * - `throttled@...` an IP throttle (429, the throttler's raw wording, `Retry-After` header)
  * - `mfa@...`       the password is right but a second factor is due
  * - anything else   logs in, unless the password is `Wrong-Password-1!`
+ *
+ * Register:
+ *
+ * - `taken@...`     the email already has an account (403, as the API answers a duplicate)
+ * - anything else   creates the account and returns an email verification token
  *
  * `POST /account/` returns {@link signedInAccount}, so the dashboard a login lands on renders instead of
  * sending the browser back to `/login`.
@@ -137,6 +143,23 @@ async function handle(req: IncomingMessage, res: ServerResponse, requests: Recor
         }
 
         return send(res, 201, { data: { status: 'success' } });
+    }
+
+    if (path === '/account/register') {
+        if (String(body.email ?? '').startsWith('taken@')) {
+            return send(res, 403, {
+                error: 'Forbidden',
+                message: 'User already exists. Please register with a new email address or reset your password.',
+                statusCode: 403
+            });
+        }
+
+        return send(res, 201, {
+            data: {
+                account: { email: body.email, firstName: body.firstName, id: 'account-2', lastName: body.lastName },
+                emailVerificationToken: 'verify-token'
+            }
+        });
     }
 
     if (path === '/mfa/verify') {
