@@ -4,6 +4,7 @@ export const stubAPIPort = 3172;
 
 export const appURL = `http://localhost:${appPort}`;
 export const loginURL = `${appURL}/login`;
+export const registerURL = `${appURL}/register`;
 export const stubAPIURL = `http://localhost:${stubAPIPort}`;
 
 /** The dashboard, where a successful login lands. */

@@ -41,6 +41,11 @@ export async function submitLogin(driver: WebDriver, email: string, password = '
     await (await waitForButton(driver, 'Submit')).click();
 }
 
+/** Waits until the browser has been sent to a URL containing this text. */
+export function waitForURL(driver: WebDriver, text: string) {
+    return driver.wait(until.urlContains(text), waitMS);
+}
+
 /** What the stub API has been sent so far. */
 export async function recordedRequests(): Promise<RecordedRequest[]> {
     const response = await fetch(`${stubAPIURL}/__requests`);

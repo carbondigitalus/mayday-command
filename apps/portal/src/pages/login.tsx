@@ -153,7 +153,7 @@ export default class HomePage extends React.Component<Record<string, never>, Pag
                     <div className='px-1 sm:px-5'>
                         {this.state.mfaChallenge ? (
                             <>
-                                <h1 className='font-black font-quatro leading-none mb-3 text-3xl text-center text-sandLight uppercase sm:text-5xl'>
+                                <h1 className='font-black leading-none mb-3 text-3xl text-center text-white uppercase sm:text-5xl'>
                                     Verify It&apos;s You
                                 </h1>
                                 <MFAForm
@@ -166,10 +166,10 @@ export default class HomePage extends React.Component<Record<string, never>, Pag
                             </>
                         ) : (
                             <>
-                                <h1 className='font-black font-quatro leading-none mb-3 text-3xl text-center text-sandLight uppercase sm:text-5xl'>
+                                <h1 className='font-black leading-none mb-3 text-3xl text-center text-white uppercase sm:text-5xl'>
                                     Login
                                 </h1>
-                                <p className='mb-3 text-center text-sandLight'>Patching You Through...</p>
+                                <p className='mb-3 text-center text-white'>Patching You Through...</p>
                                 <LoginForm
                                     onFormResponseReceived={this.handleFormResponseReceived}
                                     onFormSubmit={this.handleFormSubmit}
