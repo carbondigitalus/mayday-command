@@ -10,7 +10,8 @@ import EmailVerifyForm from 'components/molecules/forms/verify/email.molecule';
 import PublicTemplate from 'components/templates/public.template';
 
 interface PageProps {
-    /** The verification token from the URL: the register response or the link in the verification email. */
+    /** The verification token from `?token=`: the register redirect or the link in the verification email. Empty
+     * when the URL has none. */
     token: string;
 }
 
@@ -20,16 +21,16 @@ interface PageState {
     showSpinner: boolean;
 }
 
-/** Passes the verification token from the route to the page. */
-export async function getServerSideProps({ params }: GetServerSidePropsContext<{ token: string }>) {
+/** Passes the verification token from `?token=` to the page. */
+export async function getServerSideProps({ query }: Pick<GetServerSidePropsContext, 'query'>) {
     return {
         props: {
-            token: params?.token
+            token: typeof query.token === 'string' ? query.token : ''
         }
     };
 }
 
-/** The portal's email verification page (`/verify/email/:token`). Confirms the emailed code, then sends the user to
+/** The portal's email verification page (`/verify/email?token=`). Confirms the emailed code, then sends the user to
  * login. Registration lands here, and so does the link in the verification email. */
 export default class EmailVerifyPage extends React.Component<PageProps, PageState> {
     constructor(props: PageProps) {

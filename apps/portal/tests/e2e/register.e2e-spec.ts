@@ -45,7 +45,7 @@ describe('Registration (browser)', () => {
         await fillDetails();
         await (await waitForButton(driver, 'Submit')).click();
 
-        await waitForURL(driver, '/verify/email/verify-token');
+        await waitForURL(driver, '/verify/email?token=verify-token');
 
         expect(await lastRegistration('new.user@example.com')).toMatchObject({
             body: {
@@ -91,7 +91,7 @@ describe('Registration (browser)', () => {
         await fillDetails();
         await (await waitForButton(driver, 'Submit')).click();
 
-        await waitForURL(driver, '/verify/email/verify-token?invitationToken=inv-123');
+        await waitForURL(driver, '/verify/email?token=verify-token&invitationToken=inv-123');
         expect(await lastRegistration('invited@example.com')).toBeDefined();
     });
 });
