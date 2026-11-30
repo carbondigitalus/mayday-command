@@ -17,6 +17,10 @@ const contentSecurityPolicy = [
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+    /** Stops `next dev` from writing an `AGENTS.md` into the app whenever it detects an AI agent. */
+    agentRules: false,
+    /** The e2e run sets `NEXT_DIST_DIR` so its dev server never shares a build directory with `start:dev`. */
+    distDir: process.env.NEXT_DIST_DIR || '.next',
     reactStrictMode: true,
     async headers() {
         return [

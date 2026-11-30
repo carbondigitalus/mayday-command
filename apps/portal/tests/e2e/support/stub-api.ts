@@ -1,0 +1,164 @@
+// Core Modules
+import { createServer, IncomingMessage, Server, ServerResponse } from 'http';
+
+// Custom Modules
+import { appURL, stubAPIPort, validMFACode } from './constants';
+
+/** One request the stub received, so a test can check what the browser actually sent. */
+export interface RecordedRequest {
+    body: Record<string, unknown>;
+    method: string;
+    path: string;
+}
+
+/**
+ * A stand-in for the Mayday Command API that answers only what the login page and the dashboard's
+ * account load call, so the
+ * browser tests need no database, email or shared dev data. Which answer comes
+ * back is picked by the email in the login request:
+ *
+ * - `locked@...`    an account lockout (429, with `retryAfterSeconds`)
+ * - `throttled@...` an IP throttle (429, the throttler's raw wording, `Retry-After` header)
+ * - `mfa@...`       the password is right but a second factor is due
+ * - anything else   logs in, unless the password is `Wrong-Password-1!`
+ *
+ * `POST /account/` returns {@link signedInAccount}, so the dashboard a login lands on renders instead of
+ * sending the browser back to `/login`.
+ */
+export function startStubAPI(): Promise<Server> {
+    const requests: RecordedRequest[] = [];
+
+    const server = createServer((req, res) => {
+        void handle(req, res, requests);
+    });
+
+    return new Promise((resolve) => {
+        server.listen(stubAPIPort, () => resolve(server));
+    });
+}
+
+async function readBody(req: IncomingMessage): Promise<Record<string, unknown>> {
+    const chunks: Buffer[] = [];
+
+    for await (const chunk of req) {
+        chunks.push(chunk as Buffer);
+    }
+
+    const text = Buffer.concat(chunks).toString();
+
+    return text ? (JSON.parse(text) as Record<string, unknown>) : {};
+}
+
+/** The API answers every response in `{ data }`, except errors, which carry their fields at the top. */
+function send(res: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) {
+    res.writeHead(status, { 'Content-Type': 'application/json', ...headers });
+    res.end(JSON.stringify(body));
+}
+
+/** The account `POST /account/` returns: email verified and in one organization, so no onboarding step
+ * covers the dashboard. */
+const signedInAccount = {
+    email: 'member@example.com',
+    firstName: 'Jane',
+    id: 'account-1',
+    lastName: 'Doe',
+    organizationList: [{ id: 'organization-1', name: 'Example Organization' }],
+    verifications: { email: { provider: 'otp', status: 'verified', verifiedOn: null } }
+};
+
+async function handle(req: IncomingMessage, res: ServerResponse, requests: RecordedRequest[]) {
+    const path = (req.url ?? '/').split('?')[0].replace(/\/+$/, '') || '/';
+
+    // the portal runs on another origin, so every API call is cross-origin and carries credentials
+    res.setHeader('Access-Control-Allow-Origin', appURL);
+    res.setHeader('Access-Control-Allow-Credentials', 'true');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+    // as the real API does, so the browser lets the portal read how long a throttled client must wait
+    res.setHeader('Access-Control-Expose-Headers', 'Retry-After');
+
+    if (req.method === 'OPTIONS') {
+        res.writeHead(204);
+        res.end();
+        return;
+    }
+
+    if (req.method === 'GET') {
+        if (path === '/__requests') {
+            return send(res, 200, requests);
+        }
+
+        res.writeHead(404);
+        res.end();
+        return;
+    }
+
+    const body = await readBody(req);
+    requests.push({ body, method: req.method ?? '', path });
+
+    if (path === '/account') {
+        return send(res, 201, { data: signedInAccount });
+    }
+
+    if (path === '/account/login') {
+        const email = String(body.email ?? '');
+
+        if (email.startsWith('locked@')) {
+            return send(res, 429, {
+                message: 'Too many incorrect passwords. Please try again in 1 minutes.',
+                retryAfterSeconds: 4,
+                statusCode: 429
+            });
+        }
+
+        if (email.startsWith('throttled@')) {
+            return send(
+                res,
+                429,
+                { message: 'ThrottlerException: Too Many Requests', statusCode: 429 },
+                { 'Retry-After': '840' }
+            );
+        }
+
+        if (body.password === 'Wrong-Password-1!') {
+            return send(res, 403, { error: 'Forbidden', message: 'Email or password incorrect.', statusCode: 403 });
+        }
+
+        if (email.startsWith('mfa@')) {
+            return send(res, 201, {
+                data: {
+                    destination: 'm***@example.com',
+                    method: 'email',
+                    mfaRequired: true,
+                    mfaToken: 'token-1',
+                    resendAvailableAt: new Date(Date.now() + 60 * 1000).toISOString()
+                }
+            });
+        }
+
+        return send(res, 201, { data: { status: 'success' } });
+    }
+
+    if (path === '/mfa/verify') {
+        if (body.oneTimePasscode === validMFACode) {
+            return send(res, 201, { data: { status: 'success' } });
+        }
+
+        return send(res, 403, { message: 'Incorrect code. 4 attempts remaining.', statusCode: 403 });
+    }
+
+    if (path === '/mfa/resend') {
+        return send(res, 201, {
+            data: {
+                mfaToken: 'token-2',
+                resendAvailableAt: new Date(Date.now() + 60 * 1000).toISOString()
+            }
+        });
+    }
+
+    if (path === '/invitation/accept') {
+        return send(res, 201, { data: {} });
+    }
+
+    return send(res, 404, { message: `The stub API has no ${path}.`, statusCode: 404 });
+}

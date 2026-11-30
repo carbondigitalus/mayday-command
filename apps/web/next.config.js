@@ -13,6 +13,8 @@ const contentSecurityPolicy = [
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+    /** Stops `next dev` from writing an `AGENTS.md` into the app whenever it detects an AI agent. */
+    agentRules: false,
     reactStrictMode: true,
     async headers() {
         return [

@@ -1,0 +1,49 @@
+// NPM Modules
+import { Builder, By, until, WebDriver, WebElement } from 'selenium-webdriver';
+import { Options as ChromeOptions } from 'selenium-webdriver/chrome';
+
+// Custom Modules
+import { RecordedRequest } from './stub-api';
+import { stubAPIURL } from './constants';
+
+const waitMS = 20 * 1000;
+
+/** A headless Chrome. Selenium Manager finds or downloads the matching driver. */
+export function startBrowser(): Promise<WebDriver> {
+    const options = new ChromeOptions();
+
+    options.addArguments('--headless=new', '--window-size=1280,900', '--disable-gpu');
+
+    return new Builder().forBrowser('chrome').setChromeOptions(options).build();
+}
+
+/** Waits for, and returns, the element with this visible text. */
+export function waitForText(driver: WebDriver, text: string): Promise<WebElement> {
+    return driver.wait(until.elementLocated(By.xpath(`//*[contains(normalize-space(text()), "${text}")]`)), waitMS);
+}
+
+/** Waits for a button by its visible label. */
+export function waitForButton(driver: WebDriver, label: string): Promise<WebElement> {
+    return driver.wait(until.elementLocated(By.xpath(`//button[contains(normalize-space(.), "${label}")]`)), waitMS);
+}
+
+export async function fillLogin(driver: WebDriver, email: string, password: string) {
+    // the page has to be drawn before it can be typed into
+    const emailInput = await driver.wait(until.elementLocated(By.name('email')), waitMS);
+
+    await driver.wait(until.elementIsVisible(emailInput), waitMS);
+    await emailInput.sendKeys(email);
+    await driver.findElement(By.name('password')).sendKeys(password);
+}
+
+export async function submitLogin(driver: WebDriver, email: string, password = 'Right-Password-1!') {
+    await fillLogin(driver, email, password);
+    await (await waitForButton(driver, 'Submit')).click();
+}
+
+/** What the stub API has been sent so far. */
+export async function recordedRequests(): Promise<RecordedRequest[]> {
+    const response = await fetch(`${stubAPIURL}/__requests`);
+
+    return (await response.json()) as RecordedRequest[];
+}
