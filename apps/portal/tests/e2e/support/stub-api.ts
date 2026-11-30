@@ -2,7 +2,7 @@
 import { createServer, IncomingMessage, Server, ServerResponse } from 'http';
 
 // Custom Modules
-import { appURL, stubAPIPort, validMFACode } from './constants';
+import { appURL, stubAPIPort, validEmailCode, validMFACode } from './constants';
 
 /** One request the stub received, so a test can check what the browser actually sent. */
 export interface RecordedRequest {
@@ -27,6 +27,12 @@ export interface RecordedRequest {
  *
  * - `taken@...`     the email already has an account (403, as the API answers a duplicate)
  * - anything else   creates the account and returns an email verification token
+ *
+ * Email verification, picked by the verification token instead:
+ *
+ * - confirm         accepts {@link validEmailCode}, and answers any other code as the API does a wrong one (400)
+ * - resend          `cooldown-token` is still in its resend wait (429, with `retryAfterSeconds`); any other token
+ *                   gets a fresh code and the new token `verify-token-2`
  *
  * `POST /account/` returns {@link signedInAccount}, so the dashboard a login lands on renders instead of
  * sending the browser back to `/login`.
@@ -158,6 +164,35 @@ async function handle(req: IncomingMessage, res: ServerResponse, requests: Recor
             data: {
                 account: { email: body.email, firstName: body.firstName, id: 'account-2', lastName: body.lastName },
                 emailVerificationToken: 'verify-token'
+            }
+        });
+    }
+
+    if (path === '/verification/email/confirm') {
+        if (body.oneTimePasscode === validEmailCode) {
+            return send(res, 201, { data: { message: 'Your email address has been verified.' } });
+        }
+
+        return send(res, 400, {
+            error: 'Bad Request',
+            message: 'Incorrect code. 4 attempts remaining.',
+            statusCode: 400
+        });
+    }
+
+    if (path === '/verification/email/resend') {
+        if (body.emailVerificationToken === 'cooldown-token') {
+            return send(res, 429, {
+                message: 'Please wait 42 seconds before requesting another code.',
+                retryAfterSeconds: 42,
+                statusCode: 429
+            });
+        }
+
+        return send(res, 201, {
+            data: {
+                emailVerificationToken: 'verify-token-2',
+                resendAvailableAt: new Date(Date.now() + 60 * 1000).toISOString()
             }
         });
     }
