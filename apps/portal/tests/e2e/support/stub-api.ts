@@ -33,6 +33,11 @@ export interface RecordedRequest {
  * - `throttled@...` an IP throttle (429, the throttler's raw wording, `Retry-After` header)
  * - anything else   the API's one answer, sent whether or not the email has an account
  *
+ * Reset password, picked by the reset token instead:
+ *
+ * - `stale-token`   no longer the account's current link (403)
+ * - anything else   sets the password and signs the account in
+ *
  * Email verification, picked by the verification token instead:
  *
  * - confirm         accepts {@link validEmailCode}, and answers any other code as the API does a wrong one (400)
@@ -90,7 +95,7 @@ async function handle(req: IncomingMessage, res: ServerResponse, requests: Recor
     res.setHeader('Access-Control-Allow-Origin', appURL);
     res.setHeader('Access-Control-Allow-Credentials', 'true');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+    res.setHeader('Access-Control-Allow-Methods', 'GET,PATCH,POST,OPTIONS');
     // as the real API does, so the browser lets the portal read how long a throttled client must wait
     res.setHeader('Access-Control-Expose-Headers', 'Retry-After');
 
@@ -171,6 +176,18 @@ async function handle(req: IncomingMessage, res: ServerResponse, requests: Recor
                 emailVerificationToken: 'verify-token'
             }
         });
+    }
+
+    if (path === '/account/password-reset') {
+        if (body.token === 'stale-token') {
+            return send(res, 403, {
+                error: 'Forbidden',
+                message: 'This reset link is no longer valid. Try forgot password again.',
+                statusCode: 403
+            });
+        }
+
+        return send(res, 200, { data: { status: 'success' } });
     }
 
     if (path === '/account/password-forgot') {
