@@ -11,6 +11,7 @@ import AccountContext from 'utils/context/account.context';
 import OrganizationContext from 'utils/context/organization.context';
 import { getAccessibleOrganizations } from 'utils/access/getAccessibleOrganizations';
 import { getOrganizationLogoURL } from 'utils/organization/getOrganizationLogoURL';
+
 export default class OrganizationArchivePage extends React.Component {
     static contextType = AccountContext;
 
