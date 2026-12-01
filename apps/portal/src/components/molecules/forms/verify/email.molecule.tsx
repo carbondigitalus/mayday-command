@@ -17,6 +17,8 @@ interface PageProps {
     onFormResponseReceived: () => void;
     /** Called when a well-formed code is sent, so the page can show its spinner. */
     onFormSubmit: () => void;
+    /** Where to go once the email is verified, for a page whose user is already signed in. Defaults to login. */
+    postVerifyURL?: string;
     /** The verification token from the register response or the verification email link. */
     token: string;
 }
@@ -36,7 +38,7 @@ interface PageState {
     token: string;
 }
 
-/** How long the "Email Verified" notice shows before the redirect to login. */
+/** How long the "Email Verified" notice shows before the redirect. */
 const redirectDelayMS = 3000;
 
 /** The email verification form: the six-digit code from the verification email, and a way to send a new one. */
@@ -68,11 +70,15 @@ export default class EmailVerifyForm extends React.Component<PageProps, PageStat
     }
 
     /**
-     * Where to send the user once their email is verified. Carries the
-     * invitation token through to Login when one is present, so the pending
-     * grant can be accepted once a session exists.
+     * Where to send the user once their email is verified: `postVerifyURL` when the page gives one, otherwise
+     * Login. Login carries the invitation token through when one is present, so the pending grant can be accepted
+     * once a session exists.
      */
     private getPostVerifyRedirectURL(): string {
+        if (this.props.postVerifyURL) {
+            return this.props.postVerifyURL;
+        }
+
         return this.props.invitationToken
             ? `/login?invitationToken=${encodeURIComponent(this.props.invitationToken)}`
             : '/login';
@@ -128,7 +134,7 @@ export default class EmailVerifyForm extends React.Component<PageProps, PageStat
         });
     }
 
-    /** Confirms the code. On success it shows the "Email Verified" notice, then sends the user to login. */
+    /** Confirms the code. On success it shows the "Email Verified" notice, then redirects the user. */
     private async submitAPICall(data: FormDataEmailVerify) {
         await axios({
             method: 'post',
@@ -192,7 +198,7 @@ export default class EmailVerifyForm extends React.Component<PageProps, PageStat
                         color='success'
                         variant='faded'
                         title='Email Verified'
-                        description='Your email address has been verified. Redirecting you to login...'
+                        description='Your email address has been verified. Redirecting...'
                         role='status'
                     />
                 )}

@@ -142,6 +142,19 @@ describe('EmailVerifyForm', () => {
             expect(Router.push).toHaveBeenCalledWith('/login?invitationToken=abc%20123');
         });
 
+        it('goes to postVerifyURL instead of Login when the page gives one', async () => {
+            mockedAxios.mockResolvedValue({});
+
+            render(<EmailVerifyForm {...defaultProps} invitationToken='abc 123' postVerifyURL='/' />);
+            await submitCode('123456');
+
+            act(() => {
+                jest.advanceTimersByTime(3000);
+            });
+
+            expect(Router.push).toHaveBeenCalledWith('/');
+        });
+
         it('shows the API error message when the code is rejected', async () => {
             mockedAxios.mockRejectedValue({ response: { data: { message: 'Incorrect code. 4 attempts remaining.' } } });
             render(<EmailVerifyForm {...defaultProps} />);

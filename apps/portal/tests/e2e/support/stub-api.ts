@@ -4,6 +4,12 @@ import { createServer, IncomingMessage, Server, ServerResponse } from 'http';
 // Custom Modules
 import { appURL, stubAPIPort, validEmailCode, validMFACode } from './constants';
 
+/** What the stub remembers between requests. */
+interface StubState {
+    /** Whether the install has its platform:admin. False is a fresh install, which first-run setup is for. */
+    adminExists: boolean;
+}
+
 /** One request the stub received, so a test can check what the browser actually sent. */
 export interface RecordedRequest {
     body: Record<string, unknown>;
@@ -44,14 +50,26 @@ export interface RecordedRequest {
  * - resend          `cooldown-token` is still in its resend wait (429, with `retryAfterSeconds`); any other token
  *                   gets a fresh code and the new token `verify-token-2`
  *
+ * First-run setup, picked by the stub's {@link StubState} instead:
+ *
+ * - `GET /account/setup-admin`   `setupRequired` is true while `adminExists` is false. The proxy asks this on every
+ *                                page request.
+ * - `POST /account/setup-admin`  refused (409) while `adminExists` is true; `taken@...` is an email already used
+ *                                (403); anything else creates the admin, sets `adminExists`, and returns an email
+ *                                verification token
+ *
+ * `adminExists` starts true, so every spec but setup's sees an installed portal. A spec switches it with
+ * `POST /__admin-exists` (`{ adminExists }`), which isn't recorded.
+ *
  * `POST /account/` returns {@link signedInAccount}, so the dashboard a login lands on renders instead of
  * sending the browser back to `/login`.
  */
 export function startStubAPI(): Promise<Server> {
     const requests: RecordedRequest[] = [];
+    const state: StubState = { adminExists: true };
 
     const server = createServer((req, res) => {
-        void handle(req, res, requests);
+        void handle(req, res, requests, state);
     });
 
     return new Promise((resolve) => {
@@ -88,7 +106,7 @@ const signedInAccount = {
     verifications: { email: { provider: 'otp', status: 'verified', verifiedOn: null } }
 };
 
-async function handle(req: IncomingMessage, res: ServerResponse, requests: RecordedRequest[]) {
+async function handle(req: IncomingMessage, res: ServerResponse, requests: RecordedRequest[], state: StubState) {
     const path = (req.url ?? '/').split('?')[0].replace(/\/+$/, '') || '/';
 
     // the portal runs on another origin, so every API call is cross-origin and carries credentials
@@ -110,12 +128,24 @@ async function handle(req: IncomingMessage, res: ServerResponse, requests: Recor
             return send(res, 200, requests);
         }
 
+        if (path === '/account/setup-admin') {
+            return send(res, 200, { data: { setupRequired: !state.adminExists } });
+        }
+
         res.writeHead(404);
         res.end();
         return;
     }
 
     const body = await readBody(req);
+
+    if (path === '/__admin-exists') {
+        state.adminExists = body.adminExists === true;
+        res.writeHead(204);
+        res.end();
+        return;
+    }
+
     requests.push({ body, method: req.method ?? '', path });
 
     if (path === '/account') {
@@ -176,6 +206,28 @@ async function handle(req: IncomingMessage, res: ServerResponse, requests: Recor
                 emailVerificationToken: 'verify-token'
             }
         });
+    }
+
+    if (path === '/account/setup-admin') {
+        if (state.adminExists) {
+            return send(res, 409, {
+                error: 'Conflict',
+                message: 'This install already has an admin.',
+                statusCode: 409
+            });
+        }
+
+        if (String(body.email ?? '').startsWith('taken@')) {
+            return send(res, 403, {
+                error: 'Forbidden',
+                message: 'An account already uses this email address.',
+                statusCode: 403
+            });
+        }
+
+        state.adminExists = true;
+
+        return send(res, 201, { data: { emailVerificationToken: 'verify-token', status: 'success' } });
     }
 
     if (path === '/account/password-reset') {
