@@ -62,7 +62,6 @@ describe('setupAdminProxy', () => {
             expect(response.headers.get('location')).toBeNull();
             expect(response.headers.get('x-middleware-next')).toBe('1');
         });
-
     });
 
     describe('once an admin exists', () => {

@@ -40,9 +40,7 @@ export async function setupAdminProxy(request: NextRequest): Promise<NextRespons
                 return onSetupPath ? NextResponse.next() : redirectTo(request, setupRegisterPath);
             }
 
-            return request.nextUrl.pathname === setupRegisterPath
-                ? redirectTo(request, '/login')
-                : NextResponse.next();
+            return request.nextUrl.pathname === setupRegisterPath ? redirectTo(request, '/login') : NextResponse.next();
         })
         .catch(() => NextResponse.next());
 }
