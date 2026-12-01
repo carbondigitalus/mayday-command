@@ -52,3 +52,13 @@ export async function recordedRequests(): Promise<RecordedRequest[]> {
 
     return (await response.json()) as RecordedRequest[];
 }
+
+/** Tells the stub API whether the install has its platform:admin. It starts true; a spec that turns it off for
+ * first-run setup should turn it back on when done, since every spec shares the one stub. */
+export async function setAdminExists(adminExists: boolean): Promise<void> {
+    await fetch(`${stubAPIURL}/__admin-exists`, {
+        body: JSON.stringify({ adminExists }),
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST'
+    });
+}

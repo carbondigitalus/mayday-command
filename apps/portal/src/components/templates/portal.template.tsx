@@ -35,12 +35,12 @@ import AccountContext from 'utils/context/account.context';
 import OrganizationContext from 'utils/context/organization.context';
 import { getActiveStep, getApplicableSteps, getOnboardingState } from 'utils/onboarding/steps';
 
-export interface PageProps {
+interface PageProps {
     children: any;
     pageTitle: string;
 }
 
-export interface PageState {
+interface PageState {
     account: AccountDTO | null;
     anchorEl: HTMLElement | null;
     /** Keys of the sidebar groups currently open. */
@@ -248,8 +248,9 @@ export default class PortalTemplate extends React.Component<PageProps, PageState
                                 <img
                                     src='/img/logo/logo-horizontal-black.png'
                                     alt='Mayday Command Logo'
+                                    className='p-4'
                                     loading='lazy'
-                                    width={200}
+                                    width={180}
                                 />
                             </Link>
                         </NavbarBrand>

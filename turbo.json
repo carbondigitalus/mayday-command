@@ -31,10 +31,10 @@
             "inputs": ["$TURBO_DEFAULT$", ".env.staging"],
             "outputs": [".next/**", "!.next/cache/**", "public/robots.txt", "public/sitemap*.xml"]
         },
-        "lint": {
+        "format": {
             "dependsOn": ["^build"]
         },
-        "typecheck": {
+        "lint": {
             "dependsOn": ["^build"]
         },
         "test:unit": {
@@ -42,6 +42,9 @@
             "outputs": ["coverage/**"]
         },
         "test:e2e": {
+            "dependsOn": ["^build"]
+        },
+        "typecheck": {
             "dependsOn": ["^build"]
         }
     }
