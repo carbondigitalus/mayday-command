@@ -71,6 +71,14 @@ describe('DepartmentController', () => {
         });
     });
 
+    it('passes the body to create and the ID to read one', () => {
+        controller.departmentCreateOne({ code: 'SUP', name: 'Support' });
+        controller.departmentReadOne('dept-1');
+
+        expect(departmentService.create).toHaveBeenCalledWith({ code: 'SUP', name: 'Support' });
+        expect(departmentService.readOne).toHaveBeenCalledWith('dept-1');
+    });
+
     it('passes the member from the body, and the signed-in admin for removal', () => {
         controller.departmentAddMember('dept-1', { accountID: 'acc-1' });
         controller.departmentRemoveMember('dept-1', { accountID: 'acc-1' }, admin);

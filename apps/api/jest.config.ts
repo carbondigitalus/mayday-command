@@ -8,16 +8,10 @@ const config: Config.InitialOptions = {
     ...nestJestConfig,
     rootDir: '.',
     testRegex: 'tests/unit/.*\\.test\\.ts$',
-    /** ts-jest's own diagnostic (TS151002) states this is a hard
-     * requirement, not an optional performance knob: "hybrid" module
-     * kinds (Node16/NodeNext, used here so @mayday-command/utils/... subpath
-     * imports resolve via its package.json `exports` map) are only
-     * supported in ts-jest under `isolatedModules: true`. There is no
-     * non-isolated-modules configuration that supports it. Type-safety
-     * for these per-file checks is still covered by the separate
-     * `typecheck` script (`tsc --noEmit`), which runs full-program
-     * checking. */
     transformIgnorePatterns: ['/node_modules/(?!@nestjs/)'],
+    /** `isolatedModules` is left off on purpose. With it on, TypeScript compiles each file alone and guards every
+     * decorator type with a `typeof` check, which coverage counts as branches no test can reach. The module kind is
+     * overridden to CommonJS here, so ts-jest doesn't need it. */
     transform: {
         '^.+\\.(t|j)s$': [
             '<rootDir>/jest.transformer.js',
@@ -27,7 +21,6 @@ const config: Config.InitialOptions = {
                     emitDecoratorMetadata: true,
                     esModuleInterop: true,
                     experimentalDecorators: true,
-                    isolatedModules: true,
                     module: 'commonjs'
                 }
             }
