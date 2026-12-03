@@ -144,10 +144,10 @@ describe('AccountPage', () => {
             expect(screen.getByTestId('tabs')).toHaveAttribute('data-selected-key', 'invites');
         });
 
-        it('disables only the currently active tab', () => {
+        it('leaves every tab enabled, so the active one is not faded', () => {
             render(<AccountPage router={buildRouter('security')} />);
 
-            expect(screen.getByTestId('tab-Security')).toHaveAttribute('data-disabled', 'true');
+            expect(screen.getByTestId('tab-Security')).toHaveAttribute('data-disabled', 'false');
             expect(screen.getByTestId('tab-Account')).toHaveAttribute('data-disabled', 'false');
             expect(screen.queryByTestId('tab-Access')).toBeNull();
         });

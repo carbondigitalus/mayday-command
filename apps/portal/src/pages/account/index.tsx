@@ -63,7 +63,7 @@ class AccountPage extends React.Component<PageProps, PageState> {
                             selectedKey={activeTab}
                             onSelectionChange={(key) => this.handleTabChange(key as string)}
                         >
-                            <Tab key='account' title='Account' className='w-full' isDisabled={activeTab === 'account'}>
+                            <Tab key='account' title='Account' className='w-full'>
                                 <Card className='w-full'>
                                     <CardBody className='p-10'>
                                         <h3 className='font-bold mb-5 text-2xl text-greenDarkest'>Account Details</h3>
@@ -74,7 +74,7 @@ class AccountPage extends React.Component<PageProps, PageState> {
                                     </CardBody>
                                 </Card>
                             </Tab>
-                            <Tab key='security' title='Security' isDisabled={activeTab === 'security'}>
+                            <Tab key='security' title='Security'>
                                 <Card>
                                     <CardBody className='p-10'>
                                         <h3 className='font-bold mb-5 text-2xl text-greenDarkest'>Security</h3>
@@ -85,7 +85,7 @@ class AccountPage extends React.Component<PageProps, PageState> {
                                     </CardBody>
                                 </Card>
                             </Tab>
-                            <Tab key='invites' title='Invites' isDisabled={activeTab === 'invites'}>
+                            <Tab key='invites' title='Invites'>
                                 <Card>
                                     <CardBody className='p-10'>
                                         <h3 className='font-bold mb-5 text-2xl text-greenDarkest'>Invites</h3>
@@ -93,7 +93,7 @@ class AccountPage extends React.Component<PageProps, PageState> {
                                     </CardBody>
                                 </Card>
                             </Tab>
-                            <Tab key='settings' title='Settings' isDisabled={activeTab === 'settings'}>
+                            <Tab key='settings' title='Settings'>
                                 <Card>
                                     <CardBody className='p-10'>
                                         <h3 className='font-bold mb-5 text-2xl text-greenDarkest'>Settings</h3>
@@ -101,7 +101,7 @@ class AccountPage extends React.Component<PageProps, PageState> {
                                     </CardBody>
                                 </Card>
                             </Tab>
-                            <Tab key='notifications' title='Notifications' isDisabled={activeTab === 'notifications'}>
+                            <Tab key='notifications' title='Notifications'>
                                 <Card>
                                     <CardBody className='p-10'>
                                         <h3 className='font-bold mb-5 text-2xl text-greenDarkest'>
