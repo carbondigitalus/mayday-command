@@ -23,7 +23,7 @@ describe('AdminMenu', () => {
 
         const links = screen.getAllByRole('link');
 
-        expect(links[0].textContent).toBe('Back to Mayday Command');
+        expect(links[0].textContent).toBe('Back to App');
         expect(links[0].getAttribute('href')).toBe('/');
     });
 

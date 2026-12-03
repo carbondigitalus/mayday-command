@@ -83,7 +83,7 @@ describe('AdminTemplate', () => {
 
         expect(screen.getByTestId('page-content')).toBeTruthy();
         expect(screen.getByText('Admin')).toBeTruthy();
-        expect(screen.getByRole('link', { name: 'Back to Mayday Command' }).getAttribute('href')).toBe('/');
+        expect(screen.getByRole('link', { name: 'Back to App' }).getAttribute('href')).toBe('/');
         expect(screen.queryByRole('link', { name: 'Dashboard' })).toBeNull();
         expect(mockReplace).not.toHaveBeenCalled();
     });

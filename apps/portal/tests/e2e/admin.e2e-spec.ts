@@ -44,7 +44,7 @@ describe('Admin area (browser)', () => {
 
         await waitForURL(driver, '/admin/accounts/account-9');
         await waitForText(driver, 'Account Status');
-        await (await waitFor(By.linkText('Back to Mayday Command'))).click();
+        await (await waitFor(By.linkText('Back to App'))).click();
 
         await waitForText(driver, 'Account Email:');
         expect(await driver.getCurrentUrl()).toBe(dashboardURL);
@@ -59,6 +59,6 @@ describe('Admin area (browser)', () => {
         await driver.get(adminAccountsURL);
 
         await driver.wait(until.urlIs(dashboardURL), 20 * 1000);
-        expect(await driver.findElements(By.linkText('Back to Mayday Command'))).toHaveLength(0);
+        expect(await driver.findElements(By.linkText('Back to App'))).toHaveLength(0);
     });
 });
