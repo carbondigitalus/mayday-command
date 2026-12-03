@@ -137,7 +137,7 @@ input[type='password']::-webkit-textfield-decoration-container {
 
     [role='tab'][data-selected='true'],
     [role='tab'][data-selected='true'] span {
-        background-color: white;
+        background-color: var(--color-safetyYellow);
     }
 
     [role='tab'][data-selected='true'] div[data-slot='tabContent'] {
