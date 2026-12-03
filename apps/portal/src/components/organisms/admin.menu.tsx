@@ -3,13 +3,13 @@ import { Link } from '@heroui/react';
 import * as React from 'react';
 
 // Custom Modules
-import SkullIcon from 'components/atoms/icons/skull.atom';
+import UserIcon from 'components/atoms/icons/user.atom';
 import PortalMenu, { PortalMenuSection } from 'components/organisms/portal.menu';
 
 /** The admin area's sections. A section is added once it works. */
 const sections: PortalMenuSection[] = [
     {
-        icon: <SkullIcon />,
+        icon: <UserIcon />,
         isVisible: true,
         items: [{ href: '/admin/accounts', key: 'accounts', label: 'Accounts' }],
         key: 'people',
