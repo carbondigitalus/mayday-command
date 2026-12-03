@@ -56,21 +56,30 @@ The apps were copied from another project and are being converted one at a time.
 
 ## Pre-Flight Checks
 
-"Pre-Flight Checks" (or "pre-flight") is the name for these five checks, run from the repository root in this exact order:
+"Pre-Flight Checks" (or "pre-flight") is the full set of checks, run from the repository root with one command:
 
-1. `npm run format`
-2. `npm run lint`
-3. `npm run typecheck`
-4. `npm run test:unit`
-5. `npm run test:e2e`
+```sh
+npm run preflight
+```
+
+It runs `gulpfile.cjs`, which goes through the workspaces one at a time, packages before the apps that depend on them, and runs each workspace's checks in order through Turborepo:
+
+| Order | Workspace | Checks, in order |
+| --- | --- | --- |
+| 1 | `jest-config` | `typecheck`, `build` |
+| 2 | `utils` | `typecheck`, `test:unit`, `build` |
+| 3 | `api` | `format`, `lint`, `typecheck`, `test:unit`, `test:e2e`, `build` |
+| 4 | `portal` | `format`, `lint`, `typecheck`, `test:unit`, `test:e2e`, `build` |
+| 5 | `web` | `lint`, `typecheck`, `build` |
+
+`gulpfile.cjs` is the source of truth. When a workspace gains, loses, or renames one of these scripts, or a workspace is added or removed, update the list in `gulpfile.cjs` and this table in the same change.
 
 Rules:
 
 - **Run pre-flight only when the user tells you to.** The user decides when a work item is ready for pre-flight. Don't start it on your own, and don't run it after individual edits.
-- **When told to run pre-flight, run all five.** Every work item gets the full run, including small ones, config edits, and documentation.
-- **Use these exact commands.** Don't add `--filter`, don't run them from an app or package folder, and don't replace them with app-level scripts, `npx tsc`, `npx eslint`, `npx prettier --check`, or any other partial check. A partial check is never a substitute for pre-flight.
-- **Run them in order.** Each check runs only after the one before it passes.
-- **Stop at the first failure and report it.** Once the cause is fixed, start again from step 1, not from the failed step.
+- **When told to run pre-flight, run all of it.** Every work item gets the full run, including small ones, config edits, and documentation.
+- **Use `npm run preflight`.** Don't replace it with a single workspace's task (such as `npx gulp pre-flight:portal` or `npx gulp portal:lint`), app-level scripts, `npx tsc`, `npx eslint`, `npx prettier --check`, or any other partial check. A partial check is never a substitute for pre-flight.
+- **Stop at the first failure and report it.** The run stops there on its own. Once the cause is fixed, run `npm run preflight` again from the start.
 - **A check that can't run is a failure.** For example, a missing script, a missing dependency, or a missing env variable. Report it; don't skip it or call it passed.
-- **Report every result.** For each check, give the command, whether it passed or failed, and the relevant output for any failure. If `format` changed any files, list them.
-- **The work isn't verified until pre-flight passes.** Don't describe a work item as finished, working, or verified until all five pass. If pre-flight hasn't run yet, say so. If it stopped early, say which check failed and why.
+- **Report every result.** For each task, such as `api:lint`, say whether it passed or failed, and give the relevant output for any failure. If `format` changed any files, list them.
+- **The work isn't verified until pre-flight passes.** Don't describe a work item as finished, working, or verified until every task passes. If pre-flight hasn't run yet, say so. If it stopped early, say which task failed and why.
