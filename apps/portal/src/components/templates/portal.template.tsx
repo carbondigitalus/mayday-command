@@ -224,16 +224,16 @@ export default class PortalTemplate extends React.Component<PageProps, PageState
                                     width={180}
                                 />
                             </Link>
-                            {this.props.isAdminArea && (
-                                <span className='bg-black font-bold px-3 py-1 rounded-lg text-safetyYellow uppercase'>
-                                    Admin
-                                </span>
-                            )}
                         </NavbarBrand>
                         <NavbarContent as='div' className='bg-sandLight' justify='center'>
                             <h1 className='font-bold p-3 text-2xl text-greenDarkest'>{this.props.pageTitle}</h1>
                         </NavbarContent>
                         <NavbarContent as='div' justify='end'>
+                            {this.props.isAdminArea && (
+                                <span className='bg-black font-bold mr-4 px-3 py-1 rounded-lg text-safetyYellow uppercase'>
+                                    Admin
+                                </span>
+                            )}
                             {!this.props.isAdminArea && this.state.organizationList.length > 0 && (
                                 <Dropdown placement='bottom-end'>
                                     <DropdownTrigger>

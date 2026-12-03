@@ -33,32 +33,44 @@ export interface PortalMenuProps {
 interface PortalMenuState {
     /** Keys of the groups currently open. */
     expandedKeys: string[];
+    /** The address of the page being shown, empty until the menu is mounted. */
+    pathname: string;
+}
+
+/** Whether `pathname` is the page at `href` or one under it. The dashboard, `/`, only matches itself. */
+function isActiveLink(href: string | undefined, pathname: string): boolean {
+    return !!href && (pathname === href || pathname.startsWith(`${href}/`));
 }
 
 /** Keys of the groups holding a link to `pathname`, so the group for the current page opens itself. */
 export function getActiveSectionKeys(sections: PortalMenuSection[], pathname: string): string[] {
     return sections
-        .filter((section) =>
-            (section.items ?? []).some(
-                (item) => item.href && (pathname === item.href || pathname.startsWith(`${item.href}/`))
-            )
-        )
+        .filter((section) => (section.items ?? []).some((item) => isActiveLink(item.href, pathname)))
         .map((section) => section.key);
 }
 
 const rowClassName =
-    'flex cursor-pointer items-center transition-shadow gap-3 rounded-lg px-3 py-2 text-lg font-semibold text-greenDarkest hover:opacity-80 hover:shadow-lg hover:shadow-greenDarkest/50';
+    'flex cursor-pointer items-center transition-shadow gap-3 rounded-lg px-3 py-2 text-lg font-semibold hover:opacity-80 hover:shadow-lg hover:shadow-greenDarkest/50';
+
+const itemClassName =
+    'block cursor-pointer rounded-lg transition-shadow py-1 pl-10 text-base font-semibold hover:opacity-80 hover:shadow-lg hover:shadow-greenDarkest/50';
+
+/** A link's colors: the current page's is highlighted yellow. */
+const activeClassName = 'bg-safetyYellow text-black';
+const inactiveClassName = 'text-greenDarkest';
 
 /** A sidebar drawn from `sections`, which keeps track of its own open groups. */
 export default class PortalMenu extends React.Component<PortalMenuProps, PortalMenuState> {
     constructor(props: PortalMenuProps) {
         super(props);
-        this.state = { expandedKeys: [] };
+        this.state = { expandedKeys: [], pathname: '' };
     }
 
     componentDidMount(): void {
         /** Read after mount, not in render, so the server and first client render agree. */
-        this.setState({ expandedKeys: getActiveSectionKeys(this.props.sections, window.location.pathname) });
+        const { pathname } = window.location;
+
+        this.setState({ expandedKeys: getActiveSectionKeys(this.props.sections, pathname), pathname });
     }
 
     /** Opens or closes one group. */
@@ -124,7 +136,16 @@ export default class PortalMenu extends React.Component<PortalMenuProps, PortalM
                                             <li key={item.key}>
                                                 {item.href ? (
                                                     <Link
-                                                        className='block cursor-pointer rounded-lg transition-shadow py-1 pl-10 text-base font-semibold text-greenDarkest hover:opacity-80 hover:shadow-lg hover:shadow-greenDarkest/50'
+                                                        aria-current={
+                                                            isActiveLink(item.href, this.state.pathname)
+                                                                ? 'page'
+                                                                : undefined
+                                                        }
+                                                        className={`${itemClassName} ${
+                                                            isActiveLink(item.href, this.state.pathname)
+                                                                ? activeClassName
+                                                                : inactiveClassName
+                                                        }`}
                                                         href={item.href}
                                                     >
                                                         {item.label}
@@ -141,7 +162,12 @@ export default class PortalMenu extends React.Component<PortalMenuProps, PortalM
                             </Accordion>
                         ) : (
                             <Link
-                                className={rowClassName}
+                                aria-current={isActiveLink(section.href, this.state.pathname) ? 'page' : undefined}
+                                className={`${rowClassName} ${
+                                    isActiveLink(section.href, this.state.pathname)
+                                        ? activeClassName
+                                        : inactiveClassName
+                                }`}
                                 href={section.href}
                                 key={section.key}
                                 {...(section.external ? { rel: 'noopener noreferrer', target: '_blank' } : {})}

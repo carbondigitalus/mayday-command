@@ -159,6 +159,22 @@ describe('PortalMenu', () => {
         expect(openGroups()).toEqual(['[]', '[]']);
     });
 
+    it.each([
+        ['/', 'homeDashboard'],
+        ['/business', 'Business'],
+        ['/directory/abc/create', 'Directory']
+    ])('highlights only the link for %s', (pathname, label) => {
+        window.history.pushState({}, '', pathname);
+        render(<PortalMenu sections={sections} />);
+
+        const current = screen.getAllByRole('link').filter((link) => link.getAttribute('aria-current') === 'page');
+
+        expect(current).toHaveLength(1);
+        expect(current[0]).toHaveClass('bg-safetyYellow', 'text-black');
+        expect(current[0].textContent).toBe(label);
+        window.history.pushState({}, '', '/');
+    });
+
     it('treats a select-all as the group opening', () => {
         render(<PortalMenu sections={sections} />);
 
