@@ -3,7 +3,6 @@ import axios from 'axios';
 import * as React from 'react';
 
 import AccountSecurityForm from '@/components/molecules/forms/account/security.molecule';
-import AccountContext from '@/utils/context/account.context';
 
 jest.mock('axios');
 const mockedAxios = axios as unknown as jest.Mock;
@@ -43,8 +42,6 @@ jest.mock('@/components/atoms/EyeSlashFilledIcon', () => {
     };
 });
 
-const account: any = { id: 'account-1' };
-
 const mockOnFormResponseReceived = jest.fn();
 const mockOnFormSubmit = jest.fn();
 
@@ -56,12 +53,7 @@ const defaultProps = {
 const VALID_PASSWORD = 'Sup3rSecure!';
 const CURRENT_PASSWORD = 'Old-Pass-1!';
 
-const renderForm = () =>
-    render(
-        <AccountContext.Provider value={account}>
-            <AccountSecurityForm {...defaultProps} />
-        </AccountContext.Provider>
-    );
+const renderForm = () => render(<AccountSecurityForm {...defaultProps} />);
 
 const fillCurrentPassword = (value = CURRENT_PASSWORD) =>
     fireEvent.change(screen.getByLabelText('Current Password'), { target: { value } });
@@ -199,7 +191,7 @@ describe('AccountSecurityForm', () => {
             expect(mockedAxios).toHaveBeenCalledWith(
                 expect.objectContaining({
                     method: 'patch',
-                    url: expect.stringContaining('/account/password-change/account-1'),
+                    url: expect.stringMatching(/\/account\/password-change$/),
                     data: {
                         currentPassword: CURRENT_PASSWORD,
                         password: VALID_PASSWORD,
@@ -366,11 +358,7 @@ describe('AccountSecurityForm', () => {
         it('falls back to a default error description when errorMessage is not set', () => {
             const ref = React.createRef<AccountSecurityForm>();
 
-            render(
-                <AccountContext.Provider value={account}>
-                    <AccountSecurityForm {...defaultProps} ref={ref} />
-                </AccountContext.Provider>
-            );
+            render(<AccountSecurityForm {...defaultProps} ref={ref} />);
 
             act(() => {
                 ref.current?.setState({

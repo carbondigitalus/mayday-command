@@ -5,7 +5,6 @@ import * as React from 'react';
 
 // Custom Modules
 import AccountInvitesForm from '@/components/molecules/forms/account/invites.molecule';
-import AccountContext from '@/utils/context/account.context';
 
 jest.mock('axios');
 const mockedAxios = axios as unknown as jest.Mock;
@@ -24,8 +23,6 @@ jest.mock('@heroui/react', () => ({
     )
 }));
 
-const account: any = { id: 'acc-1' };
-
 const invitationList = [
     {
         id: 'invite-1',
@@ -43,7 +40,7 @@ const invitationList = [
 
 function mockDefaultResponses() {
     mockedAxios.mockImplementation((config: any) => {
-        if (config.method === 'get' && config.url.includes('/invitation/account/')) {
+        if (config.method === 'get' && config.url.endsWith('/invitation/account')) {
             return Promise.resolve({ data: { data: invitationList } });
         }
         return Promise.resolve({ data: {} });
@@ -70,44 +67,21 @@ describe('AccountInvitesForm', () => {
             mockDefaultResponses();
 
             await act(async () => {
-                render(
-                    <AccountContext.Provider value={account}>
-                        <AccountInvitesForm />
-                    </AccountContext.Provider>
-                );
+                render(<AccountInvitesForm />);
             });
 
             expect(mockedAxios).toHaveBeenCalledWith({
                 method: 'get',
-                url: `${process.env.NEXT_PUBLIC_API_URL}/invitation/account/acc-1`,
+                url: `${process.env.NEXT_PUBLIC_API_URL}/invitation/account`,
                 withCredentials: true
             });
-        });
-
-        it('does not fetch when the context has no account id', async () => {
-            mockDefaultResponses();
-
-            await act(async () => {
-                render(
-                    <AccountContext.Provider value={{} as any}>
-                        <AccountInvitesForm />
-                    </AccountContext.Provider>
-                );
-            });
-
-            expect(mockedAxios).not.toHaveBeenCalled();
-            expect(screen.getByText('You have no pending invitations.')).toBeTruthy();
         });
 
         it('renders a row for each pending invitation', async () => {
             mockDefaultResponses();
 
             await act(async () => {
-                render(
-                    <AccountContext.Provider value={account}>
-                        <AccountInvitesForm />
-                    </AccountContext.Provider>
-                );
+                render(<AccountInvitesForm />);
             });
 
             expect(screen.getByText('Acme Org')).toBeTruthy();
@@ -120,11 +94,7 @@ describe('AccountInvitesForm', () => {
             mockedAxios.mockImplementation(() => Promise.resolve({ data: { data: [] } }));
 
             await act(async () => {
-                render(
-                    <AccountContext.Provider value={account}>
-                        <AccountInvitesForm />
-                    </AccountContext.Provider>
-                );
+                render(<AccountInvitesForm />);
             });
 
             expect(screen.getByText('You have no pending invitations.')).toBeTruthy();
@@ -138,11 +108,7 @@ describe('AccountInvitesForm', () => {
             );
 
             await act(async () => {
-                render(
-                    <AccountContext.Provider value={account}>
-                        <AccountInvitesForm />
-                    </AccountContext.Provider>
-                );
+                render(<AccountInvitesForm />);
             });
 
             expect(screen.getByText('Forbidden.')).toBeTruthy();
@@ -154,11 +120,7 @@ describe('AccountInvitesForm', () => {
             mockDefaultResponses();
 
             await act(async () => {
-                render(
-                    <AccountContext.Provider value={account}>
-                        <AccountInvitesForm />
-                    </AccountContext.Provider>
-                );
+                render(<AccountInvitesForm />);
             });
 
             mockedAxios.mockImplementationOnce(() => Promise.resolve({ data: {} }));
@@ -180,11 +142,7 @@ describe('AccountInvitesForm', () => {
             mockDefaultResponses();
 
             await act(async () => {
-                render(
-                    <AccountContext.Provider value={account}>
-                        <AccountInvitesForm />
-                    </AccountContext.Provider>
-                );
+                render(<AccountInvitesForm />);
             });
 
             mockedAxios.mockImplementationOnce(() =>
@@ -206,11 +164,7 @@ describe('AccountInvitesForm', () => {
             mockDefaultResponses();
 
             await act(async () => {
-                render(
-                    <AccountContext.Provider value={account}>
-                        <AccountInvitesForm />
-                    </AccountContext.Provider>
-                );
+                render(<AccountInvitesForm />);
             });
 
             mockedAxios.mockImplementationOnce(() => Promise.resolve({ data: {} }));
@@ -226,7 +180,7 @@ describe('AccountInvitesForm', () => {
             });
             expect(mockedAxios).toHaveBeenCalledWith({
                 method: 'get',
-                url: `${process.env.NEXT_PUBLIC_API_URL}/invitation/account/acc-1`,
+                url: `${process.env.NEXT_PUBLIC_API_URL}/invitation/account`,
                 withCredentials: true
             });
         });
@@ -235,11 +189,7 @@ describe('AccountInvitesForm', () => {
             mockDefaultResponses();
 
             await act(async () => {
-                render(
-                    <AccountContext.Provider value={account}>
-                        <AccountInvitesForm />
-                    </AccountContext.Provider>
-                );
+                render(<AccountInvitesForm />);
             });
 
             mockedAxios.mockImplementationOnce(() => Promise.reject(new Error('Network Error')));
@@ -248,7 +198,7 @@ describe('AccountInvitesForm', () => {
                 fireEvent.click(screen.getAllByText('Decline')[0]);
             });
 
-            expect(screen.getByText('Unable to decline that invitation.')).toBeTruthy();
+            expect(screen.getByText('Network Error')).toBeTruthy();
         });
     });
 });

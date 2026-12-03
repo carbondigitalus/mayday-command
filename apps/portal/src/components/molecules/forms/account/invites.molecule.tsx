@@ -4,9 +4,9 @@ import axios from 'axios';
 import * as React from 'react';
 
 // Custom Modules
-import AccountContext from 'utils/context/account.context';
 import InvitationDTO from '@mayday-command/utils/dtos/Invitation.dto';
 import { accountRoleDetails } from '@mayday-command/utils/constants/roles.constants';
+import { getAPIErrorMessage } from 'utils/helpers/api-error-message';
 
 interface PageState {
     errorMessage: string;
@@ -19,9 +19,6 @@ interface PageState {
 /** Lists the account's own Pending invitations (matched by email on the
  * backend) and lets it accept or decline each one in-app. */
 export default class AccountInvitesForm extends React.Component<Record<string, never>, PageState> {
-    static contextType = AccountContext;
-    declare context: React.ContextType<typeof AccountContext>;
-
     constructor(props: Record<string, never>) {
         super(props);
 
@@ -42,30 +39,23 @@ export default class AccountInvitesForm extends React.Component<Record<string, n
     }
 
     private async onLoadInvitationList() {
-        const accountID = this.context?.id;
-        if (!accountID) {
-            this.setState({ isLoading: false });
-            return;
-        }
-
-        return await axios({
+        return await axios<{ data?: InvitationDTO[] }>({
             method: 'get',
-            url: `${process.env.NEXT_PUBLIC_API_URL}/invitation/account/${accountID}`,
+            url: `${process.env.NEXT_PUBLIC_API_URL}/invitation/account`,
             withCredentials: true
         })
             .then((res) => {
                 this.setState({
-                    invitationList: res.data.data,
+                    invitationList: res.data?.data ?? [],
                     isLoading: false
                 });
             })
             .catch((error) => {
                 this.setState({
-                    errorMessage: error.response?.data?.message ?? 'Unable to load your invitations.',
+                    errorMessage: getAPIErrorMessage(error),
                     isError: true,
                     isLoading: false
                 });
-                console.log('Error Received:\n', error);
             });
     }
 
@@ -82,11 +72,10 @@ export default class AccountInvitesForm extends React.Component<Record<string, n
             })
             .catch((error) => {
                 this.setState({
-                    errorMessage: error.response?.data?.message ?? 'Unable to accept that invitation.',
+                    errorMessage: getAPIErrorMessage(error),
                     isError: true,
                     respondingInvitationID: null
                 });
-                console.log('Error Received:\n', error);
             });
     }
 
@@ -104,11 +93,10 @@ export default class AccountInvitesForm extends React.Component<Record<string, n
             })
             .catch((error) => {
                 this.setState({
-                    errorMessage: error.response?.data?.message ?? 'Unable to decline that invitation.',
+                    errorMessage: getAPIErrorMessage(error),
                     isError: true,
                     respondingInvitationID: null
                 });
-                console.log('Error Received:\n', error);
             });
     }
 

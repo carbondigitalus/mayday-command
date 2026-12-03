@@ -99,9 +99,8 @@ describe('AccountDetailsForm', () => {
             expect(mockedAxios).toHaveBeenCalledWith(
                 expect.objectContaining({
                     method: 'patch',
-                    url: expect.stringContaining('/account/update/'),
+                    url: expect.stringMatching(/\/account\/update$/),
                     data: {
-                        email: 'jane@mayday-command.com',
                         firstName: 'Jane',
                         lastName: 'Doe'
                     }
