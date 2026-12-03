@@ -28,20 +28,6 @@ const mockedRemoveCookie = removeCookie as jest.Mock;
 const mockedSetCookie = setCookie as jest.Mock;
 
 jest.mock('@heroui/react', () => ({
-    Accordion: ({ children, onSelectionChange, selectedKeys }: any) => (
-        <div data-selected={JSON.stringify(selectedKeys)} data-testid='accordion'>
-            <button onClick={() => onSelectionChange(new Set(['admin']))}>open-group</button>
-            <button onClick={() => onSelectionChange(new Set())}>close-group</button>
-            {children}
-        </div>
-    ),
-    AccordionItem: ({ children, startContent, title }: any) => (
-        <div>
-            {startContent}
-            <div>{title}</div>
-            {children}
-        </div>
-    ),
     Avatar: ({ icon, ...props }: any) => (
         <div {...props}>
             avatar
@@ -294,25 +280,7 @@ describe('PortalTemplate', () => {
             );
         });
 
-        it('renders all of the sidebar navigation links', async () => {
-            mockedGetCookie.mockReturnValue('token123');
-            mockedAxios.mockResolvedValue({ data: { data: account } });
-
-            await act(async () => {
-                render(
-                    <PortalTemplate pageTitle='Dashboard'>
-                        <div />
-                    </PortalTemplate>
-                );
-            });
-
-            expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/');
-            expect(screen.getByRole('link', { name: 'Organizations' })).toHaveAttribute('href', '/organization');
-            expect(screen.queryByText('More')).toBeNull();
-            expect(screen.queryAllByTestId('chip')).toHaveLength(0);
-        });
-
-        it('shows the Mayday Command logo and only the account and logout profile actions', async () => {
+        it('shows the Mayday Command logo and only the account and logout profile actions to a non-admin', async () => {
             mockedGetCookie.mockReturnValue('token123');
             mockedAxios.mockResolvedValue({ data: { data: account } });
 
@@ -333,11 +301,12 @@ describe('PortalTemplate', () => {
             expect(screen.queryByText('Docs')).toBeNull();
             expect(screen.queryByText('Roadmap')).toBeNull();
             expect(screen.queryByText('Support')).toBeNull();
+            expect(screen.queryByRole('link', { name: 'Admin Settings' })).toBeNull();
         });
 
-        it('hides the Admin group from an account that is only an organization member', async () => {
+        it('offers Admin Settings in the profile actions to a platform admin', async () => {
             mockedGetCookie.mockReturnValue('token123');
-            mockedAxios.mockResolvedValue({ data: { data: account } });
+            mockedAxios.mockResolvedValue({ data: { data: accountWithPlatformAdmin } });
 
             await act(async () => {
                 render(
@@ -347,40 +316,7 @@ describe('PortalTemplate', () => {
                 );
             });
 
-            expect(screen.queryByText('Admin')).toBeNull();
-        });
-
-        it('hides the Admin menu for a non-platform:admin account', async () => {
-            mockedGetCookie.mockReturnValue('token123');
-            mockedAxios.mockResolvedValue({ data: { data: account } });
-
-            await act(async () => {
-                render(
-                    <PortalTemplate pageTitle='Dashboard'>
-                        <div />
-                    </PortalTemplate>
-                );
-            });
-
-            expect(screen.queryByRole('link', { name: 'Accounts' })).toBeNull();
-        });
-
-        it('shows the Admin menu, with its Accounts link, for a platform:admin account', async () => {
-            mockedGetCookie.mockReturnValue('token123');
-            mockedAxios.mockResolvedValue({
-                data: { data: accountWithPlatformAdmin }
-            });
-
-            await act(async () => {
-                render(
-                    <PortalTemplate pageTitle='Dashboard'>
-                        <div />
-                    </PortalTemplate>
-                );
-            });
-
-            expect(screen.getByText('Admin')).toBeTruthy();
-            expect(screen.getByRole('link', { name: 'Accounts' })).toHaveAttribute('href', '/admin');
+            expect(screen.getByRole('link', { name: 'Admin Settings' })).toHaveAttribute('href', '/admin');
         });
 
         it('keeps the page title out of a list, which may only hold list items', async () => {
@@ -399,50 +335,6 @@ describe('PortalTemplate', () => {
 
             expect(title.parentElement?.tagName).not.toBe('UL');
             expect(title.parentElement?.tagName).not.toBe('OL');
-        });
-
-        it('opens the sidebar group holding the current page', async () => {
-            window.history.pushState({}, '', '/admin');
-            mockedGetCookie.mockReturnValue('token123');
-            mockedAxios.mockResolvedValue({ data: { data: accountWithPlatformAdmin } });
-
-            await act(async () => {
-                render(
-                    <PortalTemplate pageTitle='Accounts'>
-                        <div />
-                    </PortalTemplate>
-                );
-            });
-
-            const opened = screen
-                .getAllByTestId('accordion')
-                .map((accordion) => accordion.getAttribute('data-selected'));
-
-            expect(opened).toEqual(['["admin"]']);
-            window.history.pushState({}, '', '/');
-        });
-
-        it('opens and closes a sidebar group when it is toggled', async () => {
-            mockedGetCookie.mockReturnValue('token123');
-            mockedAxios.mockResolvedValue({ data: { data: accountWithPlatformAdmin } });
-
-            await act(async () => {
-                render(
-                    <PortalTemplate pageTitle='Dashboard'>
-                        <div />
-                    </PortalTemplate>
-                );
-            });
-
-            expect(screen.getAllByTestId('accordion')[0]).toHaveAttribute('data-selected', '[]');
-
-            fireEvent.click(screen.getAllByText('open-group')[0]);
-
-            expect(screen.getAllByTestId('accordion')[0]).toHaveAttribute('data-selected', '["admin"]');
-
-            fireEvent.click(screen.getAllByText('close-group')[0]);
-
-            expect(screen.getAllByTestId('accordion')[0]).toHaveAttribute('data-selected', '[]');
         });
 
         it('still renders the sidebar when the account has no qualifying access role', async () => {

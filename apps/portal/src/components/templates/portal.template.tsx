@@ -19,32 +19,30 @@ import { getCookie, setCookie } from 'typescript-cookie';
 // Shared Modules
 import AccountDTO from '@mayday-command/utils/dtos/Account.dto';
 import OrganizationDTO from '@mayday-command/utils/dtos/Organization.dto';
-import { staffAccessRoles } from '@mayday-command/utils/constants/roles.constants';
+import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
 
 // Custom Modules
-import BuildingIcon from 'components/atoms/BuildingIcon';
 import ChevronDownIcon from 'components/atoms/ChevronDownIcon';
-import HouseIcon from 'components/atoms/HouseIcon';
-import SkullIcon from 'components/atoms/SkullIcon';
 import Spinner from 'components/atoms/Spinner';
 import { OnboardingModal } from 'components/organisms';
-import PortalMenu, { PortalMenuSection, getActiveSectionKeys } from 'components/organisms/portal.menu';
+import AdminMenu from 'components/organisms/admin.menu';
+import MainMenu from 'components/organisms/main.menu';
 import { getAccessibleOrganizations } from 'utils/access/getAccessibleOrganizations';
-import { hasAnyRole } from 'utils/access/hasRole';
+import { hasRole } from 'utils/access/hasRole';
 import AccountContext from 'utils/context/account.context';
 import OrganizationContext from 'utils/context/organization.context';
 import { getActiveStep, getApplicableSteps, getOnboardingState } from 'utils/onboarding/steps';
 
 interface PageProps {
     children: any;
+    /** Shows the admin area's frame, and turns away anyone but a platform admin. */
+    isAdminArea?: boolean;
     pageTitle: string;
 }
 
 interface PageState {
     account: AccountDTO | null;
     anchorEl: HTMLElement | null;
-    /** Keys of the sidebar groups currently open. */
-    expandedKeys: string[];
     hasOrgs: boolean;
     isLoginActive: boolean;
     isMenuOpen: boolean;
@@ -72,7 +70,6 @@ export default class PortalTemplate extends React.Component<PageProps, PageState
         this.state = {
             account: null,
             anchorEl: null,
-            expandedKeys: [],
             hasOrgs: false,
             isLoginActive: false,
             isMenuOpen: false,
@@ -84,48 +81,13 @@ export default class PortalTemplate extends React.Component<PageProps, PageState
         };
 
         this.handleClickLogout = this.handleClickLogout.bind(this);
-        this.handleMenuToggle = this.handleMenuToggle.bind(this);
         this.handleOnboardingClose = this.handleOnboardingClose.bind(this);
         this.handleOnboardingStepComplete = this.handleOnboardingStepComplete.bind(this);
         this.openCreateOrganizationModal = this.openCreateOrganizationModal.bind(this);
     }
 
     componentDidMount(): void {
-        // Read after mount, not in render, so the server and first client render agree.
-        this.setState({ expandedKeys: getActiveSectionKeys(this.getMenuSections(), window.location.pathname) });
         this.onLoadAccountRetrieve();
-    }
-
-    /** Opens or closes one sidebar group. */
-    private handleMenuToggle(key: string, isOpen: boolean) {
-        this.setState((state) => ({
-            expandedKeys: isOpen
-                ? [...state.expandedKeys.filter((expandedKey) => expandedKey !== key), key]
-                : state.expandedKeys.filter((expandedKey) => expandedKey !== key)
-        }));
-    }
-
-    /** The sidebar, as data. Groups the listing and upcoming items so twelve flat entries become a few. */
-    private getMenuSections(): PortalMenuSection[] {
-        const isStaff = hasAnyRole(this.state.account, staffAccessRoles);
-
-        return [
-            {
-                icon: <SkullIcon />,
-                isVisible: isStaff,
-                items: [{ href: '/admin', key: 'admin', label: 'Accounts' }],
-                key: 'admin',
-                label: 'Admin'
-            },
-            { href: '/', icon: <HouseIcon />, isVisible: true, key: 'dashboard', label: 'Dashboard' },
-            {
-                href: '/organization',
-                icon: <BuildingIcon />,
-                isVisible: true,
-                key: 'organization',
-                label: 'Organizations'
-            }
-        ];
     }
 
     /** Closes the onboarding modal without creating an org. Only the
@@ -188,6 +150,10 @@ export default class PortalTemplate extends React.Component<PageProps, PageState
                     organization: this.getSelectedOrganization(organizationList),
                     organizationList
                 });
+
+                if (!this.isAllowed(account)) {
+                    Router.replace('/');
+                }
             })
             .catch((error) => {
                 console.log('Error Received:\n', error);
@@ -214,6 +180,11 @@ export default class PortalTemplate extends React.Component<PageProps, PageState
         window.location.reload();
     }
 
+    /** Whether `account` may see this page. Only the admin area is restricted. */
+    private isAllowed(account: AccountDTO | null): boolean {
+        return !this.props.isAdminArea || hasRole(account, AccountRole.PlatformAdmin);
+    }
+
     private redirectIfUserNotFound() {
         if (this.state.isLoginActive === false) {
             this.redirectToLogin();
@@ -227,7 +198,7 @@ export default class PortalTemplate extends React.Component<PageProps, PageState
     }
 
     render() {
-        if (this.state.isLoginActive === true) {
+        if (this.state.isLoginActive === true && this.isAllowed(this.state.account)) {
             const onboardingState = getOnboardingState(this.state.account, {
                 isOnDashboard: window.location.pathname === '/',
                 isOrganizationRequested: this.state.isOrganizationRequested
@@ -253,12 +224,17 @@ export default class PortalTemplate extends React.Component<PageProps, PageState
                                     width={180}
                                 />
                             </Link>
+                            {this.props.isAdminArea && (
+                                <span className='bg-black font-bold px-3 py-1 rounded-lg text-safetyYellow uppercase'>
+                                    Admin
+                                </span>
+                            )}
                         </NavbarBrand>
                         <NavbarContent as='div' className='bg-sandLight' justify='center'>
                             <h1 className='font-bold p-3 text-2xl text-greenDarkest'>{this.props.pageTitle}</h1>
                         </NavbarContent>
                         <NavbarContent as='div' justify='end'>
-                            {this.state.organizationList.length > 0 && (
+                            {!this.props.isAdminArea && this.state.organizationList.length > 0 && (
                                 <Dropdown placement='bottom-end'>
                                     <DropdownTrigger>
                                         <button
@@ -285,6 +261,7 @@ export default class PortalTemplate extends React.Component<PageProps, PageState
                                 <DropdownTrigger className='cursor-pointer'>
                                     <Avatar
                                         isBordered
+                                        aria-label='Profile menu'
                                         as='button'
                                         className='transition-transform'
                                         color='danger'
@@ -302,6 +279,13 @@ export default class PortalTemplate extends React.Component<PageProps, PageState
                                             My Account
                                         </Link>
                                     </DropdownItem>
+                                    {hasRole(this.state.account, AccountRole.PlatformAdmin) ? (
+                                        <DropdownItem key='admin'>
+                                            <Link className='dropdown-item text-sandLight' href='/admin'>
+                                                Admin Settings
+                                            </Link>
+                                        </DropdownItem>
+                                    ) : null}
                                     <DropdownItem
                                         key='logout'
                                         className='text-sandLight'
@@ -315,13 +299,7 @@ export default class PortalTemplate extends React.Component<PageProps, PageState
                         </NavbarContent>
                     </Navbar>
                     <section className='flex w-full'>
-                        <aside className='mt-5 w-56'>
-                            <PortalMenu
-                                expandedKeys={this.state.expandedKeys}
-                                onToggle={this.handleMenuToggle}
-                                sections={this.getMenuSections()}
-                            />
-                        </aside>
+                        <aside className='mt-5 w-56'>{this.props.isAdminArea ? <AdminMenu /> : <MainMenu />}</aside>
                         <main className='w-full'>
                             <OrganizationContext.Provider
                                 value={{

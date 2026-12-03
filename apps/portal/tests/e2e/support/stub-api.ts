@@ -8,6 +8,8 @@ import { appURL, stubAPIPort, validEmailCode, validMFACode } from './constants';
 interface StubState {
     /** Whether the install has its platform:admin. False is a fresh install, which first-run setup is for. */
     adminExists: boolean;
+    /** The signed-in account's role, if it has one. */
+    role?: string;
 }
 
 /** One request the stub received, so a test can check what the browser actually sent. */
@@ -62,7 +64,13 @@ export interface RecordedRequest {
  * `POST /__admin-exists` (`{ adminExists }`), which isn't recorded.
  *
  * `POST /account/` returns {@link signedInAccount}, so the dashboard a login lands on renders instead of
- * sending the browser back to `/login`.
+ * sending the browser back to `/login`. It has no role unless a spec gives it one with `POST /__role` (`{ role }`),
+ * which isn't recorded.
+ *
+ * Account administration, whatever the role, since the portal's own access check is what's under test:
+ *
+ * - `GET /account/admin`            one page holding {@link listedAccount}
+ * - `GET /account/admin/account-9`  {@link listedAccount}
  */
 export function startStubAPI(): Promise<Server> {
     const requests: RecordedRequest[] = [];
@@ -106,6 +114,16 @@ const signedInAccount = {
     verifications: { email: { provider: 'otp', status: 'verified', verifiedOn: null } }
 };
 
+/** The one account the admin area finds. */
+const listedAccount = {
+    email: 'listed@example.com',
+    firstName: 'Sam',
+    id: 'account-9',
+    isActive: true,
+    lastName: 'Listed',
+    organizationList: []
+};
+
 async function handle(req: IncomingMessage, res: ServerResponse, requests: RecordedRequest[], state: StubState) {
     const path = (req.url ?? '/').split('?')[0].replace(/\/+$/, '') || '/';
 
@@ -132,6 +150,14 @@ async function handle(req: IncomingMessage, res: ServerResponse, requests: Recor
             return send(res, 200, { data: { setupRequired: !state.adminExists } });
         }
 
+        if (path === '/account/admin') {
+            return send(res, 200, { data: { data: [listedAccount], page: 1, total: 1 } });
+        }
+
+        if (path === `/account/admin/${listedAccount.id}`) {
+            return send(res, 200, { data: listedAccount });
+        }
+
         res.writeHead(404);
         res.end();
         return;
@@ -146,10 +172,17 @@ async function handle(req: IncomingMessage, res: ServerResponse, requests: Recor
         return;
     }
 
+    if (path === '/__role') {
+        state.role = typeof body.role === 'string' ? body.role : undefined;
+        res.writeHead(204);
+        res.end();
+        return;
+    }
+
     requests.push({ body, method: req.method ?? '', path });
 
     if (path === '/account') {
-        return send(res, 201, { data: signedInAccount });
+        return send(res, 201, { data: { ...signedInAccount, role: state.role } });
     }
 
     if (path === '/account/login') {

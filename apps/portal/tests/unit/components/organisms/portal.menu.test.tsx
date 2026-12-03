@@ -67,9 +67,14 @@ const sections: PortalMenuSection[] = [
     }
 ];
 
+/** The open keys of each group, in page order. */
+function openGroups() {
+    return screen.getAllByTestId('accordion').map((accordion) => accordion.getAttribute('data-selected'));
+}
+
 describe('PortalMenu', () => {
     it('renders a link row with its icon for a section with an address', () => {
-        render(<PortalMenu expandedKeys={[]} onToggle={jest.fn()} sections={sections} />);
+        render(<PortalMenu sections={sections} />);
 
         expect(screen.getByRole('link', { name: /Dashboard/ })).toHaveAttribute('href', '/');
         expect(screen.getByText('home')).toBeTruthy();
@@ -77,19 +82,13 @@ describe('PortalMenu', () => {
     });
 
     it('shows the pill on no section by default', () => {
-        render(
-            <PortalMenu
-                expandedKeys={[]}
-                onToggle={jest.fn()}
-                sections={sections.filter((section) => !section.comingSoon)}
-            />
-        );
+        render(<PortalMenu sections={sections.filter((section) => !section.comingSoon)} />);
 
         expect(screen.queryByTestId('chip')).toBeNull();
     });
 
     it('opens an external section in a new tab without leaking the opener', () => {
-        render(<PortalMenu expandedKeys={[]} onToggle={jest.fn()} sections={sections} />);
+        render(<PortalMenu sections={sections} />);
 
         const link = screen.getByRole('link', { name: /Content/ });
 
@@ -99,7 +98,7 @@ describe('PortalMenu', () => {
     });
 
     it('renders a section with items as a group holding its links', () => {
-        render(<PortalMenu expandedKeys={[]} onToggle={jest.fn()} sections={sections} />);
+        render(<PortalMenu sections={sections} />);
 
         expect(screen.getByText('Listings')).toBeTruthy();
         expect(screen.getByRole('link', { name: 'Business' })).toHaveAttribute('href', '/business');
@@ -107,7 +106,7 @@ describe('PortalMenu', () => {
     });
 
     it('renders an item with no address as a plain label, not a link', () => {
-        render(<PortalMenu expandedKeys={[]} onToggle={jest.fn()} sections={sections} />);
+        render(<PortalMenu sections={sections} />);
 
         expect(screen.getByText('Exchange')).toBeTruthy();
         expect(screen.getByText('Profile')).toBeTruthy();
@@ -115,7 +114,7 @@ describe('PortalMenu', () => {
     });
 
     it('puts one Coming Soon pill on a section marked coming soon, and none on its items or other sections', () => {
-        render(<PortalMenu expandedKeys={[]} onToggle={jest.fn()} sections={sections} />);
+        render(<PortalMenu sections={sections} />);
 
         const pills = screen.getAllByTestId('chip');
 
@@ -126,7 +125,7 @@ describe('PortalMenu', () => {
     });
 
     it('gives link rows and group links a brand-green hover shadow', () => {
-        render(<PortalMenu expandedKeys={[]} onToggle={jest.fn()} sections={sections} />);
+        render(<PortalMenu sections={sections} />);
 
         [screen.getByRole('link', { name: /Dashboard/ }), screen.getByRole('link', { name: 'Business' })].forEach(
             (link) => {
@@ -136,39 +135,36 @@ describe('PortalMenu', () => {
     });
 
     it('leaves out hidden sections', () => {
-        render(<PortalMenu expandedKeys={[]} onToggle={jest.fn()} sections={sections} />);
+        render(<PortalMenu sections={sections} />);
 
         expect(screen.queryByText('Admin')).toBeNull();
         expect(screen.queryByRole('link', { name: 'Accounts' })).toBeNull();
     });
 
-    it('marks only the groups listed in expandedKeys as open', () => {
-        render(<PortalMenu expandedKeys={['more']} onToggle={jest.fn()} sections={sections} />);
+    it('opens the group holding the current page', () => {
+        window.history.pushState({}, '', '/directory');
+        render(<PortalMenu sections={sections} />);
 
-        expect(screen.getAllByTestId('accordion').map((accordion) => accordion.getAttribute('data-selected'))).toEqual([
-            '[]',
-            '["more"]'
-        ]);
+        expect(openGroups()).toEqual(['["listings"]', '[]']);
+        window.history.pushState({}, '', '/');
     });
 
-    it('reports a group opening and closing', () => {
-        const onToggle = jest.fn();
-        render(<PortalMenu expandedKeys={[]} onToggle={onToggle} sections={sections} />);
+    it('opens and closes a group when it is toggled', () => {
+        render(<PortalMenu sections={sections} />);
 
         fireEvent.click(screen.getByText('open listings'));
-        fireEvent.click(screen.getByText('close listings'));
+        expect(openGroups()).toEqual(['["listings"]', '[]']);
 
-        expect(onToggle).toHaveBeenNthCalledWith(1, 'listings', true);
-        expect(onToggle).toHaveBeenNthCalledWith(2, 'listings', false);
+        fireEvent.click(screen.getByText('close listings'));
+        expect(openGroups()).toEqual(['[]', '[]']);
     });
 
     it('treats a select-all as the group opening', () => {
-        const onToggle = jest.fn();
-        render(<PortalMenu expandedKeys={[]} onToggle={onToggle} sections={sections} />);
+        render(<PortalMenu sections={sections} />);
 
         fireEvent.click(screen.getByText('all more'));
 
-        expect(onToggle).toHaveBeenCalledWith('more', true);
+        expect(openGroups()).toEqual(['[]', '["more"]']);
     });
 });
 

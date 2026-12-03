@@ -27,10 +27,12 @@ export interface PortalMenuSection {
 }
 
 export interface PortalMenuProps {
+    sections: PortalMenuSection[];
+}
+
+interface PortalMenuState {
     /** Keys of the groups currently open. */
     expandedKeys: string[];
-    onToggle: (key: string, isOpen: boolean) => void;
-    sections: PortalMenuSection[];
 }
 
 /** Keys of the groups holding a link to `pathname`, so the group for the current page opens itself. */
@@ -47,9 +49,25 @@ export function getActiveSectionKeys(sections: PortalMenuSection[], pathname: st
 const rowClassName =
     'flex cursor-pointer items-center transition-shadow gap-3 rounded-lg px-3 py-2 text-lg font-semibold text-greenDarkest hover:opacity-80 hover:shadow-lg hover:shadow-greenDarkest/50';
 
-export default class PortalMenu extends React.Component<PortalMenuProps> {
+/** A sidebar drawn from `sections`, which keeps track of its own open groups. */
+export default class PortalMenu extends React.Component<PortalMenuProps, PortalMenuState> {
     constructor(props: PortalMenuProps) {
         super(props);
+        this.state = { expandedKeys: [] };
+    }
+
+    componentDidMount(): void {
+        /** Read after mount, not in render, so the server and first client render agree. */
+        this.setState({ expandedKeys: getActiveSectionKeys(this.props.sections, window.location.pathname) });
+    }
+
+    /** Opens or closes one group. */
+    private handleToggle(key: string, isOpen: boolean) {
+        this.setState((state) => ({
+            expandedKeys: isOpen
+                ? [...state.expandedKeys.filter((expandedKey) => expandedKey !== key), key]
+                : state.expandedKeys.filter((expandedKey) => expandedKey !== key)
+        }));
     }
 
     render() {
@@ -64,12 +82,12 @@ export default class PortalMenu extends React.Component<PortalMenuProps> {
                                 isCompact
                                 key={section.key}
                                 onSelectionChange={(keys) =>
-                                    this.props.onToggle(
+                                    this.handleToggle(
                                         section.key,
                                         keys === 'all' || (keys as Set<React.Key>).has(section.key)
                                     )
                                 }
-                                selectedKeys={this.props.expandedKeys.includes(section.key) ? [section.key] : []}
+                                selectedKeys={this.state.expandedKeys.includes(section.key) ? [section.key] : []}
                                 selectionMode='multiple'
                                 variant='light'
                             >

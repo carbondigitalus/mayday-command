@@ -6,7 +6,7 @@ import * as React from 'react';
 import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
 
 // Custom Modules
-import AdminAccountDetailPage from '../../../../src/pages/admin/[id]';
+import AdminAccountDetailPage from '../../../../../src/pages/admin/accounts/[id]';
 
 /** Stands in for `axios`, which the page calls as a function with a config object. */
 const mockAxios = jest.fn();
@@ -39,8 +39,8 @@ jest.mock('@heroui/react', () => ({
     Chip: ({ children }: { children?: React.ReactNode }) => <span data-testid='chip'>{children}</span>
 }));
 
-jest.mock('../../../../src/components/templates', () => ({
-    PortalTemplate: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>
+jest.mock('../../../../../src/components/templates', () => ({
+    AdminTemplate: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>
 }));
 
 const account = {
