@@ -5,6 +5,7 @@ import type { Config } from '@jest/types';
 import { coverageThreshold } from './coverage';
 
 export const nodeJestConfig: Config.InitialOptions = {
+    coverageReporters: ['html', 'text-summary'],
     coverageThreshold,
     moduleFileExtensions: ['js', 'json', 'ts'],
     testRegex: '.*\\.test\\.ts$',

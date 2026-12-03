@@ -5,15 +5,15 @@ import type { Config } from '@jest/types';
 import { coverageThreshold } from './coverage';
 
 export const nestJestConfig: Config.InitialOptions = {
+    collectCoverageFrom: ['**/*.(t|j)s'],
+    coverageDirectory: '../coverage',
     coverageThreshold,
     moduleFileExtensions: ['js', 'json', 'ts'],
     rootDir: 'src',
+    testEnvironment: 'node',
     testRegex: '.*\\.test\\.ts$',
     transform: {
         '^.+\\.(t|j)s$': 'ts-jest'
     },
-    collectCoverageFrom: ['**/*.(t|j)s'],
-    coverageDirectory: '../coverage',
-    testEnvironment: 'node',
     verbose: true
 };

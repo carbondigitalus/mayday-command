@@ -27,7 +27,6 @@ export default function createNextJestConfig({ dir, overrides }: NextJestFactory
             'prettier.config.js'
         ],
         coverageThreshold,
-        coverageReporters: ['html', 'json', 'lcov', 'text-summary'],
         moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'json'],
         reporters: ['default'],
         testEnvironment: 'jsdom',
