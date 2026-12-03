@@ -6,26 +6,22 @@ import { nestJestConfig } from '@mayday-command/jest-config/nest';
 
 const config: Config.InitialOptions = {
     ...nestJestConfig,
-    collectCoverageFrom: ['**/*.ts'],
+    collectCoverageFrom: ['src/**/*.ts'],
+    coverageDirectory: 'coverage',
     coveragePathIgnorePatterns: [
-        '/node_modules/',
         '/.turbo/',
+        '/node_modules/',
+        '/constants/',
         '/coverage/',
         '/dist/',
         '/dtos/',
         '/enums/',
         '/interfaces/',
         'index.ts',
-        '**/*.d.ts'
+        '\\.d\\.ts$'
     ],
-    coverageThreshold: {
-        global: {
-            branches: 80,
-            functions: 80,
-            lines: 80,
-            statements: 80
-        }
-    }
+    rootDir: '.',
+    testRegex: 'tests/unit/.*\\.test\\.ts$'
 };
 
 export default config;

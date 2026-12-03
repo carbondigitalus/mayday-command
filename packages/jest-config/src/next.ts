@@ -2,6 +2,9 @@
 import nextJest from 'next/jest';
 import type { Config } from 'jest';
 
+// Custom Modules
+import { coverageThreshold } from './coverage';
+
 type NextJestFactoryOptions = {
     dir: string;
     overrides?: Config;
@@ -23,7 +26,7 @@ export default function createNextJestConfig({ dir, overrides }: NextJestFactory
             'jest.config.(js|ts)',
             'prettier.config.js'
         ],
-        coverageReporters: ['html', 'json', 'lcov', 'text-summary'],
+        coverageThreshold,
         moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'json'],
         reporters: ['default'],
         testEnvironment: 'jsdom',

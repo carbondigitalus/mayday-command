@@ -39,14 +39,6 @@ const config: Promise<Config.InitialOptions> = createNextJestConfig({
         coverageDirectory: 'coverage',
         coveragePathIgnorePatterns: ['/coverage/', '/dist/', '/node_modules/'],
         coverageReporters: ['html', 'lcov', 'text-summary'],
-        coverageThreshold: {
-            global: {
-                branches: 80,
-                functions: 80,
-                lines: 80,
-                statements: 80
-            }
-        },
         moduleNameMapper: {
             '^@/(.*)$': '<rootDir>/src/$1',
             '^components/(.*)$': '<rootDir>/src/components/$1',

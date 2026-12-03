@@ -86,6 +86,15 @@ describe('RegisterPage', () => {
             expect(screen.getByTestId('invitation-token').textContent).toBe('abc123');
             expect(screen.getByTestId('prefill-email').textContent).toBe('jane@example.test');
         });
+
+        it('passes the invitation token with no email when the URL has none', () => {
+            window.history.pushState({}, '', '/register?invitationToken=abc123');
+
+            render(<RegisterPage />);
+
+            expect(screen.getByTestId('invitation-token').textContent).toBe('abc123');
+            expect(screen.getByTestId('prefill-email').textContent).toBe('');
+        });
     });
 
     describe('handleFormSubmit', () => {
