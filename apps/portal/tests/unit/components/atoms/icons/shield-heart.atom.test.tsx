@@ -1,11 +1,11 @@
 import { render, screen } from '@testing-library/react';
 import React from 'react';
 
-import BuildingIcon from '@/components/atoms/BuildingIcon';
+import ShieldHeartIcon from '@/components/atoms/icons/shield-heart.atom';
 
-describe('BuildingIcon', () => {
+describe('ShieldHeartIcon', () => {
     it('renders an svg with the correct attributes', () => {
-        render(<BuildingIcon />);
+        render(<ShieldHeartIcon />);
 
         const svg = screen.getByRole('presentation', { hidden: true });
 

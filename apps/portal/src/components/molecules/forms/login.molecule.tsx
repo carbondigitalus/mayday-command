@@ -6,8 +6,8 @@ import axios from 'axios';
 import * as React from 'react';
 
 // Custom Modules
-import EyeFilledIcon from 'components/atoms/EyeFilledIcon';
-import EyeSlashFilledIcon from 'components/atoms/EyeSlashFilledIcon';
+import EyeFilledIcon from 'components/atoms/icons/eye-filled.atom';
+import EyeSlashFilledIcon from 'components/atoms/icons/eye-slash-filled.atom';
 import FormDataLogin from 'utils/dtos/form-login.interface';
 import MFAChallengeDTO from 'utils/dtos/mfa-challenge.interface';
 import { getAPIErrorMessage, getRetryAfterSeconds } from 'utils/helpers/api-error-message';

@@ -5,7 +5,7 @@ import * as React from 'react';
 // Custom Modules
 import SetupVerifyPage, { getServerSideProps } from '../../../../src/pages/setup/verify';
 
-jest.mock('../../../../src/components/atoms/Spinner', () => {
+jest.mock('../../../../src/components/atoms/spinner.atom', () => {
     return function MockSpinner(props: { showSpinner: boolean }) {
         return props.showSpinner ? <div data-testid='spinner'>Loading...</div> : null;
     };

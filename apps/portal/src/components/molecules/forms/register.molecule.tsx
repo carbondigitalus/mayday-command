@@ -7,8 +7,8 @@ import Router from 'next/router';
 import * as React from 'react';
 
 // Custom Modules
-import EyeFilledIcon from 'components/atoms/EyeFilledIcon';
-import EyeSlashFilledIcon from 'components/atoms/EyeSlashFilledIcon';
+import EyeFilledIcon from 'components/atoms/icons/eye-filled.atom';
+import EyeSlashFilledIcon from 'components/atoms/icons/eye-slash-filled.atom';
 import FormDataRegister from 'utils/dtos/form-register.interface';
 import { getAPIErrorMessage } from 'utils/helpers/api-error-message';
 

@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import React from 'react';
 
-import AddressCardIcon from '@/components/atoms/AddressCardIcon';
+import AddressCardIcon from '@/components/atoms/icons/address-card.atom';
 
 describe('AddressCardIcon', () => {
     it('renders an svg with the correct attributes', () => {

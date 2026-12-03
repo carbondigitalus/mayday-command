@@ -6,7 +6,7 @@ import * as React from 'react';
 import AccountDTO from '@mayday-command/utils/dtos/Account.dto';
 
 // Custom Modules
-import Spinner from 'components/atoms/Spinner';
+import Spinner from 'components/atoms/spinner.atom';
 import OnboardingStepper from 'components/molecules/onboarding-stepper.molecule';
 import EmailStep from './onboarding/email.step';
 import OrganizationStep from './onboarding/organization.step';

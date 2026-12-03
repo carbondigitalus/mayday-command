@@ -22,8 +22,8 @@ import OrganizationDTO from '@mayday-command/utils/dtos/Organization.dto';
 import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
 
 // Custom Modules
-import ChevronDownIcon from 'components/atoms/ChevronDownIcon';
-import Spinner from 'components/atoms/Spinner';
+import ChevronDownIcon from 'components/atoms/icons/chevron-down.atom';
+import Spinner from 'components/atoms/spinner.atom';
 import { OnboardingModal } from 'components/organisms';
 import AdminMenu from 'components/organisms/admin.menu';
 import MainMenu from 'components/organisms/main.menu';

@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import React from 'react';
 
-import EyeSlashFilledIcon from '@/components/atoms/EyeSlashFilledIcon';
+import EyeSlashFilledIcon from '@/components/atoms/icons/eye-slash-filled.atom';
 
 describe('EyeSlashFilledIcon', () => {
     it('renders the svg with the correct attributes', () => {

@@ -3,7 +3,7 @@ import { Link } from '@heroui/react';
 import * as React from 'react';
 
 // Custom Modules
-import SkullIcon from 'components/atoms/SkullIcon';
+import SkullIcon from 'components/atoms/icons/skull.atom';
 import PortalMenu, { PortalMenuSection } from 'components/organisms/portal.menu';
 
 /** The admin area's sections. A section is added once it works. */

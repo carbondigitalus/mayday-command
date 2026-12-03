@@ -6,7 +6,7 @@ import type { NextRouter } from 'next/router';
 import * as React from 'react';
 
 // Custom Modules
-import Spinner from 'components/atoms/Spinner';
+import Spinner from 'components/atoms/spinner.atom';
 import {
     OrganizationDeleteForm,
     OrganizationDetailsForm,

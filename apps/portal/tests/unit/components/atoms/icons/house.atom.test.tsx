@@ -1,11 +1,11 @@
 import { render, screen } from '@testing-library/react';
 import React from 'react';
 
-import MicrophoneLinesIcon from '@/components/atoms/MicrophoneLinesIcon';
+import HouseIcon from '@/components/atoms/icons/house.atom';
 
-describe('MicrophoneLinesIcon', () => {
+describe('HouseIcon', () => {
     it('renders an svg with the correct attributes', () => {
-        render(<MicrophoneLinesIcon />);
+        render(<HouseIcon />);
 
         const svg = screen.getByRole('presentation', { hidden: true });
 

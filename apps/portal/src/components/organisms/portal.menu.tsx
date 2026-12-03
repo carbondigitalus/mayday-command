@@ -3,7 +3,7 @@ import { Accordion, AccordionItem, Chip, Link } from '@heroui/react';
 import * as React from 'react';
 
 // Custom Modules
-import ChevronDownIcon from 'components/atoms/ChevronDownIcon';
+import ChevronDownIcon from 'components/atoms/icons/chevron-down.atom';
 
 export interface PortalMenuItem {
     /** Items without an `href` render as plain labels. */

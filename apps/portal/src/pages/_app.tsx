@@ -11,7 +11,7 @@ import SEOConfig from '../../seo.config';
 import 'assets/style.css';
 
 // Your existing spinner atom
-import Spinner from 'components/atoms/Spinner';
+import Spinner from 'components/atoms/spinner.atom';
 
 type State = {
     routeLoading: boolean;

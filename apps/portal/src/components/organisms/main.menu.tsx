@@ -2,8 +2,8 @@
 import * as React from 'react';
 
 // Custom Modules
-import BuildingIcon from 'components/atoms/BuildingIcon';
-import HouseIcon from 'components/atoms/HouseIcon';
+import BuildingIcon from 'components/atoms/icons/building.atom';
+import HouseIcon from 'components/atoms/icons/house.atom';
 import PortalMenu, { PortalMenuSection } from 'components/organisms/portal.menu';
 
 /** The main portal's sections. */

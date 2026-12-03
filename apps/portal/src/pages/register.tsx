@@ -4,7 +4,7 @@ import { generateNextSeo } from 'next-seo/pages';
 import * as React from 'react';
 
 // Custom Modules
-import Spinner from 'components/atoms/Spinner';
+import Spinner from 'components/atoms/spinner.atom';
 import RegisterForm from 'components/molecules/forms/register.molecule';
 import PublicTemplate from 'components/templates/public.template';
 

@@ -58,13 +58,13 @@ jest.mock('@heroui/react', () => ({
     )
 }));
 
-jest.mock('../../../../../src/components/atoms/EyeFilledIcon', () => {
+jest.mock('../../../../../src/components/atoms/icons/eye-filled.atom', () => {
     return function MockEyeFilledIcon() {
         return <div data-testid='eye-filled-icon' />;
     };
 });
 
-jest.mock('../../../../../src/components/atoms/EyeSlashFilledIcon', () => {
+jest.mock('../../../../../src/components/atoms/icons/eye-slash-filled.atom', () => {
     return function MockEyeSlashFilledIcon() {
         return <div data-testid='eye-slash-filled-icon' />;
     };
