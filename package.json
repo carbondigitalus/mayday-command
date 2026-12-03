@@ -11,7 +11,7 @@
         "build:web:staging": "npx turbo run build:staging --filter=@mayday-command/web",
         "format": "turbo format",
         "lint": "turbo lint",
-        "pre-flight": "npm run format && npm run lint && npm run typecheck && npm run test:unit && npm run build",
+        "preflight": "npm run format && npm run lint && npm run typecheck && npm run test:unit && npm run build",
         "start:api:prod": "npm run start:prod --workspace=@mayday-command/api",
         "start:portal:prod": "npm run start:prod --workspace=@mayday-command/portal",
         "start:web:prod": "npm run start:prod --workspace=@mayday-command/web",
