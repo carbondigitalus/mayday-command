@@ -2,7 +2,7 @@
 import * as React from 'react';
 
 // Custom Modules
-import Spinner from 'components/atoms/Spinner';
+import Spinner from 'components/atoms/spinner.atom';
 import { AccountSecurityForm } from 'components/molecules/forms';
 import { AccountTemplate } from 'components/templates';
 

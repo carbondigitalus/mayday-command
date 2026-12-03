@@ -4,7 +4,7 @@ import axios from 'axios';
 import * as React from 'react';
 
 // Custom Modules
-import FileImportIcon from 'components/atoms/FileImportIcon';
+import FileImportIcon from 'components/atoms/icons/file-import.atom';
 import OrganizationDTO from '@mayday-command/utils/dtos/Organization.dto';
 
 interface PageProps {

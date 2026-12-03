@@ -62,3 +62,13 @@ export async function setAdminExists(adminExists: boolean): Promise<void> {
         method: 'POST'
     });
 }
+
+/** Gives the stub API's signed-in account a role, or none. It starts with none; a spec that sets one should clear
+ * it when done, since every spec shares the one stub. */
+export async function setSignedInRole(role?: string): Promise<void> {
+    await fetch(`${stubAPIURL}/__role`, {
+        body: JSON.stringify({ role }),
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST'
+    });
+}

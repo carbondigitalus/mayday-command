@@ -10,7 +10,7 @@ import OrganizationDTO from '@mayday-command/utils/dtos/Organization.dto';
 jest.mock('axios');
 const mockedAxios = axios as unknown as jest.Mock;
 
-jest.mock('components/atoms/FileImportIcon', () => {
+jest.mock('components/atoms/icons/file-import.atom', () => {
     return function MockFileImportIcon() {
         return <div data-testid='file-import-icon' />;
     };

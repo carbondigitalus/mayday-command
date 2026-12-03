@@ -1,11 +1,13 @@
+// NPM Modules
 import { render, screen } from '@testing-library/react';
-import React from 'react';
+import * as React from 'react';
 
-import HouseIcon from '@/components/atoms/HouseIcon';
+// Custom Modules
+import UserIcon from '@/components/atoms/icons/user.atom';
 
-describe('HouseIcon', () => {
+describe('UserIcon', () => {
     it('renders an svg with the correct attributes', () => {
-        render(<HouseIcon />);
+        render(<UserIcon />);
 
         const svg = screen.getByRole('presentation', { hidden: true });
 

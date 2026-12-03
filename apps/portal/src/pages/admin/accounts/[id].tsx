@@ -10,7 +10,7 @@ import { accountRoleDetails } from '@mayday-command/utils/constants/roles.consta
 import AccountDTO from '@mayday-command/utils/dtos/Account.dto';
 
 // Custom Modules
-import { PortalTemplate } from 'components/templates';
+import { AdminTemplate } from 'components/templates';
 
 /** The router, for the account ID in the URL. */
 interface PageProps {
@@ -116,7 +116,7 @@ class AdminAccountDetailPage extends React.Component<PageProps, PageState> {
         const { account, errorMessage, isError, isLoadingAccount } = this.state;
 
         return (
-            <PortalTemplate pageTitle='Account Administration'>
+            <AdminTemplate pageTitle='Account Administration'>
                 <div className='mx-20 my-10'>
                     {isError && (
                         <Alert
@@ -190,7 +190,7 @@ class AdminAccountDetailPage extends React.Component<PageProps, PageState> {
                         </>
                     )}
                 </div>
-            </PortalTemplate>
+            </AdminTemplate>
         );
     }
 }

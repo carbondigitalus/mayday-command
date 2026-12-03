@@ -3,8 +3,8 @@ import { Alert, Button, Form, Input } from '@heroui/react';
 import { accountSecuritySchema } from '@mayday-command/utils/schema/AccountSecurity.schema';
 import { flattenZodError } from '@mayday-command/utils/schema/shared/ZodErrorFormatter';
 import axios from 'axios';
-import EyeFilledIcon from 'components/atoms/EyeFilledIcon';
-import EyeSlashFilledIcon from 'components/atoms/EyeSlashFilledIcon';
+import EyeFilledIcon from 'components/atoms/icons/eye-filled.atom';
+import EyeSlashFilledIcon from 'components/atoms/icons/eye-slash-filled.atom';
 import * as React from 'react';
 
 // Custom Modules

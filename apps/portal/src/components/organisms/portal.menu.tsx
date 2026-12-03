@@ -3,7 +3,7 @@ import { Accordion, AccordionItem, Chip, Link } from '@heroui/react';
 import * as React from 'react';
 
 // Custom Modules
-import ChevronDownIcon from 'components/atoms/ChevronDownIcon';
+import ChevronDownIcon from 'components/atoms/icons/chevron-down.atom';
 
 export interface PortalMenuItem {
     /** Items without an `href` render as plain labels. */
@@ -27,29 +27,59 @@ export interface PortalMenuSection {
 }
 
 export interface PortalMenuProps {
+    sections: PortalMenuSection[];
+}
+
+interface PortalMenuState {
     /** Keys of the groups currently open. */
     expandedKeys: string[];
-    onToggle: (key: string, isOpen: boolean) => void;
-    sections: PortalMenuSection[];
+    /** The address of the page being shown, empty until the menu is mounted. */
+    pathname: string;
+}
+
+/** Whether `pathname` is the page at `href` or one under it. The dashboard, `/`, only matches itself. */
+function isActiveLink(href: string | undefined, pathname: string): boolean {
+    return !!href && (pathname === href || pathname.startsWith(`${href}/`));
 }
 
 /** Keys of the groups holding a link to `pathname`, so the group for the current page opens itself. */
 export function getActiveSectionKeys(sections: PortalMenuSection[], pathname: string): string[] {
     return sections
-        .filter((section) =>
-            (section.items ?? []).some(
-                (item) => item.href && (pathname === item.href || pathname.startsWith(`${item.href}/`))
-            )
-        )
+        .filter((section) => (section.items ?? []).some((item) => isActiveLink(item.href, pathname)))
         .map((section) => section.key);
 }
 
 const rowClassName =
-    'flex cursor-pointer items-center transition-shadow gap-3 rounded-lg px-3 py-2 text-lg font-semibold text-greenDarkest hover:opacity-80 hover:shadow-lg hover:shadow-greenDarkest/50';
+    'flex cursor-pointer items-center transition-shadow gap-3 rounded-lg px-3 py-2 text-lg font-semibold hover:opacity-80 hover:shadow-lg hover:shadow-greenDarkest/50';
 
-export default class PortalMenu extends React.Component<PortalMenuProps> {
+const itemClassName =
+    'block cursor-pointer rounded-lg transition-shadow py-1 pl-10 text-base font-semibold hover:opacity-80 hover:shadow-lg hover:shadow-greenDarkest/50';
+
+/** A link's colors: the current page's is highlighted yellow. */
+const activeClassName = 'bg-safetyYellow text-black';
+const inactiveClassName = 'text-greenDarkest';
+
+/** A sidebar drawn from `sections`, which keeps track of its own open groups. */
+export default class PortalMenu extends React.Component<PortalMenuProps, PortalMenuState> {
     constructor(props: PortalMenuProps) {
         super(props);
+        this.state = { expandedKeys: [], pathname: '' };
+    }
+
+    componentDidMount(): void {
+        /** Read after mount, not in render, so the server and first client render agree. */
+        const { pathname } = window.location;
+
+        this.setState({ expandedKeys: getActiveSectionKeys(this.props.sections, pathname), pathname });
+    }
+
+    /** Opens or closes one group. */
+    private handleToggle(key: string, isOpen: boolean) {
+        this.setState((state) => ({
+            expandedKeys: isOpen
+                ? [...state.expandedKeys.filter((expandedKey) => expandedKey !== key), key]
+                : state.expandedKeys.filter((expandedKey) => expandedKey !== key)
+        }));
     }
 
     render() {
@@ -64,12 +94,12 @@ export default class PortalMenu extends React.Component<PortalMenuProps> {
                                 isCompact
                                 key={section.key}
                                 onSelectionChange={(keys) =>
-                                    this.props.onToggle(
+                                    this.handleToggle(
                                         section.key,
                                         keys === 'all' || (keys as Set<React.Key>).has(section.key)
                                     )
                                 }
-                                selectedKeys={this.props.expandedKeys.includes(section.key) ? [section.key] : []}
+                                selectedKeys={this.state.expandedKeys.includes(section.key) ? [section.key] : []}
                                 selectionMode='multiple'
                                 variant='light'
                             >
@@ -106,7 +136,16 @@ export default class PortalMenu extends React.Component<PortalMenuProps> {
                                             <li key={item.key}>
                                                 {item.href ? (
                                                     <Link
-                                                        className='block cursor-pointer rounded-lg transition-shadow py-1 pl-10 text-base font-semibold text-greenDarkest hover:opacity-80 hover:shadow-lg hover:shadow-greenDarkest/50'
+                                                        aria-current={
+                                                            isActiveLink(item.href, this.state.pathname)
+                                                                ? 'page'
+                                                                : undefined
+                                                        }
+                                                        className={`${itemClassName} ${
+                                                            isActiveLink(item.href, this.state.pathname)
+                                                                ? activeClassName
+                                                                : inactiveClassName
+                                                        }`}
                                                         href={item.href}
                                                     >
                                                         {item.label}
@@ -123,7 +162,12 @@ export default class PortalMenu extends React.Component<PortalMenuProps> {
                             </Accordion>
                         ) : (
                             <Link
-                                className={rowClassName}
+                                aria-current={isActiveLink(section.href, this.state.pathname) ? 'page' : undefined}
+                                className={`${rowClassName} ${
+                                    isActiveLink(section.href, this.state.pathname)
+                                        ? activeClassName
+                                        : inactiveClassName
+                                }`}
                                 href={section.href}
                                 key={section.key}
                                 {...(section.external ? { rel: 'noopener noreferrer', target: '_blank' } : {})}

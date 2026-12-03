@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import React from 'react';
 
-import EyeFilledIcon from '@/components/atoms/EyeFilledIcon';
+import EyeFilledIcon from '@/components/atoms/icons/eye-filled.atom';
 
 describe('EyeFilledIcon', () => {
     it('renders the svg with the correct attributes', () => {

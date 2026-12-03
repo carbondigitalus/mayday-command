@@ -1,11 +1,11 @@
 import { render, screen } from '@testing-library/react';
 import React from 'react';
 
-import MobileScreenIcon from '@/components/atoms/MobileScreenIcon';
+import MicrophoneLinesIcon from '@/components/atoms/icons/microphone-lines.atom';
 
-describe('MobileScreenIcon', () => {
+describe('MicrophoneLinesIcon', () => {
     it('renders an svg with the correct attributes', () => {
-        render(<MobileScreenIcon />);
+        render(<MicrophoneLinesIcon />);
 
         const svg = screen.getByRole('presentation', { hidden: true });
 

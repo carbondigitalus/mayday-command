@@ -1,11 +1,11 @@
 import { render, screen } from '@testing-library/react';
 import React from 'react';
 
-import ShieldHeartIcon from '@/components/atoms/ShieldHeartIcon';
+import MobileScreenIcon from '@/components/atoms/icons/mobile-screen.atom';
 
-describe('ShieldHeartIcon', () => {
+describe('MobileScreenIcon', () => {
     it('renders an svg with the correct attributes', () => {
-        render(<ShieldHeartIcon />);
+        render(<MobileScreenIcon />);
 
         const svg = screen.getByRole('presentation', { hidden: true });
 

@@ -7,7 +7,7 @@ import * as React from 'react';
 
 // Custom Modules
 import PublicTemplate from 'components/templates/public.template';
-import Spinner from 'components/atoms/Spinner';
+import Spinner from 'components/atoms/spinner.atom';
 import InvitationPreviewDTO from 'utils/dtos/invitation-preview.interface';
 
 interface PageState {

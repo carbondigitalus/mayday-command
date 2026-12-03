@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import React from 'react';
 
-import FileImportIcon from '@/components/atoms/FileImportIcon';
+import FileImportIcon from '@/components/atoms/icons/file-import.atom';
 
 describe('FileImportIcon', () => {
     it('renders an svg with default size and empty className', () => {

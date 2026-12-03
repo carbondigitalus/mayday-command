@@ -5,7 +5,7 @@ import * as React from 'react';
 // Custom Modules
 import AccountPage from '../../../../src/pages/account/index';
 
-jest.mock('../../../../src/components/atoms/Spinner', () => {
+jest.mock('../../../../src/components/atoms/spinner.atom', () => {
     return function MockSpinner(props: { showSpinner: boolean }) {
         return props.showSpinner ? <div data-testid='spinner'>Loading...</div> : null;
     };

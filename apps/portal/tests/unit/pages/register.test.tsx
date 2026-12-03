@@ -9,7 +9,7 @@ jest.mock('next-seo', () => ({
     NextSeo: () => null
 }));
 
-jest.mock('../../../src/components/atoms/Spinner', () => {
+jest.mock('../../../src/components/atoms/spinner.atom', () => {
     return function MockSpinner(props: { showSpinner: boolean }) {
         return props.showSpinner ? <div data-testid='spinner'>Loading...</div> : null;
     };

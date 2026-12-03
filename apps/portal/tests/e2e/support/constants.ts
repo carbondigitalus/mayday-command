@@ -3,6 +3,7 @@ export const appPort = 3171;
 export const stubAPIPort = 3172;
 
 export const appURL = `http://localhost:${appPort}`;
+export const adminAccountsURL = `${appURL}/admin/accounts`;
 export const forgotPasswordURL = `${appURL}/password/forgot`;
 export const loginURL = `${appURL}/login`;
 export const registerURL = `${appURL}/register`;
