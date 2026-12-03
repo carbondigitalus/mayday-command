@@ -20,6 +20,7 @@ Search existing issues (open and closed) before opening a new one.
 - Node.js, at the version in [`.nvmrc`](../.nvmrc) (run `nvm use` if you use nvm)
 - npm 11
 - PostgreSQL
+- Google Chrome. The portal's browser tests run it headless as part of pre-flight, whichever browser you use day to day.
 
 ### Install
 
@@ -63,15 +64,24 @@ Formatting and linting use the shared configs in `packages/prettier-config` and 
 
 ### Checks
 
-Run all checks from the repository root before opening a pull request:
+Run the pre-flight checks from the repository root before opening a pull request:
 
 ```sh
-npm run format
-npm run lint
-npm run typecheck
-npm run test:unit
-npm run test:e2e
+npm run preflight
 ```
+
+This goes through each package, then each app, running that workspace's formatting, linting, type checks, tests and build, as far as it has them. It stops at the first failure, and the task name in the output shows where, such as `api:lint`. Formatting rewrites files, so commit anything it changes.
+
+While fixing a failure, you can run part of it:
+
+```sh
+npx gulp pre-flight:portal   # every check for one app or package
+npx gulp portal:lint         # one check
+```
+
+Run `npm run preflight` once more in full before you open the pull request.
+
+The workspaces and their checks are listed in [`gulpfile.cjs`](../gulpfile.cjs). If you add, remove or rename a workspace's check, update that list.
 
 Add or update tests for the behavior you change.
 
