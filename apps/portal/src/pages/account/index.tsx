@@ -1,126 +1,47 @@
 // NPM Modules
-import { Card, CardBody, Tab, Tabs } from '@heroui/react';
-import { NextRouter, withRouter } from 'next/router';
 import * as React from 'react';
 
 // Custom Modules
-import {
-    AccountDetailsForm,
-    AccountInvitesForm,
-    AccountSecurityForm,
-    AccountSettingsForm
-} from 'components/molecules/forms';
-import { PortalTemplate } from 'components/templates';
 import Spinner from 'components/atoms/Spinner';
-
-interface PageProps {
-    router: NextRouter;
-}
+import { AccountDetailsForm } from 'components/molecules/forms';
+import { AccountTemplate } from 'components/templates';
 
 interface PageState {
     showSpinner: boolean;
 }
 
-class AccountPage extends React.Component<PageProps, PageState> {
-    constructor(props: PageProps) {
+/** The My Account page (`/account`): the account's name and email. */
+export default class AccountPage extends React.Component<Record<string, never>, PageState> {
+    constructor(props: Record<string, never>) {
         super(props);
 
         this.state = {
             showSpinner: false
         };
 
-        this.handleFormSubmit = this.handleFormSubmit.bind(this);
         this.handleFormResponseReceived = this.handleFormResponseReceived.bind(this);
-        this.handleTabChange = this.handleTabChange.bind(this);
+        this.handleFormSubmit = this.handleFormSubmit.bind(this);
     }
 
-    handleFormSubmit() {
-        this.setState({ showSpinner: true });
-    }
-
+    /** Hides the spinner when the API answers. */
     handleFormResponseReceived() {
         this.setState({ showSpinner: false });
     }
 
-    handleTabChange(key: string) {
-        const { router } = this.props;
-        router.push({ pathname: router.pathname, query: { tab: key } }, undefined, { shallow: true });
+    /** Shows the spinner when the form is submitted. */
+    handleFormSubmit() {
+        this.setState({ showSpinner: true });
     }
 
     render() {
-        const activeTab = (this.props.router.query.tab as string) || 'account';
-
         return (
-            <PortalTemplate pageTitle='My Account'>
-                <>
-                    <Spinner showSpinner={this.state.showSpinner} />
-                    <div id='account-page' className='bg-greenDarkest m-20 p-10 rounded-2xl w-8/12'>
-                        <Tabs
-                            aria-label='Options'
-                            isVertical={true}
-                            className='account-page-tabs w-3/12'
-                            size='lg'
-                            selectedKey={activeTab}
-                            onSelectionChange={(key) => this.handleTabChange(key as string)}
-                        >
-                            <Tab key='account' title='Account' className='w-full'>
-                                <Card className='w-full'>
-                                    <CardBody className='p-10'>
-                                        <h3 className='font-bold mb-5 text-2xl text-greenDarkest'>Account Details</h3>
-                                        <AccountDetailsForm
-                                            onFormResponseReceived={this.handleFormResponseReceived}
-                                            onFormSubmit={this.handleFormSubmit}
-                                        />
-                                    </CardBody>
-                                </Card>
-                            </Tab>
-                            <Tab key='security' title='Security'>
-                                <Card>
-                                    <CardBody className='p-10'>
-                                        <h3 className='font-bold mb-5 text-2xl text-greenDarkest'>Security</h3>
-                                        <AccountSecurityForm
-                                            onFormResponseReceived={this.handleFormResponseReceived}
-                                            onFormSubmit={this.handleFormSubmit}
-                                        />
-                                    </CardBody>
-                                </Card>
-                            </Tab>
-                            <Tab key='invites' title='Invites'>
-                                <Card>
-                                    <CardBody className='p-10'>
-                                        <h3 className='font-bold mb-5 text-2xl text-greenDarkest'>Invites</h3>
-                                        <AccountInvitesForm />
-                                    </CardBody>
-                                </Card>
-                            </Tab>
-                            <Tab key='settings' title='Settings'>
-                                <Card>
-                                    <CardBody className='p-10'>
-                                        <h3 className='font-bold mb-5 text-2xl text-greenDarkest'>Settings</h3>
-                                        <AccountSettingsForm />
-                                    </CardBody>
-                                </Card>
-                            </Tab>
-                            <Tab key='notifications' title='Notifications'>
-                                <Card>
-                                    <CardBody className='p-10'>
-                                        <h3 className='font-bold mb-5 text-2xl text-greenDarkest'>
-                                            Notifications: Coming Soon
-                                        </h3>
-                                        <p>
-                                            This section will be used for the config of your email and phone
-                                            notifications. Any mobile app notification settings will be managed in the
-                                            app itself.
-                                        </p>
-                                    </CardBody>
-                                </Card>
-                            </Tab>
-                        </Tabs>
-                    </div>
-                </>
-            </PortalTemplate>
+            <AccountTemplate activeTab='account' heading='Account Details'>
+                <Spinner showSpinner={this.state.showSpinner} />
+                <AccountDetailsForm
+                    onFormResponseReceived={this.handleFormResponseReceived}
+                    onFormSubmit={this.handleFormSubmit}
+                />
+            </AccountTemplate>
         );
     }
 }
-
-export default withRouter(AccountPage);
