@@ -116,7 +116,7 @@ class AdminAccountDetailPage extends React.Component<PageProps, PageState> {
         const { account, errorMessage, isError, isLoadingAccount } = this.state;
 
         return (
-            <PortalTemplate pageTitle='User Administration'>
+            <PortalTemplate pageTitle='Account Administration'>
                 <div className='mx-20 my-10'>
                     {isError && (
                         <Alert
@@ -134,18 +134,18 @@ class AdminAccountDetailPage extends React.Component<PageProps, PageState> {
 
                     {account && (
                         <>
-                            <div className='flex items-center justify-between mb-6'>
+                            <div className='bg-black flex items-center justify-between mb-6 p-6 rounded-2xl'>
                                 <div>
-                                    <h1 className='font-bold text-3xl text-greenDarkest'>
+                                    <h1 className='font-bold text-3xl text-safetyYellow'>
                                         {account.firstName} {account.lastName}
                                     </h1>
-                                    <p className='text-gray-600'>{account.email}</p>
+                                    <p className='text-white'>{account.email}</p>
                                 </div>
                                 <Button
                                     className={
                                         account.isActive
                                             ? 'bg-red-600 hover:bg-red-700 font-bold text-white uppercase'
-                                            : 'bg-greenDarkest font-bold text-sandLight uppercase'
+                                            : 'bg-safetyYellow font-bold text-black uppercase'
                                     }
                                     isLoading={this.state.isTogglingActive}
                                     onPress={this.handleToggleActiveClick}
@@ -154,20 +154,22 @@ class AdminAccountDetailPage extends React.Component<PageProps, PageState> {
                                 </Button>
                             </div>
 
-                            <div className='flex flex-wrap gap-6 mb-8'>
-                                <div>
-                                    <p className='font-bold text-greenDarkest text-sm uppercase'>Role</p>
+                            <div className='flex flex-wrap gap-4 mb-8'>
+                                <div className='bg-safetyYellow min-w-48 p-4 rounded-2xl text-black'>
+                                    <p className='font-bold text-sm uppercase'>Role</p>
                                     <p>{account.role ? accountRoleDetails[account.role].label : 'No role'}</p>
                                 </div>
-                                <div>
-                                    <p className='font-bold text-greenDarkest text-sm uppercase'>Active</p>
-                                    <Chip color={account.isActive ? 'success' : 'danger'} variant='flat'>
+                                <div className='bg-safetyYellow min-w-48 p-4 rounded-2xl text-black'>
+                                    <p className='font-bold text-sm uppercase'>Account Status</p>
+                                    <Chip color={account.isActive ? 'success' : 'danger'} variant='solid'>
                                         {account.isActive ? 'Active' : 'Deactivated'}
                                     </Chip>
                                 </div>
                             </div>
 
-                            <h3 className='font-bold mb-3 text-greenDarkest text-lg'>Organizations</h3>
+                            <h3 className='border-b-4 border-safetyYellow font-bold mb-3 pb-2 text-black text-lg'>
+                                Organizations
+                            </h3>
 
                             {(account.organizationList ?? []).length === 0 && (
                                 <p>This account does not belong to any organizations.</p>
@@ -178,9 +180,9 @@ class AdminAccountDetailPage extends React.Component<PageProps, PageState> {
                                     {(account.organizationList ?? []).map((organization) => (
                                         <div
                                             key={organization.id}
-                                            className='bg-gray-50 border border-gray-200 rounded-lg p-4'
+                                            className='bg-black border-l-8 border-safetyYellow rounded-lg p-4'
                                         >
-                                            <p className='font-bold text-greenDarkest'>{organization.name}</p>
+                                            <p className='font-bold text-safetyYellow'>{organization.name}</p>
                                         </div>
                                     ))}
                                 </div>
