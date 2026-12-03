@@ -15,7 +15,7 @@ interface PageState {
  * prompt, shown to accounts with none. Offers the two real ways to get one:
  * create an organization (inline form, right here), or check pending
  * invites (redirects to the Invites tab on the account page — see
- * `pages/account.tsx`). Also what the "Add Organization" button on
+ * `pages/account/invites.tsx`). Also what the "Add Organization" button on
  * `/organization` opens, via `OrganizationContext.openCreateOrganizationModal`,
  * straight to the create view. The only step the user can close. */
 export default class OrganizationStep extends React.Component<OnboardingStepProps, PageState> {
@@ -51,7 +51,7 @@ export default class OrganizationStep extends React.Component<OnboardingStepProp
 
     private handleJoinClick() {
         this.props.onClose();
-        Router.push('/account?tab=invites');
+        Router.push('/account/invites');
     }
 
     render() {

@@ -2,12 +2,14 @@
 import { Alert, Button, Form, Input } from '@heroui/react';
 import { accountDetailsSchema } from '@mayday-command/utils/schema/AccountDetails.schema';
 import { flattenZodError } from '@mayday-command/utils/schema/shared/ZodErrorFormatter';
+import AccountDTO from '@mayday-command/utils/dtos/Account.dto';
 import axios from 'axios';
 import * as React from 'react';
 
 // Custom Modules
 import AccountContext from 'utils/context/account.context';
 import FormDataAccountDetailsDTO from 'utils/dtos/form-account-detailts.interface';
+import { getAPIErrorMessage } from 'utils/helpers/api-error-message';
 
 interface PageProps {
     onFormResponseReceived: any;
@@ -33,24 +35,22 @@ export default class AccountDetailsForm extends React.Component<PageProps, PageS
         };
     }
 
+    /** Saves the names, then reloads so the portal shows them. */
     private async submitAPICall(data: FormDataAccountDetailsDTO) {
-        console.log('Begin update.');
-        return await axios({
+        await axios<{ data?: AccountDTO }>({
             method: 'patch',
-            url: `${process.env.NEXT_PUBLIC_API_URL}/account/update/`,
+            url: `${process.env.NEXT_PUBLIC_API_URL}/account/update`,
             data: data,
             withCredentials: true
         })
-            .then((res) => {
-                console.log('register success\n', res.statusText);
+            .then(() => {
                 window.setTimeout(() => {
                     location.reload();
                 }, 3000);
             })
-            .catch((error: Error) => {
+            .catch((error) => {
                 this.props.onFormResponseReceived?.(true);
-                this.setState({ isError: true, message: error.message });
-                console.log('Error Received:\n', error);
+                this.setState({ isError: true, message: getAPIErrorMessage(error) });
             });
     }
 
@@ -92,7 +92,7 @@ export default class AccountDetailsForm extends React.Component<PageProps, PageS
                                 }
 
                                 this.setState({ fieldErrors: {} });
-                                this.submitForm({ email: context.email, ...result.data });
+                                this.submitForm(result.data);
                             }}
                         >
                             <Input

@@ -1,0 +1,47 @@
+// NPM Modules
+import * as React from 'react';
+
+// Custom Modules
+import Spinner from 'components/atoms/Spinner';
+import { AccountSecurityForm } from 'components/molecules/forms';
+import { AccountTemplate } from 'components/templates';
+
+interface PageState {
+    showSpinner: boolean;
+}
+
+/** The account security page (`/account/security`). */
+export default class AccountSecurityPage extends React.Component<Record<string, never>, PageState> {
+    constructor(props: Record<string, never>) {
+        super(props);
+
+        this.state = {
+            showSpinner: false
+        };
+
+        this.handleFormResponseReceived = this.handleFormResponseReceived.bind(this);
+        this.handleFormSubmit = this.handleFormSubmit.bind(this);
+    }
+
+    /** Hides the spinner when the API answers. */
+    handleFormResponseReceived() {
+        this.setState({ showSpinner: false });
+    }
+
+    /** Shows the spinner when the form is submitted. */
+    handleFormSubmit() {
+        this.setState({ showSpinner: true });
+    }
+
+    render() {
+        return (
+            <AccountTemplate activeTab='security' heading='Security'>
+                <Spinner showSpinner={this.state.showSpinner} />
+                <AccountSecurityForm
+                    onFormResponseReceived={this.handleFormResponseReceived}
+                    onFormSubmit={this.handleFormSubmit}
+                />
+            </AccountTemplate>
+        );
+    }
+}

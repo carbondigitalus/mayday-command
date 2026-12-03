@@ -101,7 +101,7 @@ describe('OrganizationStep', () => {
             fireEvent.click(screen.getByText("I'm Joining an Organization"));
 
             expect(defaultProps.onClose).toHaveBeenCalledTimes(1);
-            expect(Router.push).toHaveBeenCalledWith('/account?tab=invites');
+            expect(Router.push).toHaveBeenCalledWith('/account/invites');
         });
     });
 
