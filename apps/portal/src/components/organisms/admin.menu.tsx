@@ -26,7 +26,7 @@ export default class AdminMenu extends React.Component {
                     className='bg-black block font-semibold mb-4 mx-2 px-3 py-2 rounded-lg text-center text-safetyYellow'
                     href='/'
                 >
-                    Back to Mayday Command
+                    Back to App
                 </Link>
                 <PortalMenu sections={sections} />
             </>
