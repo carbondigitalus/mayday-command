@@ -43,6 +43,13 @@ jest.mock('../../../../../src/components/templates', () => ({
     AdminTemplate: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>
 }));
 
+jest.mock('../../../../../src/components/molecules/forms/account/role.molecule', () => ({
+    __esModule: true,
+    default: ({ onRoleChange }: { onRoleChange: (role: string) => void }) => (
+        <button onClick={() => onRoleChange('platform:agent')}>change role</button>
+    )
+}));
+
 const account = {
     email: 'jane@example.com',
     firstName: 'Jane',
@@ -134,6 +141,15 @@ describe('AdminAccountDetailPage', () => {
             expect(screen.getByText(message)).toBeTruthy();
             expect(screen.queryByText('Loading account...')).toBeNull();
         });
+    });
+
+    it('shows the new role once the role form saves it', async () => {
+        mockAxios.mockResolvedValueOnce(answer(account));
+        await renderPage();
+
+        await click('change role');
+
+        expect(screen.getByText('Platform Agent')).toBeTruthy();
     });
 
     describe('activating and deactivating', () => {
