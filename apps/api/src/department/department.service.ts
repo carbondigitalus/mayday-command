@@ -88,17 +88,16 @@ export default class DepartmentService {
     }
 
     /** The departments `account` may pick from, ordered by name. Platform admins and agents see every department,
-     * inactive ones included, so they can manage them. Anyone else sees only the active ones. Members aren't included;
-     * {@link DepartmentService.readOne} has them. */
+     * inactive ones included, so they can manage them, each with its `memberCount`. Anyone else sees only the active
+     * ones, without a count. Members themselves aren't included; {@link DepartmentService.readOne} has them. */
     async readAll(account: Account) {
         const logContext = 'DepartmentService-readAll';
 
         const isPlatformRole = !!account.role && platformRoles.includes(account.role);
 
-        const departmentList = await this.departmentRepository.find({
-            order: { name: 'ASC' },
-            where: isPlatformRole ? {} : { isActive: true }
-        });
+        const departmentList = isPlatformRole
+            ? await this.findAllWithMemberCount()
+            : await this.departmentRepository.find({ order: { name: 'ASC' }, where: { isActive: true } });
 
         this.logger.debug(`Retrieved ${departmentList.length} department(s) for account ${account.id}`, logContext);
 
@@ -219,6 +218,28 @@ export default class DepartmentService {
         this.logger.debug(`Department updated successfully: ${id}`, logContext);
 
         return result;
+    }
+
+    /** Every department, ordered by name, with how many accounts are in each in place of the accounts. */
+    private async findAllWithMemberCount() {
+        const departmentList = await this.departmentRepository.find({
+            order: { name: 'ASC' },
+            relations: { accountList: true },
+            select: {
+                accountList: { id: true },
+                code: true,
+                createdOn: true,
+                id: true,
+                isActive: true,
+                name: true,
+                updatedOn: true
+            }
+        });
+
+        return departmentList.map(({ accountList, ...department }) => ({
+            ...department,
+            memberCount: accountList?.length ?? 0
+        }));
     }
 
     /** The department with `id`, without its members.
