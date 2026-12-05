@@ -51,7 +51,8 @@ export default class DepartmentController {
         return this.departmentService.create(data);
     }
 
-    /** `GET /department`: the departments to pick from. Any role; platform admins and agents also see inactive ones. */
+    /** `GET /department`: the departments to pick from. Any role; platform admins and agents also see inactive ones and
+     * each department's `memberCount`. */
     @UseGuards(JWTAccessTokenGuard, RolesGuard)
     @RequiresRole(Object.values(AccountRole))
     @Get()

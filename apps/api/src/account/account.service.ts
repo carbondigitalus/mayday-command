@@ -9,9 +9,10 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import * as argon from 'argon2';
 import { Response } from 'express';
-import { FindOptionsWhere, IsNull, QueryFailedError, Raw, Repository } from 'typeorm';
+import { EntityManager, FindOptionsWhere, In, IsNull, Not, QueryFailedError, Raw, Repository } from 'typeorm';
 
 // Shared Modules
+import { platformRoles } from '@mayday-command/utils/constants/roles.constants';
 import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
 
 // Custom Modules
@@ -23,10 +24,15 @@ import AccountRegisterDTO from './dto/register.dto';
 import AccountUpdateDTO from './dto/update.dto';
 import AuthService from 'src/auth/auth.service';
 import Account from 'src/database/account.entity';
+import Department from 'src/database/department.entity';
+import TicketEvent from 'src/database/ticket-event.entity';
+import Ticket from 'src/database/ticket.entity';
 import EmailService from 'src/email/email.service';
 import LoggerService from 'src/logger/logger.service';
 import MFAService from 'src/mfa/mfa.service';
+import finishedTicketStatuses from 'src/utils/constants/ticket-status';
 import EmailJob from 'src/utils/enums/EmailJob.enum';
+import TicketEventType from 'src/utils/enums/TicketEventType.enum';
 import TooManyRequestsException from 'src/utils/exceptions/TooManyRequests.exception';
 import VerificationService from 'src/verification/verification.service';
 
@@ -120,8 +126,15 @@ export default class AccountService {
     }
 
     /** Case-insensitive search across email/firstName/lastName plus exact
-     * filters, for the platform:admin account-administration UI. */
-    async adminSearch(query: { search?: string; isActive?: string; page?: string; limit?: string }) {
+     * filters, for the platform:admin account-administration UI. `isPlatformStaff` of `'true'` keeps only platform
+     * admins and agents; any other value leaves roles unfiltered. */
+    async adminSearch(query: {
+        isActive?: string;
+        isPlatformStaff?: string;
+        limit?: string;
+        page?: string;
+        search?: string;
+    }) {
         const logContext = 'AccountService-adminSearch';
 
         const page = Number(query.page) || 1;
@@ -129,6 +142,7 @@ export default class AccountService {
 
         const filters: FindOptionsWhere<Account> = {};
         if (query.isActive !== undefined) filters.isActive = query.isActive === 'true';
+        if (query.isPlatformStaff === 'true') filters.role = In(platformRoles);
 
         const searchTerm = query.search?.trim();
         const where: FindOptionsWhere<Account> | FindOptionsWhere<Account>[] = searchTerm
@@ -481,10 +495,11 @@ export default class AccountService {
     /** Sets an account's role. platform:admin only, enforced by the controller. Since an account holds one role across
      * all its organizations, only platform admins change it. The install must keep at least one platform:admin, so
      * the last one can't be changed to another role; the platform admins are locked for the length of the check, so
-     * two admins changing each other at once can't leave none.
+     * two admins changing each other at once can't leave none. A platform admin or agent given any other role is also
+     * released from departments and tickets, by `actor`, in the same transaction.
      * @throws NotFoundException when the account doesn't exist.
      * @throws ForbiddenException when it would remove the install's last platform:admin. */
-    async changeRole(accountID: string, role: AccountRole) {
+    async changeRole(accountID: string, role: AccountRole, actor: Account) {
         const logContext = 'AccountService-changeRole';
 
         await this.accountRepository.manager.transaction(async (manager) => {
@@ -509,11 +524,56 @@ export default class AccountService {
             }
 
             await manager.update(Account, accountID, { role });
+
+            const wasPlatformStaff = !!account.role && platformRoles.includes(account.role);
+
+            if (wasPlatformStaff && !platformRoles.includes(role)) {
+                await this.releaseFromPlatformWork(manager, accountID, actor);
+            }
         });
 
         this.logger.log(`Role of account ${accountID} changed to ${role}`, logContext);
 
         return { id: accountID, role };
+    }
+
+    /** Removes an account that is no longer platform staff from every department, and unassigns it from every active
+     * ticket, each with an "account changed" event by `actor`. Finished tickets keep it as history. */
+    private async releaseFromPlatformWork(manager: EntityManager, accountID: string, actor: Account) {
+        const logContext = 'AccountService-releaseFromPlatformWork';
+
+        const departmentList = await manager.find(Department, {
+            select: { id: true },
+            where: { accountList: { id: accountID } }
+        });
+
+        for (const department of departmentList) {
+            await manager.createQueryBuilder().relation(Department, 'accountList').of(department.id).remove(accountID);
+        }
+
+        const ticketList = await manager.find(Ticket, {
+            select: { id: true },
+            where: { assignedAccount: { id: accountID }, status: Not(In(finishedTicketStatuses)) }
+        });
+
+        if (ticketList.length) {
+            await manager.update(Ticket, { id: In(ticketList.map((ticket) => ticket.id)) }, { assignedAccount: null });
+            await manager.insert(
+                TicketEvent,
+                ticketList.map((ticket) => ({
+                    actor,
+                    fromValue: accountID,
+                    ticket,
+                    toValue: null,
+                    type: TicketEventType.AccountChanged
+                }))
+            );
+        }
+
+        this.logger.debug(
+            `Account ${accountID} left ${departmentList.length} department(s) and ${ticketList.length} ticket(s)`,
+            logContext
+        );
     }
 
     /** Whether the install still needs its first platform:admin, so the portal knows to show first-run setup. */

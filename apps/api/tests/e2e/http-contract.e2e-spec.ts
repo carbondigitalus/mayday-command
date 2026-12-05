@@ -728,7 +728,11 @@ describe('API HTTP contract (e2e)', () => {
                 .send({ role: AccountRole.PlatformAgent })
                 .expect(200);
 
-            expect(accountService.changeRole).toHaveBeenCalledWith('acc-v', AccountRole.PlatformAgent);
+            expect(accountService.changeRole).toHaveBeenCalledWith(
+                'acc-v',
+                AccountRole.PlatformAgent,
+                expect.objectContaining({ email: 'staff@example.com' })
+            );
         });
     });
 

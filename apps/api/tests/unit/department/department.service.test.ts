@@ -133,11 +133,27 @@ describe('DepartmentService', () => {
 
     describe('readAll', () => {
         it.each([AccountRole.PlatformAdmin, AccountRole.PlatformAgent])(
-            'lists every department, inactive included, for a %s',
+            'lists every department, inactive included, with member counts for a %s',
             async (role) => {
-                await service.readAll(Object.assign(new Account(), { id: 'staff-1', role }));
+                departmentRepository.find.mockResolvedValue([
+                    { accountList: [{ id: 'agent-1' }, { id: 'agent-2' }], id: 'dept-1', isActive: true },
+                    { accountList: [], id: 'dept-2', isActive: false },
+                    { id: 'dept-3', isActive: true }
+                ]);
 
-                expect(departmentRepository.find).toHaveBeenCalledWith({ order: { name: 'ASC' }, where: {} });
+                await expect(service.readAll(Object.assign(new Account(), { id: 'staff-1', role }))).resolves.toEqual([
+                    { id: 'dept-1', isActive: true, memberCount: 2 },
+                    { id: 'dept-2', isActive: false, memberCount: 0 },
+                    { id: 'dept-3', isActive: true, memberCount: 0 }
+                ]);
+
+                expect(departmentRepository.find).toHaveBeenCalledWith(
+                    expect.objectContaining({
+                        order: { name: 'ASC' },
+                        relations: { accountList: true },
+                        select: expect.objectContaining({ accountList: { id: true } })
+                    })
+                );
             }
         );
 

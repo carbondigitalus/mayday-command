@@ -3,19 +3,24 @@ import { ConflictException, ForbiddenException, InternalServerErrorException, No
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Test, TestingModule } from '@nestjs/testing';
 import * as argon from 'argon2';
-import { QueryFailedError } from 'typeorm';
+import { In, Not, QueryFailedError } from 'typeorm';
 
 // Shared Modules
+import { platformRoles } from '@mayday-command/utils/constants/roles.constants';
 import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
 
 // Custom Modules
 import AccountService from 'src/account/account.service';
 import AuthService from 'src/auth/auth.service';
 import Account from 'src/database/account.entity';
+import TicketEvent from 'src/database/ticket-event.entity';
+import Ticket from 'src/database/ticket.entity';
 import EmailService from 'src/email/email.service';
 import LoggerService from 'src/logger/logger.service';
 import MFAService from 'src/mfa/mfa.service';
 import EmailJob from 'src/utils/enums/EmailJob.enum';
+import TicketEventType from 'src/utils/enums/TicketEventType.enum';
+import TicketStatus from 'src/utils/enums/TicketStatus.enum';
 import VerificationService from 'src/verification/verification.service';
 
 jest.mock('argon2');
@@ -39,9 +44,11 @@ describe('AccountService', () => {
     /** The transaction's entity manager, which setupAdmin uses for its locked check-and-insert. */
     let manager: {
         create: jest.Mock;
+        createQueryBuilder: jest.Mock;
         exists: jest.Mock;
         find: jest.Mock;
         findOne: jest.Mock;
+        insert: jest.Mock;
         query: jest.Mock;
         save: jest.Mock;
         update: jest.Mock;
@@ -84,9 +91,11 @@ describe('AccountService', () => {
         };
         manager = {
             create: jest.fn((_entity: unknown, data: Partial<Account>) => data),
+            createQueryBuilder: jest.fn(),
             exists: jest.fn().mockResolvedValue(false),
             find: jest.fn().mockResolvedValue([]),
             findOne: jest.fn(),
+            insert: jest.fn(),
             query: jest.fn(),
             save: jest.fn((account: Partial<Account>) => Promise.resolve({ id: 'admin-1', ...account })),
             update: jest.fn()
@@ -218,6 +227,30 @@ describe('AccountService', () => {
                 expect.objectContaining({ where: {}, skip: 10, take: 10 })
             );
             expect(result).toEqual({ data: accounts, total: 1, page: 2, limit: 10 });
+        });
+
+        it('keeps only platform staff, combined with the other filters in each searched field', async () => {
+            accountRepository.findAndCount.mockResolvedValue([[], 0]);
+
+            await service.adminSearch({ isActive: 'true', isPlatformStaff: 'true', search: 'jane' });
+
+            const filters = { isActive: true, role: In(platformRoles) };
+
+            expect(accountRepository.findAndCount).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    where: ['email', 'firstName', 'lastName'].map((field) =>
+                        expect.objectContaining({ ...filters, [field]: expect.anything() })
+                    )
+                })
+            );
+        });
+
+        it.each(['false', undefined])('leaves roles unfiltered when isPlatformStaff is %s', async (isPlatformStaff) => {
+            accountRepository.findAndCount.mockResolvedValue([[], 0]);
+
+            await service.adminSearch({ isPlatformStaff });
+
+            expect(accountRepository.findAndCount).toHaveBeenCalledWith(expect.objectContaining({ where: {} }));
         });
 
         it('defaults page to 1 and limit to 25 when not given', async () => {
@@ -902,10 +935,11 @@ describe('AccountService', () => {
     });
 
     describe('changeRole', () => {
+        const admin = Object.assign(new Account(), { id: 'admin-1', role: AccountRole.PlatformAdmin });
         it("sets the account's role", async () => {
             manager.findOne.mockResolvedValue({ id: 'acc-1', role: AccountRole.OrganizationMember });
 
-            const result = await service.changeRole('acc-1', AccountRole.PlatformAgent);
+            const result = await service.changeRole('acc-1', AccountRole.PlatformAgent, admin);
 
             expect(manager.update).toHaveBeenCalledWith(Account, 'acc-1', { role: AccountRole.PlatformAgent });
             expect(manager.find).not.toHaveBeenCalled();
@@ -916,7 +950,7 @@ describe('AccountService', () => {
             manager.findOne.mockResolvedValue({ id: 'acc-1', role: AccountRole.PlatformAdmin });
             manager.find.mockResolvedValue([{ id: 'acc-1' }, { id: 'acc-2' }]);
 
-            await service.changeRole('acc-1', AccountRole.PlatformAgent);
+            await service.changeRole('acc-1', AccountRole.PlatformAgent, admin);
 
             expect(manager.find).toHaveBeenCalledWith(Account, {
                 where: { role: AccountRole.PlatformAdmin },
@@ -930,7 +964,7 @@ describe('AccountService', () => {
             manager.findOne.mockResolvedValue({ id: 'acc-1', role: AccountRole.PlatformAdmin });
             manager.find.mockResolvedValue([{ id: 'acc-1' }]);
 
-            await expect(service.changeRole('acc-1', AccountRole.PlatformAgent)).rejects.toThrow(
+            await expect(service.changeRole('acc-1', AccountRole.PlatformAgent, admin)).rejects.toThrow(
                 new ForbiddenException('The install must keep at least one platform admin.')
             );
             expect(manager.update).not.toHaveBeenCalled();
@@ -939,9 +973,60 @@ describe('AccountService', () => {
         it('returns 404 for an account that does not exist', async () => {
             manager.findOne.mockResolvedValue(null);
 
-            await expect(service.changeRole('acc-9', AccountRole.PlatformAgent)).rejects.toThrow(
+            await expect(service.changeRole('acc-9', AccountRole.PlatformAgent, admin)).rejects.toThrow(
                 new NotFoundException('Account not found.')
             );
+        });
+
+        describe('when platform staff are given another role', () => {
+            const relation = { of: jest.fn(), remove: jest.fn() };
+
+            beforeEach(() => {
+                relation.of.mockReturnValue(relation);
+                manager.createQueryBuilder.mockReturnValue({ relation: () => relation });
+                manager.findOne.mockResolvedValue({ id: 'acc-1', role: AccountRole.PlatformAgent });
+            });
+
+            it('removes them from departments and unassigns their active tickets, with events', async () => {
+                manager.find.mockResolvedValueOnce([{ id: 'dept-1' }, { id: 'dept-2' }]);
+                manager.find.mockResolvedValueOnce([{ id: 'ticket-1' }]);
+
+                await service.changeRole('acc-1', AccountRole.OrganizationMember, admin);
+
+                expect(relation.of.mock.calls).toEqual([['dept-1'], ['dept-2']]);
+                expect(relation.remove).toHaveBeenCalledWith('acc-1');
+                expect(manager.find).toHaveBeenLastCalledWith(Ticket, {
+                    select: { id: true },
+                    where: {
+                        assignedAccount: { id: 'acc-1' },
+                        status: Not(In([TicketStatus.Closed, TicketStatus.Locked]))
+                    }
+                });
+                expect(manager.update).toHaveBeenCalledWith(
+                    Ticket,
+                    { id: In(['ticket-1']) },
+                    { assignedAccount: null }
+                );
+                expect(manager.insert).toHaveBeenCalledWith(TicketEvent, [
+                    {
+                        actor: admin,
+                        fromValue: 'acc-1',
+                        ticket: { id: 'ticket-1' },
+                        toValue: null,
+                        type: TicketEventType.AccountChanged
+                    }
+                ]);
+            });
+
+            it('touches no tickets when they hold none', async () => {
+                manager.find.mockResolvedValue([]);
+
+                await service.changeRole('acc-1', AccountRole.OrganizationAdmin, admin);
+
+                expect(relation.remove).not.toHaveBeenCalled();
+                expect(manager.update).toHaveBeenCalledTimes(1);
+                expect(manager.insert).not.toHaveBeenCalled();
+            });
         });
     });
 

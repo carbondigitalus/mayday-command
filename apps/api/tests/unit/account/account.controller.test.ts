@@ -109,11 +109,12 @@ describe('AccountController', () => {
     it('accountAdminSearch delegates to accountService.adminSearch with the query params', () => {
         accountService.adminSearch.mockReturnValue('search-results');
 
-        const result = controller.accountAdminSearch('true', '10', '2', 'jane');
+        const result = controller.accountAdminSearch('true', 'true', '10', '2', 'jane');
 
         expect(accountService.adminSearch).toHaveBeenCalledWith({
             search: 'jane',
             isActive: 'true',
+            isPlatformStaff: 'true',
             page: '2',
             limit: '10'
         });
@@ -245,10 +246,12 @@ describe('AccountController', () => {
             role: AccountRole.PlatformAdmin,
             resourceParam: undefined
         });
-        expect(controller.accountAdminChangeRole('acc-1', { role: AccountRole.PlatformAgent })).toEqual({
+        const admin = Object.assign(new Account(), { id: 'admin-1' });
+
+        expect(controller.accountAdminChangeRole('acc-1', { role: AccountRole.PlatformAgent }, admin)).toEqual({
             id: 'acc-1',
             role: AccountRole.PlatformAgent
         });
-        expect(accountService.changeRole).toHaveBeenCalledWith('acc-1', AccountRole.PlatformAgent);
+        expect(accountService.changeRole).toHaveBeenCalledWith('acc-1', AccountRole.PlatformAgent, admin);
     });
 });
