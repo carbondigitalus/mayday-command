@@ -10,6 +10,7 @@ import { accountRoleDetails } from '@mayday-command/utils/constants/roles.consta
 import AccountDTO from '@mayday-command/utils/dtos/Account.dto';
 
 // Custom Modules
+import AccountRoleForm from 'components/molecules/forms/account/role.molecule';
 import { AdminTemplate } from 'components/templates';
 
 /** The router, for the account ID in the URL. */
@@ -27,7 +28,7 @@ interface PageState {
 }
 
 /** platform:admin-only detail view of a single account — the operational replacement for querying the database
- * directly. Shows the account's role and organizations, and can deactivate or reactivate it. */
+ * directly. Shows the account's role and organizations, can change the role, and can deactivate or reactivate it. */
 class AdminAccountDetailPage extends React.Component<PageProps, PageState> {
     constructor(props: PageProps) {
         super(props);
@@ -166,6 +167,13 @@ class AdminAccountDetailPage extends React.Component<PageProps, PageState> {
                                     </Chip>
                                 </div>
                             </div>
+
+                            <AccountRoleForm
+                                accountID={this.accountID}
+                                key={this.accountID}
+                                onRoleChange={(role) => this.setState({ account: { ...account, role } })}
+                                role={account.role}
+                            />
 
                             <h3 className='border-b-4 border-safetyYellow font-bold mb-3 pb-2 text-black text-lg'>
                                 Organizations
