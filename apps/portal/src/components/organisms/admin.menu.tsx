@@ -11,7 +11,10 @@ const sections: PortalMenuSection[] = [
     {
         icon: <UserIcon />,
         isVisible: true,
-        items: [{ href: '/admin/accounts', key: 'accounts', label: 'Accounts' }],
+        items: [
+            { href: '/admin/accounts', key: 'accounts', label: 'Accounts' },
+            { href: '/admin/departments', key: 'departments', label: 'Departments' }
+        ],
         key: 'people',
         label: 'People'
     }
