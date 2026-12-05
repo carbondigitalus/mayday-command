@@ -76,18 +76,19 @@ export default class AccountController {
     }
 
     /** `GET /account/admin`: a page of accounts with their roles, searched by email, first or last name and filtered
-     * by `isActive`. platform:admin only. `GET /account/admin/:accountID` adds the organizations an account belongs
+     * by `isActive`. `isPlatformStaff=true` keeps only platform admins and agents. platform:admin only. `GET /account/admin/:accountID` adds the organizations an account belongs
      * to. */
     @UseGuards(JWTAccessTokenGuard, RolesGuard)
     @RequiresRole(AccountRole.PlatformAdmin)
     @Get('admin')
     accountAdminSearch(
         @Query('isActive') isActive?: string,
+        @Query('isPlatformStaff') isPlatformStaff?: string,
         @Query('limit') limit?: string,
         @Query('page') page?: string,
         @Query('search') search?: string
     ) {
-        return this.accountService.adminSearch({ isActive, limit, page, search });
+        return this.accountService.adminSearch({ isActive, isPlatformStaff, limit, page, search });
     }
 
     /** `GET /account/admin/:accountID`: one account by ID. platform:admin only. */
@@ -115,12 +116,17 @@ export default class AccountController {
     }
 
     /** `PATCH /account/admin/:accountID/role`: sets an account's role. platform:admin only. The last platform admin
-     * can't be changed to another role. */
+     * can't be changed to another role. An account that stops being platform staff leaves its departments and
+     * active tickets. */
     @UseGuards(JWTAccessTokenGuard, RolesGuard)
     @RequiresRole(AccountRole.PlatformAdmin)
     @Patch('admin/:accountID/role')
-    accountAdminChangeRole(@Param('accountID') accountID: string, @Body() data: AccountRoleChangeDTO) {
-        return this.accountService.changeRole(accountID, data.role);
+    accountAdminChangeRole(
+        @Param('accountID') accountID: string,
+        @Body() data: AccountRoleChangeDTO,
+        @GetAccountData('account') admin: Account
+    ) {
+        return this.accountService.changeRole(accountID, data.role, admin);
     }
 
     /** `POST /account/login`: sets the session cookie, or returns a second-factor challenge when 2FA is due. */
