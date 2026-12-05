@@ -8,6 +8,12 @@ import { appURL, stubAPIPort, validEmailCode, validMFACode } from './constants';
 interface StubState {
     /** Whether the install has its platform:admin. False is a fresh install, which first-run setup is for. */
     adminExists: boolean;
+    /** The departments listed, with any a spec has created. */
+    departments: Record<string, unknown>[];
+    /** The listed account's role, once a spec gives it one. */
+    listedRole?: string;
+    /** IDs of the departments the listed account belongs to. */
+    memberOf: string[];
     /** The signed-in account's role, if it has one. */
     role?: string;
 }
@@ -69,12 +75,21 @@ export interface RecordedRequest {
  *
  * Account administration, whatever the role, since the portal's own access check is what's under test:
  *
- * - `GET /account/admin`            one page holding {@link listedAccount}
+ * - `GET /account/admin`            one page holding {@link listedAccount}; with `isPlatformStaff=true`, empty until it
+ *                                   has a platform role
  * - `GET /account/admin/account-9`  {@link listedAccount}
+ * - `PATCH /account/admin/account-9/role`  gives it that role
+ *
+ * Departments, which start as {@link listedDepartment} alone:
+ *
+ * - `GET /department`   every department
+ * - `POST /department`  adds the department, active and with no members, to that list
+ * - `GET` and `PATCH /department/:id`  reads or updates one, with its `accountList`
+ * - `POST` and `DELETE /department/member/:id`  adds {@link listedAccount} to it, or removes it
  */
 export function startStubAPI(): Promise<Server> {
     const requests: RecordedRequest[] = [];
-    const state: StubState = { adminExists: true };
+    const state: StubState = { adminExists: true, departments: [{ ...listedDepartment }], memberOf: [] };
 
     const server = createServer((req, res) => {
         void handle(req, res, requests, state);
@@ -124,6 +139,15 @@ const listedAccount = {
     organizationList: []
 };
 
+/** The one department there is before a spec creates another. */
+const listedDepartment = {
+    code: 'buildings',
+    id: 'department-1',
+    isActive: true,
+    memberCount: 3,
+    name: 'Buildings'
+};
+
 async function handle(req: IncomingMessage, res: ServerResponse, requests: RecordedRequest[], state: StubState) {
     const path = (req.url ?? '/').split('?')[0].replace(/\/+$/, '') || '/';
 
@@ -131,7 +155,7 @@ async function handle(req: IncomingMessage, res: ServerResponse, requests: Recor
     res.setHeader('Access-Control-Allow-Origin', appURL);
     res.setHeader('Access-Control-Allow-Credentials', 'true');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-    res.setHeader('Access-Control-Allow-Methods', 'GET,PATCH,POST,OPTIONS');
+    res.setHeader('Access-Control-Allow-Methods', 'DELETE,GET,PATCH,POST,OPTIONS');
     // as the real API does, so the browser lets the portal read how long a throttled client must wait
     res.setHeader('Access-Control-Expose-Headers', 'Retry-After');
 
@@ -140,6 +164,16 @@ async function handle(req: IncomingMessage, res: ServerResponse, requests: Recor
         res.end();
         return;
     }
+
+    /** The listed account as it now is. */
+    const account = { ...listedAccount, role: state.listedRole };
+
+    /** The department with `id`, with its members. */
+    const departmentWithMembers = (id: string) => {
+        const department = state.departments.find((candidate) => candidate.id === id);
+
+        return department && { ...department, accountList: state.memberOf.includes(id) ? [account] : [] };
+    };
 
     if (req.method === 'GET') {
         if (path === '/__requests') {
@@ -151,11 +185,24 @@ async function handle(req: IncomingMessage, res: ServerResponse, requests: Recor
         }
 
         if (path === '/account/admin') {
-            return send(res, 200, { data: { data: [listedAccount], page: 1, total: 1 } });
+            const isStaffOnly = new URL(req.url ?? '/', appURL).searchParams.get('isPlatformStaff') === 'true';
+            const data = isStaffOnly && !state.listedRole?.startsWith('platform:') ? [] : [account];
+
+            return send(res, 200, { data: { data, page: 1, total: data.length } });
         }
 
         if (path === `/account/admin/${listedAccount.id}`) {
-            return send(res, 200, { data: listedAccount });
+            return send(res, 200, { data: account });
+        }
+
+        if (path === '/department') {
+            return send(res, 200, { data: state.departments });
+        }
+
+        const department = departmentWithMembers(path.replace('/department/', ''));
+
+        if (department) {
+            return send(res, 200, { data: department });
         }
 
         res.writeHead(404);
@@ -183,6 +230,47 @@ async function handle(req: IncomingMessage, res: ServerResponse, requests: Recor
 
     if (path === '/account') {
         return send(res, 201, { data: { ...signedInAccount, role: state.role } });
+    }
+
+    if (path === `/account/admin/${listedAccount.id}/role`) {
+        state.listedRole = String(body.role);
+
+        return send(res, 200, { data: { id: listedAccount.id, role: state.listedRole } });
+    }
+
+    if (path.startsWith('/department/member/')) {
+        const departmentID = path.replace('/department/member/', '');
+
+        state.memberOf = state.memberOf.filter((id) => id !== departmentID);
+
+        if (req.method === 'POST') {
+            state.memberOf.push(departmentID);
+        }
+
+        return send(res, 200, { data: { status: 'success' } });
+    }
+
+    if (req.method === 'PATCH' && path.startsWith('/department/')) {
+        const department = state.departments.find((candidate) => `/department/${String(candidate.id)}` === path);
+
+        if (department) {
+            Object.assign(department, body);
+
+            return send(res, 200, { data: department });
+        }
+    }
+
+    if (path === '/department') {
+        const department = {
+            ...body,
+            id: `department-${state.departments.length + 1}`,
+            isActive: true,
+            memberCount: 0
+        };
+
+        state.departments.push(department);
+
+        return send(res, 201, { data: department });
     }
 
     if (path === '/account/login') {
