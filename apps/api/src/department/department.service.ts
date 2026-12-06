@@ -5,6 +5,7 @@ import { EntityManager, In, Not, Repository } from 'typeorm';
 
 // Shared Modules
 import { platformRoles } from '@mayday-command/utils/constants/roles.constants';
+import TicketEventType from '@mayday-command/utils/enums/TicketEventType.enum';
 
 // Custom Modules
 import DepartmentCreateDTO from './dto/create.dto';
@@ -15,7 +16,6 @@ import TicketEvent from 'src/database/ticket-event.entity';
 import Ticket from 'src/database/ticket.entity';
 import LoggerService from 'src/logger/logger.service';
 import finishedTicketStatuses from 'src/utils/constants/ticket-status';
-import TicketEventType from 'src/utils/enums/TicketEventType.enum';
 
 /** Departments: the help desk's staff teams that tickets are assigned to, and which platform staff belong to each. */
 @Injectable()
