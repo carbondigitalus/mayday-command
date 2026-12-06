@@ -244,4 +244,45 @@ describe('Tickets (browser)', () => {
 
         expect(await listedSubjects()).toEqual(['Harbor open']);
     });
+
+    /** Waits until the ticket list shows exactly these subjects, whatever their order. */
+    const waitForSubjects = async (expected: string[]) => {
+        await driver.wait(async () => {
+            const subjects = await listedSubjects();
+
+            return (
+                subjects.length === expected.length && [...subjects].sort().join('|') === [...expected].sort().join('|')
+            );
+        }, 20 * 1000);
+    };
+
+    it('narrows department tickets to one department, and widens the status to include closed ones', async () => {
+        const pier = await seed('POST', '/department', { code: 'pier-team', name: 'Pier Team' });
+
+        await seed('POST', `/department/member/${pier.id}`, { accountID: 'account-1' });
+        await seed('POST', '/ticket', { body: 'x', departmentID: pier.id, subject: 'Pier open' });
+        await setSignedInRole('platform:agent');
+        await driver.get(`${ticketsURL}/department`);
+
+        await waitForSubjects(['Harbor open', 'Pier open']);
+
+        await choose('Department', 'Pier Team');
+        await (await waitForButton(driver, 'Search')).click();
+        await waitForSubjects(['Pier open']);
+
+        await choose('Department', 'Harbor Desk');
+        await (await waitForButton(driver, 'Search')).click();
+        await waitForSubjects(['Harbor open']);
+
+        await choose('Status', 'Any');
+        await (await waitForButton(driver, 'Search')).click();
+        await waitForSubjects(['Harbor closed', 'Harbor open']);
+
+        await choose('Status', 'Closed');
+        await (await waitForButton(driver, 'Search')).click();
+        await waitForSubjects(['Harbor closed']);
+
+        await (await waitForButton(driver, 'Reset')).click();
+        await waitForSubjects(['Harbor open', 'Pier open']);
+    });
 });
