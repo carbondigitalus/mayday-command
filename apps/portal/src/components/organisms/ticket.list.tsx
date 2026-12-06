@@ -20,6 +20,7 @@ import * as React from 'react';
 
 // Shared Modules
 import { platformRoles } from '@mayday-command/utils/constants/roles.constants';
+import { activeStatusFilter } from '@mayday-command/utils/constants/ticket.constants';
 import OrganizationDTO from '@mayday-command/utils/dtos/Organization.dto';
 import TagDTO from '@mayday-command/utils/dtos/Tag.dto';
 import TicketDTO from '@mayday-command/utils/dtos/Ticket.dto';
@@ -329,14 +330,13 @@ export default class TicketList extends React.Component<Record<string, never>, L
                                 placeholder='Subject or number'
                                 value={filters.search}
                             />
-                            {this.renderFilter(
-                                'status',
-                                'Status',
-                                Object.values(TicketStatus).map((status) => ({
+                            {this.renderFilter('status', 'Status', [
+                                { key: activeStatusFilter, label: 'Active' },
+                                ...Object.values(TicketStatus).map((status) => ({
                                     key: status,
                                     label: statusDetails[status].label
                                 }))
-                            )}
+                            ])}
                             {this.renderFilter(
                                 'priority',
                                 'Priority',

@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import * as React from 'react';
 
 // Shared Modules
+import { activeStatusFilter } from '@mayday-command/utils/constants/ticket.constants';
 import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
 import TicketPriority from '@mayday-command/utils/enums/TicketPriority.enum';
 import TicketStatus from '@mayday-command/utils/enums/TicketStatus.enum';
@@ -270,6 +271,16 @@ describe('TicketList', () => {
             await submit();
 
             expect(mockAxios).toHaveBeenLastCalledWith(request({ assignee: 'mine', search: '#1042' }));
+        });
+
+        it('offers Active among the statuses, to every role, and searches with it', async () => {
+            mockAxios.mockResolvedValue(answer(tickets));
+            await renderList();
+
+            choose('Status', activeStatusFilter);
+            await submit();
+
+            expect(mockAxios).toHaveBeenLastCalledWith(request({ status: activeStatusFilter }));
         });
 
         it('carries on without the organization and tag filters when their lists fail to load', async () => {
