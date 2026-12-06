@@ -63,6 +63,12 @@ export async function setAdminExists(adminExists: boolean): Promise<void> {
     });
 }
 
+/** Puts the stub API's departments, and who belongs to them, back to how they started. A spec that adds departments
+ * should call it when done, since every spec shares the one stub and the order the specs run in can change. */
+export async function resetDepartments(): Promise<void> {
+    await fetch(`${stubAPIURL}/__reset-departments`, { method: 'POST' });
+}
+
 /** Gives the stub API's signed-in account a role, or none. It starts with none; a spec that sets one should clear
  * it when done, since every spec shares the one stub. */
 export async function setSignedInRole(role?: string): Promise<void> {

@@ -10,6 +10,7 @@ import { By, Key, until, WebDriver, WebElement } from 'selenium-webdriver';
 import { stubAPIURL, ticketsURL } from './support/constants';
 import {
     recordedRequests,
+    resetDepartments,
     setSignedInRole,
     startBrowser,
     waitForButton,
@@ -24,9 +25,11 @@ describe('Tickets (browser)', () => {
         driver = await startBrowser();
     });
 
-    /** Every other spec expects an account with no role, so the stub is put back once this one is done. */
+    /** Every other spec expects an account with no role and the one department, so the stub is put back once this
+     * one is done. */
     afterAll(async () => {
         await setSignedInRole();
+        await resetDepartments();
         await driver.quit();
     });
 

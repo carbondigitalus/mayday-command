@@ -98,6 +98,9 @@ export interface RecordedRequest {
  * sending the browser back to `/login`. It has no role unless a spec gives it one with `POST /__role` (`{ role }`),
  * which isn't recorded.
  *
+ * `POST /__reset-departments` puts the departments, and who belongs to them, back to how they started. It isn't
+ * recorded.
+ *
  * Account administration, whatever the role, since the portal's own access check is what's under test:
  *
  * - `GET /account/admin`            one page holding {@link listedAccount}; with `isPlatformStaff=true`, empty until it
@@ -434,6 +437,15 @@ async function handle(req: IncomingMessage, res: ServerResponse, requests: Recor
 
     if (path === '/__admin-exists') {
         state.adminExists = body.adminExists === true;
+        res.writeHead(204);
+        res.end();
+        return;
+    }
+
+    if (path === '/__reset-departments') {
+        state.departments = [{ ...listedDepartment }];
+        state.memberOf = [];
+        state.myDepartments = [listedDepartment.id];
         res.writeHead(204);
         res.end();
         return;
