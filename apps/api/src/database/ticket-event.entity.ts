@@ -11,8 +11,10 @@ import {
 } from 'typeorm';
 import 'reflect-metadata';
 
+// Shared Modules
+import TicketEventType from '@mayday-command/utils/enums/TicketEventType.enum';
+
 // Custom Modules
-import TicketEventType from '../utils/enums/TicketEventType.enum';
 import Account from './account.entity';
 import Ticket from './ticket.entity';
 
