@@ -432,6 +432,58 @@ describe('TicketList', () => {
         });
     });
 
+    describe('reset', () => {
+        it('puts the all view back to no filters and searches again', async () => {
+            mockAxios.mockResolvedValue(answer(tickets));
+            await renderList(customer, 'all');
+
+            fireEvent.change(screen.getByRole('textbox', { name: 'Search' }), { target: { value: 'printer' } });
+            choose('Priority', TicketPriority.High);
+            await submit();
+
+            expect(mockAxios).toHaveBeenLastCalledWith(request({ priority: TicketPriority.High, search: 'printer' }));
+
+            await act(async () => {
+                fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+            });
+
+            expect(mockAxios).toHaveBeenLastCalledWith(request({}));
+            expect((screen.getByRole('textbox', { name: 'Search' }) as HTMLInputElement).value).toBe('');
+            expect((screen.getByLabelText('Priority') as HTMLSelectElement).value).toBe('');
+        });
+
+        it('puts the department view back to active tickets of all my departments', async () => {
+            mockAxios.mockImplementation(({ url }: { url: string }) =>
+                Promise.resolve(
+                    url.endsWith('/department/mine')
+                        ? { data: { data: [{ code: 'billing', id: 'dept-1', name: 'Billing' }] } }
+                        : url.endsWith('/ticket')
+                          ? answer(tickets)
+                          : { data: { data: [] } }
+                )
+            );
+            await renderList(agent, 'department');
+
+            choose('Department', 'dept-1');
+            choose('Status', TicketStatus.Closed);
+            await submit();
+
+            expect(mockAxios).toHaveBeenLastCalledWith(
+                request({ departmentID: 'dept-1', status: TicketStatus.Closed })
+            );
+
+            await act(async () => {
+                fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+            });
+
+            expect(mockAxios).toHaveBeenLastCalledWith(
+                request({ departmentID: myDepartmentsFilter, status: activeStatusFilter })
+            );
+            expect((screen.getByLabelText('Department') as HTMLSelectElement).value).toBe(myDepartmentsFilter);
+            expect((screen.getByLabelText('Status') as HTMLSelectElement).value).toBe(activeStatusFilter);
+        });
+    });
+
     describe('paging', () => {
         it('moves forward and back with the filters last searched, disabling the button at each end', async () => {
             mockAxios.mockResolvedValueOnce(answer(tickets, 30, 1));

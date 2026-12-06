@@ -131,6 +131,7 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
             tickets: [],
             total: 0
         };
+        this.handleReset = this.handleReset.bind(this);
         this.handleSearchSubmit = this.handleSearchSubmit.bind(this);
     }
 
@@ -149,6 +150,14 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
 
     private get isStaff(): boolean {
         return hasAnyRole(this.context, platformRoles);
+    }
+
+    /** Puts every filter back to what the view starts with, and searches again. */
+    private handleReset() {
+        const { filters } = viewDetails[this.props.view ?? 'all'];
+
+        this.setState({ filters });
+        this.onLoadTickets(1, filters);
     }
 
     private handleSearchSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -455,6 +464,13 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
                                 )}
                             <Button className='bg-safetyYellow font-bold text-black uppercase w-full' type='submit'>
                                 Search
+                            </Button>
+                            <Button
+                                className='bg-white font-bold text-black uppercase w-full'
+                                onPress={this.handleReset}
+                                type='button'
+                            >
+                                Reset
                             </Button>
                         </Form>
                     </aside>
