@@ -16,8 +16,29 @@ interface StubState {
     memberOf: string[];
     /** The tags a spec has created. */
     tags: Record<string, unknown>[];
+    /** The tickets a spec has created, each with its messages and events. */
+    tickets: StubTicket[];
     /** The signed-in account's role, if it has one. */
     role?: string;
+}
+
+/** A ticket as the stub keeps it. */
+interface StubTicket {
+    assignedAccount: Record<string, unknown> | null;
+    assignedDepartment: Record<string, unknown> | null;
+    createdOn: string;
+    eventList: Record<string, unknown>[];
+    id: string;
+    messageList: Record<string, unknown>[];
+    number: number;
+    organization: Record<string, unknown>;
+    priority: string;
+    requester: Record<string, unknown>;
+    status: string;
+    subject: string;
+    tagList: Record<string, unknown>[];
+    type: string;
+    updatedOn: string;
 }
 
 /** One request the stub received, so a test can check what the browser actually sent. */
@@ -93,10 +114,27 @@ export interface RecordedRequest {
  *
  * - `GET /tag` and `POST /tag`  lists them, or adds one on no tickets
  * - `GET`, `PATCH` and `DELETE /tag/:id`  reads, updates or deletes one
+ *
+ * Tickets, which start empty. The signed-in account is the requester and the actor of every change. Multipart bodies
+ * are recorded with their text fields, and the names of their files under `files`:
+ *
+ * - `GET /organization`                one organization, {@link signedInAccount}'s, and `/organization/:id/member` its
+ *                                      members
+ * - `GET /ticket` and `GET /ticket/:id`  the tickets, or one with its messages and events
+ * - `POST /ticket`                     opens a ticket with its first message
+ * - `POST /ticket/message/:id`         adds a reply, or an internal note when `isInternal` is `'true'`
+ * - `PATCH /ticket/:id`                changes the status, priority, type, department, assignee or tags, recording an
+ *                                      event for each
  */
 export function startStubAPI(): Promise<Server> {
     const requests: RecordedRequest[] = [];
-    const state: StubState = { adminExists: true, departments: [{ ...listedDepartment }], memberOf: [], tags: [] };
+    const state: StubState = {
+        adminExists: true,
+        departments: [{ ...listedDepartment }],
+        memberOf: [],
+        tags: [],
+        tickets: []
+    };
 
     const server = createServer((req, res) => {
         void handle(req, res, requests, state);
@@ -107,6 +145,8 @@ export function startStubAPI(): Promise<Server> {
     });
 }
 
+/** The request's body as an object. A multipart body is read field by field, a repeated field becoming a list, and
+ * its files are reduced to their names, under `files`. */
 async function readBody(req: IncomingMessage): Promise<Record<string, unknown>> {
     const chunks: Buffer[] = [];
 
@@ -114,9 +154,35 @@ async function readBody(req: IncomingMessage): Promise<Record<string, unknown>> 
         chunks.push(chunk as Buffer);
     }
 
-    const text = Buffer.concat(chunks).toString();
+    const text = Buffer.concat(chunks).toString('latin1');
+    const boundary = /boundary=(?:"([^"]+)"|([^;]+))/.exec(req.headers['content-type'] ?? '');
 
-    return text ? (JSON.parse(text) as Record<string, unknown>) : {};
+    if (!boundary) {
+        return text ? (JSON.parse(text) as Record<string, unknown>) : {};
+    }
+
+    const body: Record<string, unknown> = {};
+
+    text.split(`--${boundary[1] ?? boundary[2]}`).forEach((part) => {
+        const [head, ...rest] = part.split('\r\n\r\n');
+        const name = /name="([^"]*)"/.exec(head);
+        const file = /filename="([^"]*)"/.exec(head);
+
+        if (!name) {
+            return;
+        }
+
+        if (file) {
+            body.files = [...((body.files as string[] | undefined) ?? []), file[1]];
+            return;
+        }
+
+        const value = rest.join('\r\n\r\n').replace(/\r\n$/, '');
+
+        body[name[1]] = name[1] in body ? [body[name[1]], value].flat() : value;
+    });
+
+    return body;
 }
 
 /** The API answers every response in `{ data }`, except errors, which carry their fields at the top. */
@@ -155,6 +221,79 @@ const listedDepartment = {
     name: 'Buildings'
 };
 
+/** The organization the signed-in account belongs to. */
+const listedOrganization = { id: 'organization-1', name: 'Example Organization' };
+
+/** What the stub shows of an account that made a change or wrote a message. */
+const signedInPerson = { firstName: 'Jane', id: 'account-1', lastName: 'Doe' };
+
+/** A message as the API returns it, from a request body. */
+function stubMessage(body: Record<string, unknown>, id: string, createdOn: string): Record<string, unknown> {
+    const fileNames = (body.files as string[] | undefined) ?? [];
+
+    return {
+        attachmentList: fileNames.map((fileName, index) => ({
+            contentType: 'text/plain',
+            fileName,
+            id: `${id}-asset-${index + 1}`,
+            size: 12
+        })),
+        author: signedInPerson,
+        body: body.body,
+        createdOn,
+        id,
+        isInternal: body.isInternal === 'true'
+    };
+}
+
+/** Applies a ticket update the way the API does, with an event for each change. */
+function changeTicket(ticket: StubTicket, body: Record<string, unknown>, state: StubState) {
+    const now = new Date().toISOString();
+    const record = (type: string, fromValue: unknown, toValue: unknown, labels: Record<string, unknown> = {}) =>
+        ticket.eventList.push({
+            actor: signedInPerson,
+            createdOn: now,
+            fromValue,
+            id: `event-${ticket.eventList.length + 1}`,
+            toValue,
+            type,
+            ...labels
+        });
+
+    (['status', 'priority', 'type'] as const).forEach((field) => {
+        if (typeof body[field] === 'string' && body[field] !== ticket[field]) {
+            record(`${field}-changed`, ticket[field], body[field]);
+            ticket[field] = body[field];
+        }
+    });
+
+    if (body.departmentID !== undefined) {
+        const department = state.departments.find((candidate) => candidate.id === body.departmentID) ?? null;
+
+        record('department-changed', ticket.assignedDepartment?.id ?? null, body.departmentID, {
+            fromLabel: ticket.assignedDepartment?.name ?? null,
+            toLabel: department?.name ?? null
+        });
+        ticket.assignedDepartment = department;
+    }
+
+    if (body.assignedAccountID !== undefined) {
+        const assignee = body.assignedAccountID ? signedInPerson : null;
+
+        record('account-changed', ticket.assignedAccount?.id ?? null, body.assignedAccountID, {
+            fromLabel: ticket.assignedAccount ? 'Jane Doe' : null,
+            toLabel: assignee ? 'Jane Doe' : null
+        });
+        ticket.assignedAccount = assignee;
+    }
+
+    if (Array.isArray(body.tagIDList)) {
+        ticket.tagList = state.tags.filter((tag) => (body.tagIDList as unknown[]).includes(tag.id));
+    }
+
+    ticket.updatedOn = now;
+}
+
 async function handle(req: IncomingMessage, res: ServerResponse, requests: RecordedRequest[], state: StubState) {
     const path = (req.url ?? '/').split('?')[0].replace(/\/+$/, '') || '/';
 
@@ -181,6 +320,12 @@ async function handle(req: IncomingMessage, res: ServerResponse, requests: Recor
 
         return department && { ...department, accountList: state.memberOf.includes(id) ? [account] : [] };
     };
+
+    /** The ticket a message is being added to, if this is such a request. */
+    const ticketMessage = state.tickets.find((candidate) => `/ticket/message/${candidate.id}` === path);
+
+    /** The ticket at this path, if there is one. */
+    const ticket = state.tickets.find((candidate) => `/ticket/${candidate.id}` === path);
 
     /** The tag at this path, if there is one. */
     const tag = state.tags.find((candidate) => `/tag/${String(candidate.id)}` === path);
@@ -217,6 +362,28 @@ async function handle(req: IncomingMessage, res: ServerResponse, requests: Recor
             return send(res, 200, { data: state.departments });
         }
 
+        if (path === '/organization') {
+            return send(res, 200, { data: [listedOrganization] });
+        }
+
+        if (path === `/organization/${listedOrganization.id}/member`) {
+            return send(res, 200, { data: [{ ...signedInPerson, email: signedInAccount.email }, account] });
+        }
+
+        if (path === '/ticket') {
+            const data = state.tickets.map((candidate) => ({
+                ...candidate,
+                eventList: undefined,
+                messageList: undefined
+            }));
+
+            return send(res, 200, { data: { data, page: 1, total: data.length } });
+        }
+
+        if (ticket) {
+            return send(res, 200, { data: ticket });
+        }
+
         const department = departmentWithMembers(path.replace('/department/', ''));
 
         if (department) {
@@ -248,6 +415,46 @@ async function handle(req: IncomingMessage, res: ServerResponse, requests: Recor
 
     if (path === '/account') {
         return send(res, 201, { data: { ...signedInAccount, role: state.role } });
+    }
+
+    if (path === '/ticket') {
+        const now = new Date().toISOString();
+        const created: StubTicket = {
+            assignedAccount: null,
+            assignedDepartment: null,
+            createdOn: now,
+            eventList: [{ actor: signedInPerson, createdOn: now, id: 'event-1', type: 'created' }],
+            id: `ticket-${state.tickets.length + 1}`,
+            messageList: [stubMessage(body, 'message-1', now)],
+            number: state.tickets.length + 1,
+            organization: listedOrganization,
+            priority: String(body.priority ?? 'normal'),
+            requester: { ...signedInPerson, email: signedInAccount.email },
+            status: 'open',
+            subject: String(body.subject ?? ''),
+            tagList: [],
+            type: String(body.type ?? 'general'),
+            updatedOn: now
+        };
+
+        state.tickets.push(created);
+
+        return send(res, 201, { data: created });
+    }
+
+    if (ticketMessage) {
+        const now = new Date().toISOString();
+
+        ticketMessage.messageList.push(stubMessage(body, `message-${ticketMessage.messageList.length + 1}`, now));
+        ticketMessage.updatedOn = now;
+
+        return send(res, 201, { data: ticketMessage });
+    }
+
+    if (ticket && req.method === 'PATCH') {
+        changeTicket(ticket, body, state);
+
+        return send(res, 200, { data: ticket });
     }
 
     if (path === '/tag') {

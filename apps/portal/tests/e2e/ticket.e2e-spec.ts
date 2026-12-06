@@ -1,0 +1,194 @@
+// Core Modules
+import { mkdtempSync, writeFileSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
+
+// NPM Modules
+import { By, Key, until, WebDriver, WebElement } from 'selenium-webdriver';
+
+// Custom Modules
+import { ticketsURL } from './support/constants';
+import {
+    recordedRequests,
+    setSignedInRole,
+    startBrowser,
+    waitForButton,
+    waitForText,
+    waitForURL
+} from './support/browser';
+
+describe('Tickets (browser)', () => {
+    let driver: WebDriver;
+
+    beforeAll(async () => {
+        driver = await startBrowser();
+    });
+
+    /** Every other spec expects an account with no role, so the stub is put back once this one is done. */
+    afterAll(async () => {
+        await setSignedInRole();
+        await driver.quit();
+    });
+
+    /** Waits for an element to be on the page and visible. */
+    const waitFor = async (locator: By): Promise<WebElement> => {
+        const element = await driver.wait(until.elementLocated(locator), 20 * 1000);
+
+        return driver.wait(until.elementIsVisible(element), 20 * 1000);
+    };
+
+    /** Types into the field with this name once it is drawn. */
+    const type = async (name: string, text: string) => (await waitFor(By.name(name))).sendKeys(text);
+
+    /** Types into the message editor with this ID, in its formatted view. */
+    const write = async (id: string, text: string) => (await waitFor(By.id(id))).sendKeys(text);
+
+    /** A paragraph in the conversation, which is not the one being typed in the editor. */
+    const sentMessage = (text: string) => By.xpath(`//ol[@aria-label="Conversation"]//p[contains(., "${text}")]`);
+
+    /** Opens the select with this label and picks the option with this text. */
+    const choose = async (label: string, option: string) => {
+        const trigger = await waitFor(
+            By.xpath(`//label[normalize-space(.)="${label}"]/following::button[@data-slot="trigger"][1]`)
+        );
+
+        /** Centered, so the page's fixed header isn't over it. */
+        await driver.executeScript('arguments[0].scrollIntoView({ block: "center" })', trigger);
+        await trigger.click();
+        await (await waitFor(By.xpath(`//li[@role="option"][normalize-space(.)="${option}"]`))).click();
+    };
+
+    /** The requests the stub got for tickets, so a test can check what the browser sent. */
+    const ticketRequests = async () => (await recordedRequests()).filter(({ path }) => path.startsWith('/ticket'));
+
+    it('lets a customer open a ticket with a file, and reply to it', async () => {
+        await setSignedInRole();
+
+        const folder = mkdtempSync(join(tmpdir(), 'mayday-ticket-'));
+        const file = join(folder, 'note.txt');
+
+        writeFileSync(file, 'Some notes.');
+
+        await driver.get(ticketsURL);
+        await (await waitFor(By.xpath('//a[normalize-space(.)="Create Ticket"]'))).click();
+        await waitForURL(driver, '/ticket/create');
+
+        await type('subject', 'Printer offline');
+        await write('ticket-body', 'The printer is down.');
+        await (await driver.wait(until.elementLocated(By.id('ticket-files')), 20 * 1000)).sendKeys(file);
+        await waitForText(driver, 'note.txt');
+        await (await waitForButton(driver, 'Create Ticket')).click();
+
+        await waitForURL(driver, '/ticket/ticket-1');
+        await waitFor(By.xpath('//h1[contains(., "Printer offline")]'));
+        await waitFor(By.xpath('//p[contains(., "The printer is down.")]'));
+        await waitFor(By.linkText('note.txt'));
+
+        await write('reply-body', 'It is still down.');
+        await (await waitForButton(driver, 'Send Reply')).click();
+        await waitFor(sentMessage('It is still down.'));
+
+        expect(await ticketRequests()).toEqual([
+            {
+                body: {
+                    body: 'The printer is down.',
+                    files: ['note.txt'],
+                    organizationID: 'organization-1',
+                    priority: 'normal',
+                    subject: 'Printer offline',
+                    type: 'general'
+                },
+                method: 'POST',
+                path: '/ticket'
+            },
+            { body: { body: 'It is still down.' }, method: 'POST', path: '/ticket/message/ticket-1' }
+        ]);
+    });
+
+    it('lets a customer close the ticket, and then reopen it', async () => {
+        await setSignedInRole();
+        await driver.get(`${ticketsURL}/ticket-1`);
+
+        await (await waitForButton(driver, 'Close Ticket')).click();
+        await waitFor(By.xpath('//li[contains(., "changed the status from Open to Closed")]'));
+        await (await waitForButton(driver, 'Reopen Ticket')).click();
+        await waitFor(By.xpath('//li[contains(., "changed the status from Closed to Open")]'));
+    });
+
+    it('lets staff assign the ticket to themselves, add an internal note, and close it', async () => {
+        await setSignedInRole('platform:agent');
+        await driver.get(`${ticketsURL}/ticket-1`);
+
+        await waitFor(By.xpath('//h1[contains(., "Printer offline")]'));
+        await choose('Assignee', 'Assign to me');
+        await waitFor(By.xpath('//li[contains(., "changed the assignee from nobody to Jane Doe")]'));
+
+        await (await waitFor(By.css('input[role="switch"][aria-label^="Internal note"]'))).click();
+        await write('reply-body', 'Checked the fuse.');
+        await (await waitForButton(driver, 'Add Note')).click();
+        await waitFor(sentMessage('Checked the fuse.'));
+        await waitForText(driver, 'Internal note');
+
+        await choose('Status', 'Closed');
+        await waitFor(By.xpath('//li[contains(., "changed the status from Open to Closed")]'));
+
+        const requests = await ticketRequests();
+
+        expect(requests.slice(-3)).toEqual([
+            { body: { assignedAccountID: 'account-1' }, method: 'PATCH', path: '/ticket/ticket-1' },
+            {
+                body: { body: 'Checked the fuse.', isInternal: 'true' },
+                method: 'POST',
+                path: '/ticket/message/ticket-1'
+            },
+            { body: { status: 'closed' }, method: 'PATCH', path: '/ticket/ticket-1' }
+        ]);
+    });
+
+    it('lists the ticket for staff, with its assignee', async () => {
+        await setSignedInRole('platform:agent');
+        await driver.get(ticketsURL);
+
+        await waitFor(By.xpath('//a[normalize-space(.)="Printer offline"]'));
+        await waitForText(driver, 'Jane Doe');
+    });
+
+    it('lets a customer write in Markdown, and link text in a reply', async () => {
+        await setSignedInRole();
+        await driver.get(`${ticketsURL}/create`);
+
+        await type('subject', 'Formatted request');
+        await (await waitFor(By.css('input[role="switch"]'))).click();
+        await (
+            await waitFor(By.css('textarea[aria-label="Message (Markdown)"]'))
+        ).sendKeys('**Important** and _urgent_');
+        await (await waitForButton(driver, 'Create Ticket')).click();
+
+        await waitForURL(driver, '/ticket/ticket-2');
+        await waitFor(By.xpath('//ol[@aria-label="Conversation"]//strong[text()="Important"]'));
+        await waitFor(By.xpath('//ol[@aria-label="Conversation"]//em[text()="urgent"]'));
+
+        await write('reply-body', 'see the docs');
+        await (
+            await waitFor(By.id('reply-body'))
+        ).sendKeys(Key.chord(process.platform === 'darwin' ? Key.COMMAND : Key.CONTROL, 'a'));
+        await (await waitFor(By.css('button[aria-label="Link"]'))).click();
+        await driver.wait(until.alertIsPresent(), 20 * 1000);
+
+        const prompt = await driver.switchTo().alert();
+
+        await prompt.sendKeys('https://example.com/docs');
+        await prompt.accept();
+        await (await waitForButton(driver, 'Send Reply')).click();
+
+        const link = await waitFor(By.xpath('//ol[@aria-label="Conversation"]//a[normalize-space(.)="see the docs"]'));
+
+        expect(await link.getAttribute('href')).toBe('https://example.com/docs');
+        expect(await link.getAttribute('target')).toBe('_blank');
+
+        const requests = (await ticketRequests()).slice(-2);
+
+        expect(requests[0].body).toMatchObject({ body: '**Important** and _urgent_', subject: 'Formatted request' });
+        expect(requests[1].body).toEqual({ body: '[see the docs](https://example.com/docs)' });
+    });
+});

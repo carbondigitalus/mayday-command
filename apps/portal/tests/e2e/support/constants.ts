@@ -11,6 +11,7 @@ export const resetPasswordURL = `${appURL}/password/reset`;
 export const setupRegisterURL = `${appURL}/setup/register`;
 export const setupVerifyURL = `${appURL}/setup/verify`;
 export const verifyEmailURL = `${appURL}/verify/email`;
+export const ticketsURL = `${appURL}/ticket`;
 export const stubAPIURL = `http://localhost:${stubAPIPort}`;
 
 /** The dashboard, where a successful login lands. */
