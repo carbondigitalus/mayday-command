@@ -104,6 +104,21 @@ export default class DepartmentService {
         return departmentList;
     }
 
+    /** The active departments `account` belongs to, ordered by name, with only the fields a filter needs. */
+    async readMine(account: Account) {
+        const logContext = 'DepartmentService-readMine';
+
+        const departmentList = await this.departmentRepository.find({
+            order: { name: 'ASC' },
+            select: { code: true, id: true, name: true },
+            where: { accountList: { id: account.id }, isActive: true }
+        });
+
+        this.logger.debug(`Retrieved ${departmentList.length} department(s) of account ${account.id}`, logContext);
+
+        return departmentList;
+    }
+
     /** One department with its members. Only the member fields a staff list needs are returned.
      * @throws NotFoundException when the department doesn't exist. */
     async readOne(id: string) {

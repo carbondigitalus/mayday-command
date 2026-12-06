@@ -170,6 +170,25 @@ describe('DepartmentService', () => {
         );
     });
 
+    describe('readMine', () => {
+        it('lists the active departments the account belongs to, by name', async () => {
+            const mine = [{ code: 'billing', id: 'dept-2', name: 'Billing' }];
+            departmentRepository.find.mockResolvedValue(mine);
+
+            await expect(service.readMine(admin)).resolves.toEqual(mine);
+
+            expect(departmentRepository.find).toHaveBeenCalledWith({
+                order: { name: 'ASC' },
+                select: { code: true, id: true, name: true },
+                where: { accountList: { id: 'admin-1' }, isActive: true }
+            });
+        });
+
+        it('returns an empty list when the account is in no department', async () => {
+            await expect(service.readMine(admin)).resolves.toEqual([]);
+        });
+    });
+
     describe('readOne', () => {
         it('loads the department with only the member fields a staff list needs', async () => {
             await service.readOne('dept-1');
