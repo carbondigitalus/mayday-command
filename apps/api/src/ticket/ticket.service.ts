@@ -12,6 +12,7 @@ import { Brackets, FindOptionsSelect, In, LessThan, Not, Repository } from 'type
 
 // Shared Modules
 import { platformRoles } from '@mayday-command/utils/constants/roles.constants';
+import { activeStatusFilter } from '@mayday-command/utils/constants/ticket.constants';
 import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
 import TicketEventType from '@mayday-command/utils/enums/TicketEventType.enum';
 import TicketStatus from '@mayday-command/utils/enums/TicketStatus.enum';
@@ -355,7 +356,11 @@ export default class TicketService {
             }
         }
 
-        if (query.status) {
+        if (query.status === activeStatusFilter) {
+            builder.andWhere('ticket.status NOT IN (:...finishedStatusList)', {
+                finishedStatusList: finishedTicketStatuses
+            });
+        } else if (query.status) {
             builder.andWhere('ticket.status = :status', { status: query.status });
         }
 

@@ -1,7 +1,8 @@
 // NPM Modules
-import { IsEnum, IsNumberString, IsOptional, IsString, IsUUID } from 'class-validator';
+import { IsEnum, IsIn, IsNumberString, IsOptional, IsString, IsUUID } from 'class-validator';
 
 // Shared Modules
+import { activeStatusFilter } from '@mayday-command/utils/constants/ticket.constants';
 import TicketPriority from '@mayday-command/utils/enums/TicketPriority.enum';
 import TicketStatus from '@mayday-command/utils/enums/TicketStatus.enum';
 import TicketType from '@mayday-command/utils/enums/TicketType.enum';
@@ -48,10 +49,10 @@ export default class TicketQueryDTO {
     @IsString()
     search?: string;
 
-    /** Tickets in this status. */
+    /** Tickets in this status, or `active` for every status but Closed and Locked. */
+    @IsIn([...Object.values(TicketStatus), activeStatusFilter])
     @IsOptional()
-    @IsEnum(TicketStatus)
-    status?: TicketStatus;
+    status?: TicketStatus | typeof activeStatusFilter;
 
     /** Staff only: tickets with this tag. Ignored for customers, who never see tags. */
     @IsOptional()

@@ -14,6 +14,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { In, LessThan, Not } from 'typeorm';
 
 // Shared Modules
+import { activeStatusFilter } from '@mayday-command/utils/constants/ticket.constants';
 import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
 import TicketEventType from '@mayday-command/utils/enums/TicketEventType.enum';
 import TicketPriority from '@mayday-command/utils/enums/TicketPriority.enum';
@@ -366,6 +367,23 @@ describe('TicketService', () => {
             expect(listBuilder.orderBy).toHaveBeenCalledWith('ticket.updatedOn', 'DESC');
             expect(listBuilder.take).toHaveBeenCalledWith(100);
             expect(listBuilder.skip).toHaveBeenCalledWith(200);
+        });
+
+        it('filters by one status', async () => {
+            await service.readAll({ status: TicketStatus.Pending }, agent);
+
+            expect(listBuilder.andWhere).toHaveBeenCalledWith('ticket.status = :status', {
+                status: TicketStatus.Pending
+            });
+        });
+
+        it('filters by active to leave out closed and locked tickets', async () => {
+            await service.readAll({ status: activeStatusFilter }, agent);
+
+            expect(listBuilder.andWhere).toHaveBeenCalledWith('ticket.status NOT IN (:...finishedStatusList)', {
+                finishedStatusList: [TicketStatus.Closed, TicketStatus.Locked]
+            });
+            expect(listBuilder.andWhere).not.toHaveBeenCalledWith('ticket.status = :status', expect.anything());
         });
 
         it('filters by unassigned, mine, or an agent', async () => {
