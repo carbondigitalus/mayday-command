@@ -34,4 +34,11 @@ describe('AdminMenu', () => {
         expect(screen.getByRole('link', { name: 'Accounts' }).getAttribute('href')).toBe('/admin/accounts');
         expect(screen.getByRole('link', { name: 'Departments' }).getAttribute('href')).toBe('/admin/departments');
     });
+
+    it('lists Tags under Tickets', () => {
+        render(<AdminMenu />);
+
+        expect(screen.getByText('Tickets')).toBeTruthy();
+        expect(screen.getByRole('link', { name: 'Tags' }).getAttribute('href')).toBe('/admin/tags');
+    });
 });
