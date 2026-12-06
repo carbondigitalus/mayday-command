@@ -125,7 +125,9 @@ export interface RecordedRequest {
  *
  * - `GET /organization`                one organization, {@link signedInAccount}'s, and `/organization/:id/member` its
  *                                      members
- * - `GET /ticket` and `GET /ticket/:id`  the tickets, or one with its messages and events
+ * - `GET /ticket` and `GET /ticket/:id`  the tickets, or one with its messages and events. The list is filtered by
+ *                                      `status`, which may be `active` for every status but closed and locked, and by
+ *                                      `departmentID`, which may be `mine`; the other filters are ignored
  * - `POST /ticket`                     opens a ticket with its first message
  * - `POST /ticket/message/:id`         adds a reply, or an internal note when `isInternal` is `'true'`
  * - `PATCH /ticket/:id`                changes the status, priority, type, department, assignee or tags, recording an
@@ -217,6 +219,9 @@ const listedAccount = {
     lastName: 'Listed',
     organizationList: []
 };
+
+/** The statuses of a finished ticket, which the `active` status filter leaves out. */
+const finishedStatuses = ['closed', 'locked'];
 
 /** The one department there is before a spec creates another. */
 const listedDepartment = {
@@ -386,11 +391,26 @@ async function handle(req: IncomingMessage, res: ServerResponse, requests: Recor
         }
 
         if (path === '/ticket') {
-            const data = state.tickets.map((candidate) => ({
-                ...candidate,
-                eventList: undefined,
-                messageList: undefined
-            }));
+            const { searchParams } = new URL(req.url ?? '/', appURL);
+            const departmentID = searchParams.get('departmentID');
+            const status = searchParams.get('status');
+
+            const data = state.tickets
+                .filter((candidate) => {
+                    const candidateDepartmentID = String(candidate.assignedDepartment?.id);
+
+                    return (
+                        (!status ||
+                            (status === 'active'
+                                ? !finishedStatuses.includes(candidate.status)
+                                : candidate.status === status)) &&
+                        (!departmentID ||
+                            (departmentID === 'mine'
+                                ? state.myDepartments.includes(candidateDepartmentID)
+                                : candidateDepartmentID === departmentID))
+                    );
+                })
+                .map((candidate) => ({ ...candidate, eventList: undefined, messageList: undefined }));
 
             return send(res, 200, { data: { data, page: 1, total: data.length } });
         }
