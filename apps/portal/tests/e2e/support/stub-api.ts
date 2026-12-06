@@ -14,6 +14,8 @@ interface StubState {
     listedRole?: string;
     /** IDs of the departments the listed account belongs to. */
     memberOf: string[];
+    /** The tags a spec has created. */
+    tags: Record<string, unknown>[];
     /** The signed-in account's role, if it has one. */
     role?: string;
 }
@@ -86,10 +88,15 @@ export interface RecordedRequest {
  * - `POST /department`  adds the department, active and with no members, to that list
  * - `GET` and `PATCH /department/:id`  reads or updates one, with its `accountList`
  * - `POST` and `DELETE /department/member/:id`  adds {@link listedAccount} to it, or removes it
+ *
+ * Tags, which start empty:
+ *
+ * - `GET /tag` and `POST /tag`  lists them, or adds one on no tickets
+ * - `GET`, `PATCH` and `DELETE /tag/:id`  reads, updates or deletes one
  */
 export function startStubAPI(): Promise<Server> {
     const requests: RecordedRequest[] = [];
-    const state: StubState = { adminExists: true, departments: [{ ...listedDepartment }], memberOf: [] };
+    const state: StubState = { adminExists: true, departments: [{ ...listedDepartment }], memberOf: [], tags: [] };
 
     const server = createServer((req, res) => {
         void handle(req, res, requests, state);
@@ -175,7 +182,18 @@ async function handle(req: IncomingMessage, res: ServerResponse, requests: Recor
         return department && { ...department, accountList: state.memberOf.includes(id) ? [account] : [] };
     };
 
+    /** The tag at this path, if there is one. */
+    const tag = state.tags.find((candidate) => `/tag/${String(candidate.id)}` === path);
+
     if (req.method === 'GET') {
+        if (path === '/tag') {
+            return send(res, 200, { data: state.tags });
+        }
+
+        if (tag) {
+            return send(res, 200, { data: tag });
+        }
+
         if (path === '/__requests') {
             return send(res, 200, requests);
         }
@@ -230,6 +248,26 @@ async function handle(req: IncomingMessage, res: ServerResponse, requests: Recor
 
     if (path === '/account') {
         return send(res, 201, { data: { ...signedInAccount, role: state.role } });
+    }
+
+    if (path === '/tag') {
+        const created = { ...body, id: `tag-${state.tags.length + 1}`, ticketCount: 0 };
+
+        state.tags.push(created);
+
+        return send(res, 201, { data: created });
+    }
+
+    if (tag) {
+        if (req.method === 'DELETE') {
+            state.tags = state.tags.filter((candidate) => candidate !== tag);
+
+            return send(res, 200, { data: { status: 'success' } });
+        }
+
+        Object.assign(tag, body);
+
+        return send(res, 200, { data: tag });
     }
 
     if (path === `/account/admin/${listedAccount.id}/role`) {
