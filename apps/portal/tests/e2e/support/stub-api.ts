@@ -14,6 +14,8 @@ interface StubState {
     listedRole?: string;
     /** IDs of the departments the listed account belongs to. */
     memberOf: string[];
+    /** IDs of the departments the signed-in account belongs to. */
+    myDepartments: string[];
     /** The tags a spec has created. */
     tags: Record<string, unknown>[];
     /** The tickets a spec has created, each with its messages and events. */
@@ -106,9 +108,12 @@ export interface RecordedRequest {
  * Departments, which start as {@link listedDepartment} alone:
  *
  * - `GET /department`   every department
+ * - `GET /department/mine`  the active ones the signed-in account belongs to, by name; that's {@link listedDepartment}
+ *                            until a member request names {@link signedInPerson}
  * - `POST /department`  adds the department, active and with no members, to that list
  * - `GET` and `PATCH /department/:id`  reads or updates one, with its `accountList`
- * - `POST` and `DELETE /department/member/:id`  adds {@link listedAccount} to it, or removes it
+ * - `POST` and `DELETE /department/member/:id`  adds the account named by `accountID` to it, or removes it; any but
+ *                                                the signed-in one is {@link listedAccount}
  *
  * Tags, which start empty:
  *
@@ -132,6 +137,7 @@ export function startStubAPI(): Promise<Server> {
         adminExists: true,
         departments: [{ ...listedDepartment }],
         memberOf: [],
+        myDepartments: [listedDepartment.id],
         tags: [],
         tickets: []
     };
@@ -362,6 +368,15 @@ async function handle(req: IncomingMessage, res: ServerResponse, requests: Recor
             return send(res, 200, { data: state.departments });
         }
 
+        if (path === '/department/mine') {
+            const data = state.departments
+                .filter((department) => department.isActive && state.myDepartments.includes(String(department.id)))
+                .map(({ code, id, name }) => ({ code, id, name }))
+                .sort((first, second) => String(first.name).localeCompare(String(second.name)));
+
+            return send(res, 200, { data });
+        }
+
         if (path === '/organization') {
             return send(res, 200, { data: [listedOrganization] });
         }
@@ -421,7 +436,7 @@ async function handle(req: IncomingMessage, res: ServerResponse, requests: Recor
         const now = new Date().toISOString();
         const created: StubTicket = {
             assignedAccount: null,
-            assignedDepartment: null,
+            assignedDepartment: state.departments.find((candidate) => candidate.id === body.departmentID) ?? null,
             createdOn: now,
             eventList: [{ actor: signedInPerson, createdOn: now, id: 'event-1', type: 'created' }],
             id: `ticket-${state.tickets.length + 1}`,
@@ -485,11 +500,17 @@ async function handle(req: IncomingMessage, res: ServerResponse, requests: Recor
 
     if (path.startsWith('/department/member/')) {
         const departmentID = path.replace('/department/member/', '');
-
-        state.memberOf = state.memberOf.filter((id) => id !== departmentID);
+        const isSignedIn = body.accountID === signedInPerson.id;
+        const members = (isSignedIn ? state.myDepartments : state.memberOf).filter((id) => id !== departmentID);
 
         if (req.method === 'POST') {
-            state.memberOf.push(departmentID);
+            members.push(departmentID);
+        }
+
+        if (isSignedIn) {
+            state.myDepartments = members;
+        } else {
+            state.memberOf = members;
         }
 
         return send(res, 200, { data: { status: 'success' } });
