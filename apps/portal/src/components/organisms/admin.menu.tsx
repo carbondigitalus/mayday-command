@@ -3,6 +3,7 @@ import { Link } from '@heroui/react';
 import * as React from 'react';
 
 // Custom Modules
+import TagIcon from 'components/atoms/icons/tag.atom';
 import UserIcon from 'components/atoms/icons/user.atom';
 import PortalMenu, { PortalMenuSection } from 'components/organisms/portal.menu';
 
@@ -17,6 +18,13 @@ const sections: PortalMenuSection[] = [
         ],
         key: 'people',
         label: 'People'
+    },
+    {
+        icon: <TagIcon />,
+        isVisible: true,
+        items: [{ href: '/admin/tags', key: 'tags', label: 'Tags' }],
+        key: 'tickets',
+        label: 'Tickets'
     }
 ];
 

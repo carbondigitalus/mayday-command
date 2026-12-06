@@ -12,10 +12,22 @@ import RolesGuard from 'src/utils/guards/RolesGuard.guard';
 
 describe('TagController', () => {
     let controller: TagController;
-    let tagService: { create: jest.Mock; delete: jest.Mock; readAll: jest.Mock; update: jest.Mock };
+    let tagService: {
+        create: jest.Mock;
+        delete: jest.Mock;
+        readAll: jest.Mock;
+        readOne: jest.Mock;
+        update: jest.Mock;
+    };
 
     beforeEach(async () => {
-        tagService = { create: jest.fn(), delete: jest.fn(), readAll: jest.fn(), update: jest.fn() };
+        tagService = {
+            create: jest.fn(),
+            delete: jest.fn(),
+            readAll: jest.fn(),
+            readOne: jest.fn(),
+            update: jest.fn()
+        };
 
         const module: TestingModule = await Test.createTestingModule({
             controllers: [TagController],
@@ -32,6 +44,7 @@ describe('TagController', () => {
         ['tagCreateOne', TagController.prototype.tagCreateOne],
         ['tagDeleteOne', TagController.prototype.tagDeleteOne],
         ['tagReadAll', TagController.prototype.tagReadAll],
+        ['tagReadOne', TagController.prototype.tagReadOne],
         ['tagUpdateOne', TagController.prototype.tagUpdateOne]
     ])('%s is for platform admins and agents, on the route itself where RolesGuard reads it', (_name, handler) => {
         expect(Reflect.getMetadata(requiresRoleKey, handler)).toEqual({
@@ -44,11 +57,13 @@ describe('TagController', () => {
         controller.tagCreateOne({ label: 'Billing', slug: 'billing' });
         controller.tagDeleteOne('tag-1');
         controller.tagReadAll();
+        controller.tagReadOne('tag-1');
         controller.tagUpdateOne('tag-1', { label: 'Invoices' });
 
         expect(tagService.create).toHaveBeenCalledWith({ label: 'Billing', slug: 'billing' });
         expect(tagService.delete).toHaveBeenCalledWith('tag-1');
         expect(tagService.readAll).toHaveBeenCalled();
+        expect(tagService.readOne).toHaveBeenCalledWith('tag-1');
         expect(tagService.update).toHaveBeenCalledWith('tag-1', { label: 'Invoices' });
     });
 });
