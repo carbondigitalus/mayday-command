@@ -17,6 +17,7 @@ describe('DepartmentController', () => {
         addMember: jest.Mock;
         create: jest.Mock;
         readAll: jest.Mock;
+        readMine: jest.Mock;
         readOne: jest.Mock;
         removeMember: jest.Mock;
         update: jest.Mock;
@@ -29,6 +30,7 @@ describe('DepartmentController', () => {
             addMember: jest.fn(),
             create: jest.fn(),
             readAll: jest.fn(),
+            readMine: jest.fn(),
             readOne: jest.fn(),
             removeMember: jest.fn(),
             update: jest.fn()
@@ -57,8 +59,11 @@ describe('DepartmentController', () => {
         });
     });
 
-    it('departmentReadOne is for platform admins and agents', () => {
-        expect(Reflect.getMetadata(requiresRoleKey, DepartmentController.prototype.departmentReadOne)).toEqual({
+    it.each([
+        ['departmentReadMine', DepartmentController.prototype.departmentReadMine],
+        ['departmentReadOne', DepartmentController.prototype.departmentReadOne]
+    ])('%s is for platform admins and agents', (_name, handler) => {
+        expect(Reflect.getMetadata(requiresRoleKey, handler)).toEqual({
             resourceParam: undefined,
             role: [AccountRole.PlatformAdmin, AccountRole.PlatformAgent]
         });
@@ -97,5 +102,11 @@ describe('DepartmentController', () => {
         controller.departmentReadAll(admin);
 
         expect(departmentService.readAll).toHaveBeenCalledWith(admin);
+    });
+
+    it('passes the signed-in account to the list of its own departments', () => {
+        controller.departmentReadMine(admin);
+
+        expect(departmentService.readMine).toHaveBeenCalledWith(admin);
     });
 });

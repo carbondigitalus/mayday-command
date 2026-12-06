@@ -129,7 +129,7 @@ describe('API HTTP contract (e2e)', () => {
     let messageQueueService: { getQueueStats: jest.Mock; removeAllFailedJobs: jest.Mock };
     let mfaService: { resend: jest.Mock; verify: jest.Mock };
     let assetsService: { getDownloadURL: jest.Mock };
-    let departmentService: { create: jest.Mock; removeMember: jest.Mock };
+    let departmentService: { create: jest.Mock; readMine: jest.Mock; removeMember: jest.Mock };
     let tagService: { readAll: jest.Mock };
     let ticketService: { addMessage: jest.Mock; create: jest.Mock; readAll: jest.Mock; readOne: jest.Mock };
     let verificationService: { emailConfirm: jest.Mock; emailRequest: jest.Mock; emailResend: jest.Mock };
@@ -155,7 +155,7 @@ describe('API HTTP contract (e2e)', () => {
         messageQueueService = { getQueueStats: jest.fn(), removeAllFailedJobs: jest.fn() };
         mfaService = { resend: jest.fn(), verify: jest.fn() };
         assetsService = { getDownloadURL: jest.fn() };
-        departmentService = { create: jest.fn(), removeMember: jest.fn() };
+        departmentService = { create: jest.fn(), readMine: jest.fn(), removeMember: jest.fn() };
         tagService = { readAll: jest.fn() };
         ticketService = { addMessage: jest.fn(), create: jest.fn(), readAll: jest.fn(), readOne: jest.fn() };
         verificationService = { emailConfirm: jest.fn(), emailRequest: jest.fn(), emailResend: jest.fn() };
@@ -855,6 +855,30 @@ describe('API HTTP contract (e2e)', () => {
                 .set('Cookie', sessionCookie('staff@example.com'))
                 .send({ code: 'Building Ops', name: 'Buildings' })
                 .expect(400);
+        });
+
+        it('serve /department/mine to platform agents instead of reading "mine" as an ID', async () => {
+            departmentService.readMine.mockResolvedValue([{ code: 'billing', id: departmentID, name: 'Billing' }]);
+
+            const response = await request(app.getHttpServer())
+                .get('/department/mine')
+                .set('Cookie', sessionCookie('agent@example.com'))
+                .expect(200);
+
+            expect(response.body).toEqual({ data: [{ code: 'billing', id: departmentID, name: 'Billing' }] });
+            expect(departmentService.readMine).toHaveBeenCalledWith(
+                expect.objectContaining({ id: expect.any(String) })
+            );
+        });
+
+        it('keep /department/mine closed to customers (403)', async () => {
+            departmentService.readMine.mockClear();
+
+            await request(app.getHttpServer())
+                .get('/department/mine')
+                .set('Cookie', sessionCookie('member@example.com'))
+                .expect(403);
+            expect(departmentService.readMine).not.toHaveBeenCalled();
         });
 
         it('read the member to remove from the body, and pass the admin who removed them', async () => {
