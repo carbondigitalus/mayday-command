@@ -20,7 +20,7 @@ import * as React from 'react';
 
 // Shared Modules
 import { platformRoles } from '@mayday-command/utils/constants/roles.constants';
-import { activeStatusFilter } from '@mayday-command/utils/constants/ticket.constants';
+import { activeStatusFilter, myDepartmentsFilter } from '@mayday-command/utils/constants/ticket.constants';
 import OrganizationDTO from '@mayday-command/utils/dtos/Organization.dto';
 import TagDTO from '@mayday-command/utils/dtos/Tag.dto';
 import TicketDTO from '@mayday-command/utils/dtos/Ticket.dto';
@@ -37,12 +37,22 @@ import { priorityDetails, statusDetails, typeDetails } from 'utils/helpers/ticke
 /** What the list is narrowed by. An empty string means no filter. */
 interface Filters {
     assignee: string;
+    departmentID: string;
     organizationID: string;
     priority: string;
     search: string;
     status: string;
     tagID: string;
     type: string;
+}
+
+/** Which tickets the list starts with: `all` of the ones the account may see, or the active tickets of the
+ * `department`s the account belongs to. */
+export type TicketListView = 'all' | 'department';
+
+export interface TicketListProps {
+    /** Defaults to `all`. */
+    view?: TicketListView;
 }
 
 /** The filters as typed, the ones last searched with, the page of tickets, and the request's state. */
@@ -69,6 +79,7 @@ const assigneeOptions = [
 
 const emptyFilters: Filters = {
     assignee: '',
+    departmentID: '',
     organizationID: '',
     priority: '',
     search: '',
@@ -79,24 +90,36 @@ const emptyFilters: Filters = {
 
 const pageLimit = 25;
 
+/** What each view is called, and the filters it starts with. */
+const viewDetails: Record<TicketListView, { filters: Filters; title: string }> = {
+    all: { filters: emptyFilters, title: 'Tickets' },
+    department: {
+        filters: { ...emptyFilters, departmentID: myDepartmentsFilter, status: activeStatusFilter },
+        title: 'Department Tickets'
+    }
+};
+
 /** The person's name, or a dash when there is nobody. */
 function personName(person?: { firstName?: string; lastName?: string } | null): string {
     return person ? `${person.firstName} ${person.lastName}` : '—';
 }
 
 /** The tickets the signed-in account may see, with filters and paging. Platform staff can also filter by
- * organization, assignee and tag. Must render inside the portal template, which provides the account. */
-export default class TicketList extends React.Component<Record<string, never>, ListState> {
+ * organization, assignee and tag. The `department` view starts with the active tickets of the account's
+ * departments. Must render inside the portal template, which provides the account. */
+export default class TicketList extends React.Component<TicketListProps, ListState> {
     static contextType = AccountContext;
     declare context: React.ContextType<typeof AccountContext>;
 
-    constructor(props: Record<string, never>) {
+    constructor(props: TicketListProps) {
         super(props);
 
+        const { filters } = viewDetails[props.view ?? 'all'];
+
         this.state = {
-            applied: emptyFilters,
+            applied: filters,
             errorMessage: '',
-            filters: emptyFilters,
+            filters,
             isLoading: true,
             limit: pageLimit,
             organizationList: [],
@@ -109,7 +132,7 @@ export default class TicketList extends React.Component<Record<string, never>, L
     }
 
     componentDidMount(): void {
-        this.onLoadTickets(1, emptyFilters);
+        this.onLoadTickets(1, this.state.applied);
 
         if (this.isStaff) {
             this.onLoadOrganizations();
@@ -155,6 +178,7 @@ export default class TicketList extends React.Component<Record<string, never>, L
             method: 'get',
             params: {
                 assignee: filters.assignee || undefined,
+                departmentID: filters.departmentID || undefined,
                 limit: this.state.limit,
                 organizationID: filters.organizationID || undefined,
                 page,
@@ -211,7 +235,7 @@ export default class TicketList extends React.Component<Record<string, never>, L
         return (
             <div className='mx-20 my-10'>
                 <div className='border-b-4 border-safetyYellow flex items-center justify-between mb-6 pb-2'>
-                    <h1 className='font-bold text-3xl text-black'>Tickets</h1>
+                    <h1 className='font-bold text-3xl text-black'>{viewDetails[this.props.view ?? 'all'].title}</h1>
                     <Link
                         className='bg-safetyYellow font-bold px-4 py-2 rounded-lg text-black uppercase'
                         href='/ticket/create'

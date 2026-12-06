@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import * as React from 'react';
 
 // Shared Modules
-import { activeStatusFilter } from '@mayday-command/utils/constants/ticket.constants';
+import { activeStatusFilter, myDepartmentsFilter } from '@mayday-command/utils/constants/ticket.constants';
 import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
 import TicketPriority from '@mayday-command/utils/enums/TicketPriority.enum';
 import TicketStatus from '@mayday-command/utils/enums/TicketStatus.enum';
@@ -102,6 +102,7 @@ function request(params: object) {
         method: 'get',
         params: {
             assignee: undefined,
+            departmentID: undefined,
             limit: 25,
             organizationID: undefined,
             page: 1,
@@ -118,11 +119,11 @@ function request(params: object) {
 }
 
 /** Renders the list for `account` and lets its first load finish. */
-async function renderList(account = customer) {
+async function renderList(account = customer, view?: 'all' | 'department') {
     await act(async () => {
         render(
             <AccountContext.Provider value={account}>
-                <TicketList />
+                <TicketList view={view} />
             </AccountContext.Provider>
         );
     });
@@ -206,6 +207,31 @@ describe('TicketList', () => {
 
             expect(screen.getByText('Forbidden resource')).toBeTruthy();
             expect(screen.queryByText('No tickets match that search.')).toBeNull();
+        });
+    });
+
+    describe('views', () => {
+        it('starts the all view with no filters, titled Tickets', async () => {
+            mockAxios.mockResolvedValue(answer(tickets));
+
+            await renderList(customer, 'all');
+
+            expect(screen.getByRole('heading', { name: 'Tickets' })).toBeTruthy();
+            expect(mockAxios).toHaveBeenCalledWith(request({}));
+        });
+
+        it('starts the department view with active tickets of my departments, titled Department Tickets', async () => {
+            mockAxios.mockImplementation(({ url }: { url: string }) =>
+                Promise.resolve(url.endsWith('/ticket') ? answer(tickets) : { data: { data: [] } })
+            );
+
+            await renderList(agent, 'department');
+
+            expect(screen.getByRole('heading', { name: 'Department Tickets' })).toBeTruthy();
+            expect(mockAxios).toHaveBeenCalledWith(
+                request({ departmentID: myDepartmentsFilter, status: activeStatusFilter })
+            );
+            expect((screen.getByLabelText('Status') as HTMLSelectElement).value).toBe(activeStatusFilter);
         });
     });
 
