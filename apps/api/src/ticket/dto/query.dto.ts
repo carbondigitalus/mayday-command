@@ -1,10 +1,10 @@
 // NPM Modules
 import { IsEnum, IsNumberString, IsOptional, IsString, IsUUID } from 'class-validator';
 
-// Custom Modules
-import TicketPriority from 'src/utils/enums/TicketPriority.enum';
-import TicketStatus from 'src/utils/enums/TicketStatus.enum';
-import TicketType from 'src/utils/enums/TicketType.enum';
+// Shared Modules
+import TicketPriority from '@mayday-command/utils/enums/TicketPriority.enum';
+import TicketStatus from '@mayday-command/utils/enums/TicketStatus.enum';
+import TicketType from '@mayday-command/utils/enums/TicketType.enum';
 
 /** The query string of `GET /ticket`. Every filter is optional and they combine. */
 export default class TicketQueryDTO {

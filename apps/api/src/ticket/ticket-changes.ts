@@ -2,16 +2,18 @@
 import { EntityManager } from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 
+// Shared Modules
+import TicketEventType from '@mayday-command/utils/enums/TicketEventType.enum';
+import TicketPriority from '@mayday-command/utils/enums/TicketPriority.enum';
+import TicketStatus from '@mayday-command/utils/enums/TicketStatus.enum';
+import TicketType from '@mayday-command/utils/enums/TicketType.enum';
+
 // Custom Modules
 import Account from 'src/database/account.entity';
 import Department from 'src/database/department.entity';
 import Tag from 'src/database/tag.entity';
 import TicketEvent from 'src/database/ticket-event.entity';
 import Ticket from 'src/database/ticket.entity';
-import TicketEventType from 'src/utils/enums/TicketEventType.enum';
-import TicketPriority from 'src/utils/enums/TicketPriority.enum';
-import TicketStatus from 'src/utils/enums/TicketStatus.enum';
-import TicketType from 'src/utils/enums/TicketType.enum';
 
 /** Collects changes to one {@link Ticket}, with the {@link TicketEvent} that records each one, so they're saved
  * together. Setting a value the ticket already has does nothing, so no empty events are written. The ticket must be
