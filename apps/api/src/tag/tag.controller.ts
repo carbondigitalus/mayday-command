@@ -46,12 +46,21 @@ export default class TagController {
         return this.tagService.delete(tagID);
     }
 
-    /** `GET /tag`: every tag, ordered by label. Platform admin or agent; customers never see tags. */
+    /** `GET /tag`: every tag, ordered by label, each with its `ticketCount`. Platform admin or agent; customers never
+     * see tags. */
     @UseGuards(JWTAccessTokenGuard, RolesGuard)
     @RequiresRole(platformRoles)
     @Get()
     tagReadAll() {
         return this.tagService.readAll();
+    }
+
+    /** `GET /tag/:tagID`: one tag with its `ticketCount`. Platform admin or agent. */
+    @UseGuards(JWTAccessTokenGuard, RolesGuard)
+    @RequiresRole(platformRoles)
+    @Get(':tagID')
+    tagReadOne(@Param('tagID', ParseUUIDPipe) tagID: string) {
+        return this.tagService.readOne(tagID);
     }
 
     /** `PATCH /tag/:tagID`: updates the tag's slug or label. Platform admin or agent. */
