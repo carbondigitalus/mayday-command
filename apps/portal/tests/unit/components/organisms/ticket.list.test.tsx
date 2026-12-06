@@ -432,6 +432,70 @@ describe('TicketList', () => {
         });
     });
 
+    describe('empty states', () => {
+        /** Answers the department view's requests, with `departments` as the account's own. */
+        function answerWith(departments: object[], ticketList: object[]) {
+            return ({ url }: { url: string }) =>
+                Promise.resolve(
+                    url.endsWith('/department/mine')
+                        ? { data: { data: departments } }
+                        : url.endsWith('/ticket')
+                          ? answer(ticketList)
+                          : { data: { data: [] } }
+                );
+        }
+
+        it('tells a staff member in no department so, in the department view', async () => {
+            mockAxios.mockImplementation(answerWith([], []));
+
+            await renderList(agent, 'department');
+
+            expect(screen.getByText(/You aren't in any department yet/)).toBeTruthy();
+            expect(screen.queryByText('No tickets match that search.')).toBeNull();
+        });
+
+        it('says no tickets match, not that they are in no department, when they are in one', async () => {
+            mockAxios.mockImplementation(answerWith([{ code: 'billing', id: 'dept-1', name: 'Billing' }], []));
+
+            await renderList(agent, 'department');
+
+            expect(screen.getByText('No tickets match that search.')).toBeTruthy();
+            expect(screen.queryByText(/You aren't in any department yet/)).toBeNull();
+        });
+
+        it('does not claim they are in no department when the department list fails to load', async () => {
+            mockAxios.mockImplementation(({ url }: { url: string }) =>
+                url.endsWith('/department/mine')
+                    ? Promise.reject(new Error('down'))
+                    : Promise.resolve(url.endsWith('/ticket') ? answer([]) : { data: { data: [] } })
+            );
+
+            await renderList(agent, 'department');
+
+            expect(screen.getByText('No tickets match that search.')).toBeTruthy();
+        });
+
+        it('never says they are in no department in the all view', async () => {
+            mockAxios.mockImplementation(answerWith([], []));
+
+            await renderList(agent, 'all');
+
+            expect(screen.getByText('No tickets match that search.')).toBeTruthy();
+        });
+
+        it('shows a customer a notice instead of the department list, and asks for nothing', async () => {
+            mockAxios.mockImplementation(answerWith([], tickets));
+
+            await renderList(customer, 'department');
+
+            expect(screen.getByRole('heading', { name: 'Department Tickets' })).toBeTruthy();
+            expect(screen.getByText(/Department tickets are for the staff who work them/)).toBeTruthy();
+            expect(screen.getByRole('link', { name: 'Tickets' }).getAttribute('href')).toBe('/ticket');
+            expect(screen.queryByRole('form', { name: 'Find tickets' })).toBeNull();
+            expect(mockAxios).not.toHaveBeenCalled();
+        });
+    });
+
     describe('reset', () => {
         it('puts the all view back to no filters and searches again', async () => {
             mockAxios.mockResolvedValue(answer(tickets));

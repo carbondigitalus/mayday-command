@@ -60,6 +60,8 @@ export interface TicketListProps {
 interface ListState {
     applied: Filters;
     departmentList: DepartmentDTO[];
+    /** Whether the department list has loaded, so an empty one can be told apart from one not yet answered. */
+    departmentsLoaded: boolean;
     errorMessage: string;
     filters: Filters;
     isLoading: boolean;
@@ -121,6 +123,7 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
         this.state = {
             applied: filters,
             departmentList: [],
+            departmentsLoaded: false,
             errorMessage: '',
             filters,
             isLoading: true,
@@ -136,6 +139,10 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
     }
 
     componentDidMount(): void {
+        if (this.isDepartmentViewBlocked) {
+            return;
+        }
+
         this.onLoadTickets(1, this.state.applied);
 
         if (this.isStaff) {
@@ -146,6 +153,11 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
                 this.onLoadDepartments();
             }
         }
+    }
+
+    /** Whether the department view was opened by someone who belongs to no department by definition: a customer. */
+    private get isDepartmentViewBlocked(): boolean {
+        return this.props.view === 'department' && !this.isStaff;
     }
 
     private get isStaff(): boolean {
@@ -172,7 +184,7 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
             url: `${process.env.NEXT_PUBLIC_API_URL}/department/mine`,
             withCredentials: true
         })
-            .then((res) => this.setState({ departmentList: res.data.data }))
+            .then((res) => this.setState({ departmentList: res.data.data, departmentsLoaded: true }))
             .catch((error) => console.log('Error Received:\n', error));
     }
 
@@ -298,8 +310,26 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
     }
 
     render() {
+        if (this.isDepartmentViewBlocked) {
+            return (
+                <div className='mx-20 my-10'>
+                    <div className='border-b-4 border-safetyYellow mb-6 pb-2'>
+                        <h1 className='font-bold text-3xl text-black'>{viewDetails.department.title}</h1>
+                    </div>
+                    <p>
+                        Department tickets are for the staff who work them. You can find your own tickets under{' '}
+                        <Link className='font-bold text-black underline' href='/ticket'>
+                            Tickets
+                        </Link>
+                        .
+                    </p>
+                </div>
+            );
+        }
+
         const {
             departmentList,
+            departmentsLoaded,
             errorMessage,
             filters,
             isLoading,
@@ -311,6 +341,11 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
             total
         } = this.state;
         const lastPage = Math.max(1, Math.ceil(total / limit));
+        const isInNoDepartment =
+            this.props.view === 'department' &&
+            departmentsLoaded &&
+            departmentList.length === 0 &&
+            filters.departmentID === myDepartmentsFilter;
         const columnList = [
             '#',
             'Subject',
@@ -351,7 +386,13 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
 
                         {isLoading && <p>Loading tickets...</p>}
 
-                        {!isLoading && !errorMessage && tickets.length === 0 && <p>No tickets match that search.</p>}
+                        {!isLoading && !errorMessage && tickets.length === 0 && (
+                            <p>
+                                {isInNoDepartment
+                                    ? "You aren't in any department yet. Ask an administrator to add you to one."
+                                    : 'No tickets match that search.'}
+                            </p>
+                        )}
 
                         {!isLoading && tickets.length > 0 && (
                             <Table
