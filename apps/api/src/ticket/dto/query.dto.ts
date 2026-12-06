@@ -14,9 +14,9 @@ export default class TicketQueryDTO {
     @IsString()
     assignee?: string;
 
-    /** Tickets sent to this department. */
+    /** A department ID, or `mine` for every department the signed-in account belongs to. */
     @IsOptional()
-    @IsUUID()
+    @IsString()
     departmentID?: string;
 
     /** Page size, 25 by default and 100 at most. */

@@ -14,7 +14,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { In, LessThan, Not } from 'typeorm';
 
 // Shared Modules
-import { activeStatusFilter } from '@mayday-command/utils/constants/ticket.constants';
+import { activeStatusFilter, myDepartmentsFilter } from '@mayday-command/utils/constants/ticket.constants';
 import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
 import TicketEventType from '@mayday-command/utils/enums/TicketEventType.enum';
 import TicketPriority from '@mayday-command/utils/enums/TicketPriority.enum';
@@ -402,6 +402,47 @@ describe('TicketService', () => {
 
         it('refuses an assignee filter that is none of those (400)', async () => {
             await expect(service.readAll({ assignee: 'someone' }, agent)).rejects.toThrow(BadRequestException);
+        });
+
+        it('filters by one department', async () => {
+            const departmentID = '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f';
+
+            await service.readAll({ departmentID }, agent);
+
+            expect(listBuilder.andWhere).toHaveBeenCalledWith('assignedDepartment.id = :departmentID', {
+                departmentID
+            });
+            expect(departmentRepository.find).not.toHaveBeenCalled();
+        });
+
+        it('refuses a department filter that is neither mine nor a department ID (400)', async () => {
+            await expect(service.readAll({ departmentID: 'dept-1' }, agent)).rejects.toThrow(BadRequestException);
+        });
+
+        it("filters by all of the account's active departments for mine", async () => {
+            departmentRepository.find.mockResolvedValue([{ id: 'dept-1' }, { id: 'dept-2' }]);
+
+            await service.readAll({ departmentID: myDepartmentsFilter }, agent);
+
+            expect(departmentRepository.find).toHaveBeenCalledWith({
+                select: { id: true },
+                where: { accountList: { id: agent.id }, isActive: true }
+            });
+            expect(listBuilder.andWhere).toHaveBeenCalledWith('assignedDepartment.id IN (:...departmentIDList)', {
+                departmentIDList: ['dept-1', 'dept-2']
+            });
+        });
+
+        it('returns an empty page, without querying tickets, for mine when the account is in no department', async () => {
+            departmentRepository.find.mockResolvedValue([]);
+
+            await expect(service.readAll({ departmentID: myDepartmentsFilter, page: '2' }, agent)).resolves.toEqual({
+                data: [],
+                limit: 25,
+                page: 2,
+                total: 0
+            });
+            expect(listBuilder.getManyAndCount).not.toHaveBeenCalled();
         });
 
         it('filters by tag for staff, and ignores the tag filter for customers', async () => {
