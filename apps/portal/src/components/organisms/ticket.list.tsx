@@ -21,6 +21,7 @@ import * as React from 'react';
 // Shared Modules
 import { platformRoles } from '@mayday-command/utils/constants/roles.constants';
 import OrganizationDTO from '@mayday-command/utils/dtos/Organization.dto';
+import TagDTO from '@mayday-command/utils/dtos/Tag.dto';
 import TicketDTO from '@mayday-command/utils/dtos/Ticket.dto';
 import TicketPriority from '@mayday-command/utils/enums/TicketPriority.enum';
 import TicketStatus from '@mayday-command/utils/enums/TicketStatus.enum';
@@ -39,6 +40,7 @@ interface Filters {
     priority: string;
     search: string;
     status: string;
+    tagID: string;
     type: string;
 }
 
@@ -51,6 +53,7 @@ interface ListState {
     limit: number;
     organizationList: OrganizationDTO[];
     page: number;
+    tagList: TagDTO[];
     tickets: TicketDTO[];
     total: number;
 }
@@ -63,7 +66,15 @@ const assigneeOptions = [
     { key: 'unassigned', label: 'Unassigned' }
 ];
 
-const emptyFilters: Filters = { assignee: '', organizationID: '', priority: '', search: '', status: '', type: '' };
+const emptyFilters: Filters = {
+    assignee: '',
+    organizationID: '',
+    priority: '',
+    search: '',
+    status: '',
+    tagID: '',
+    type: ''
+};
 
 const pageLimit = 25;
 
@@ -73,7 +84,7 @@ function personName(person?: { firstName?: string; lastName?: string } | null): 
 }
 
 /** The tickets the signed-in account may see, with filters and paging. Platform staff can also filter by
- * organization and assignee. Must render inside the portal template, which provides the account. */
+ * organization, assignee and tag. Must render inside the portal template, which provides the account. */
 export default class TicketList extends React.Component<Record<string, never>, ListState> {
     static contextType = AccountContext;
     declare context: React.ContextType<typeof AccountContext>;
@@ -89,6 +100,7 @@ export default class TicketList extends React.Component<Record<string, never>, L
             limit: pageLimit,
             organizationList: [],
             page: 1,
+            tagList: [],
             tickets: [],
             total: 0
         };
@@ -100,6 +112,7 @@ export default class TicketList extends React.Component<Record<string, never>, L
 
         if (this.isStaff) {
             this.onLoadOrganizations();
+            this.onLoadTags();
         }
     }
 
@@ -122,6 +135,17 @@ export default class TicketList extends React.Component<Record<string, never>, L
             .catch((error) => console.log('Error Received:\n', error));
     }
 
+    /** Loads the tags staff can filter by. */
+    private async onLoadTags() {
+        return await axios({
+            method: 'get',
+            url: `${process.env.NEXT_PUBLIC_API_URL}/tag`,
+            withCredentials: true
+        })
+            .then((res) => this.setState({ tagList: res.data.data }))
+            .catch((error) => console.log('Error Received:\n', error));
+    }
+
     /** Loads `page` of the tickets matching `filters`, which become the filters paging continues with. */
     private async onLoadTickets(page: number, filters: Filters) {
         this.setState({ applied: filters, errorMessage: '', isLoading: true });
@@ -136,6 +160,7 @@ export default class TicketList extends React.Component<Record<string, never>, L
                 priority: filters.priority || undefined,
                 search: filters.search.trim() || undefined,
                 status: filters.status || undefined,
+                tagID: filters.tagID || undefined,
                 type: filters.type || undefined
             },
             url: `${process.env.NEXT_PUBLIC_API_URL}/ticket`,
@@ -179,7 +204,7 @@ export default class TicketList extends React.Component<Record<string, never>, L
     }
 
     render() {
-        const { errorMessage, filters, isLoading, limit, organizationList, page, tickets, total } = this.state;
+        const { errorMessage, filters, isLoading, limit, organizationList, page, tagList, tickets, total } = this.state;
         const lastPage = Math.max(1, Math.ceil(total / limit));
 
         return (
@@ -338,6 +363,12 @@ export default class TicketList extends React.Component<Record<string, never>, L
                                     }))
                                 )}
                             {this.isStaff && this.renderFilter('assignee', 'Assignee', assigneeOptions)}
+                            {this.isStaff &&
+                                this.renderFilter(
+                                    'tagID',
+                                    'Tag',
+                                    tagList.map((tag) => ({ key: String(tag.id), label: String(tag.label) }))
+                                )}
                             <Button className='bg-safetyYellow font-bold text-black uppercase w-full' type='submit'>
                                 Search
                             </Button>
