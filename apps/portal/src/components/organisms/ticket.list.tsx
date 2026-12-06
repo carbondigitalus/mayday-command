@@ -223,6 +223,41 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
             });
     }
 
+    /** The cells of one ticket's row, in the order of the table's columns. */
+    private renderCells(ticket: TicketDTO) {
+        return [
+            <TableCell key='number'>{ticket.number}</TableCell>,
+            <TableCell className='font-bold' key='subject'>
+                <Link className='font-bold text-black underline' href={`/ticket/${ticket.id}`}>
+                    {ticket.subject}
+                </Link>
+            </TableCell>,
+            <TableCell key='status'>
+                {ticket.status && (
+                    <Chip color={statusDetails[ticket.status].color} variant='solid'>
+                        {statusDetails[ticket.status].label}
+                    </Chip>
+                )}
+            </TableCell>,
+            <TableCell key='priority'>
+                {ticket.priority && (
+                    <Chip color={priorityDetails[ticket.priority].color} variant='flat'>
+                        {priorityDetails[ticket.priority].label}
+                    </Chip>
+                )}
+            </TableCell>,
+            <TableCell key='organization'>{ticket.organization?.name}</TableCell>,
+            ...(this.props.view === 'department'
+                ? [<TableCell key='department'>{ticket.assignedDepartment?.name ?? '—'}</TableCell>]
+                : []),
+            <TableCell key='requester'>{personName(ticket.requester)}</TableCell>,
+            <TableCell key='assignee'>{personName(ticket.assignedAccount)}</TableCell>,
+            <TableCell key='lastActivity'>
+                {ticket.updatedOn && new Date(ticket.updatedOn).toLocaleDateString('en-US')}
+            </TableCell>
+        ];
+    }
+
     /** A select for `field` offering `options`. Unless `canClear` is false, it also offers a choice that clears the
      * field. */
     private renderFilter(
@@ -267,6 +302,17 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
             total
         } = this.state;
         const lastPage = Math.max(1, Math.ceil(total / limit));
+        const columnList = [
+            '#',
+            'Subject',
+            'Status',
+            'Priority',
+            'Organization',
+            ...(this.props.view === 'department' ? ['Department'] : []),
+            'Requester',
+            'Assignee',
+            'Last activity'
+        ];
 
         return (
             <div className='mx-20 my-10'>
@@ -304,49 +350,13 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
                                 classNames={{ th: 'bg-black font-bold text-safetyYellow text-sm' }}
                             >
                                 <TableHeader>
-                                    <TableColumn>#</TableColumn>
-                                    <TableColumn>Subject</TableColumn>
-                                    <TableColumn>Status</TableColumn>
-                                    <TableColumn>Priority</TableColumn>
-                                    <TableColumn>Organization</TableColumn>
-                                    <TableColumn>Requester</TableColumn>
-                                    <TableColumn>Assignee</TableColumn>
-                                    <TableColumn>Last activity</TableColumn>
+                                    {columnList.map((column) => (
+                                        <TableColumn key={column}>{column}</TableColumn>
+                                    ))}
                                 </TableHeader>
                                 <TableBody>
                                     {tickets.map((ticket) => (
-                                        <TableRow key={ticket.id}>
-                                            <TableCell>{ticket.number}</TableCell>
-                                            <TableCell className='font-bold'>
-                                                <Link
-                                                    className='font-bold text-black underline'
-                                                    href={`/ticket/${ticket.id}`}
-                                                >
-                                                    {ticket.subject}
-                                                </Link>
-                                            </TableCell>
-                                            <TableCell>
-                                                {ticket.status && (
-                                                    <Chip color={statusDetails[ticket.status].color} variant='solid'>
-                                                        {statusDetails[ticket.status].label}
-                                                    </Chip>
-                                                )}
-                                            </TableCell>
-                                            <TableCell>
-                                                {ticket.priority && (
-                                                    <Chip color={priorityDetails[ticket.priority].color} variant='flat'>
-                                                        {priorityDetails[ticket.priority].label}
-                                                    </Chip>
-                                                )}
-                                            </TableCell>
-                                            <TableCell>{ticket.organization?.name}</TableCell>
-                                            <TableCell>{personName(ticket.requester)}</TableCell>
-                                            <TableCell>{personName(ticket.assignedAccount)}</TableCell>
-                                            <TableCell>
-                                                {ticket.updatedOn &&
-                                                    new Date(ticket.updatedOn).toLocaleDateString('en-US')}
-                                            </TableCell>
-                                        </TableRow>
+                                        <TableRow key={ticket.id}>{this.renderCells(ticket)}</TableRow>
                                     ))}
                                 </TableBody>
                             </Table>

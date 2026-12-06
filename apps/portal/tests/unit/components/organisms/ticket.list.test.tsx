@@ -79,6 +79,7 @@ const agent = { ...customer, id: 'account-2', role: AccountRole.PlatformAgent };
 const tickets = [
     {
         assignedAccount: { firstName: 'Ada', id: 'account-2', lastName: 'Agent' },
+        assignedDepartment: { code: 'billing', id: 'dept-1', name: 'Billing' },
         id: 'ticket-1',
         number: 1042,
         organization: { id: 'org-1', name: 'Acme' },
@@ -173,6 +174,35 @@ describe('TicketList', () => {
             ).toEqual([
                 ['1042', 'Printer offline', 'Open', 'Urgent', 'Acme', 'Jane Doe', 'Ada Agent', '12/3/2026'],
                 ['1043', 'Lights flicker', '', '', '', '—', '—', '']
+            ]);
+        });
+
+        it('adds a department column in the department view, with a dash where there is none', async () => {
+            mockAxios.mockImplementation(({ url }: { url: string }) =>
+                Promise.resolve(url.endsWith('/ticket') ? answer(tickets) : { data: { data: [] } })
+            );
+
+            await renderList(agent, 'department');
+
+            expect(screen.getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
+                '#',
+                'Subject',
+                'Status',
+                'Priority',
+                'Organization',
+                'Department',
+                'Requester',
+                'Assignee',
+                'Last activity'
+            ]);
+            expect(
+                screen
+                    .getAllByRole('row')
+                    .slice(1)
+                    .map((row) => Array.from(row.children).map((cell) => cell.textContent))
+            ).toEqual([
+                ['1042', 'Printer offline', 'Open', 'Urgent', 'Acme', 'Billing', 'Jane Doe', 'Ada Agent', '12/3/2026'],
+                ['1043', 'Lights flicker', '', '', '', '—', '—', '—', '']
             ]);
         });
 
