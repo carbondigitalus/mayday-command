@@ -14,6 +14,11 @@ import sharp from 'sharp';
 import { Repository } from 'typeorm';
 
 // Shared Modules
+import {
+    attachmentContentTypes,
+    attachmentMaxBytes,
+    attachmentMaxCount
+} from '@mayday-command/utils/constants/attachment.constants';
 import { platformRoles } from '@mayday-command/utils/constants/roles.constants';
 
 // Custom Modules
@@ -35,19 +40,13 @@ const megabyteBytes = 1024 * 1024;
 @Injectable()
 export default class AssetsService {
     /** The most files one ticket message can carry. Upload routes pass it to multer as `limits.files`. */
-    static readonly attachmentMaxCount = 5;
+    static readonly attachmentMaxCount = attachmentMaxCount;
 
-    /** Ticket attachments: PNG, JPEG, PDF, plain text, JSON or DOCX, up to 5 MB each, stored as uploaded. */
+    /** Ticket attachments: PNG, JPEG, PDF, plain text, JSON or DOCX, up to 5 MB each, stored as uploaded. The portal
+     * checks the same limits before sending. */
     static readonly attachmentRules: AssetUploadRules = {
-        allowedContentTypes: [
-            'application/json',
-            'application/pdf',
-            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-            'image/jpeg',
-            'image/png',
-            'text/plain'
-        ],
-        maxBytes: 5 * megabyteBytes
+        allowedContentTypes: attachmentContentTypes,
+        maxBytes: attachmentMaxBytes
     };
 
     /** Organization logos: PNG, JPEG or WebP up to 2 MB, stored as a PNG scaled to fit inside 800 by 800 with its
