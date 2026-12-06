@@ -3,6 +3,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 
 // Shared Modules
 import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
+import TicketStatus from '@mayday-command/utils/enums/TicketStatus.enum';
 
 // Custom Modules
 import Account from 'src/database/account.entity';
@@ -10,7 +11,6 @@ import TicketController from 'src/ticket/ticket.controller';
 import TicketService from 'src/ticket/ticket.service';
 import requiresRoleKey from 'src/utils/constants/role';
 import RolesGuard from 'src/utils/guards/RolesGuard.guard';
-import TicketStatus from 'src/utils/enums/TicketStatus.enum';
 
 describe('TicketController', () => {
     let controller: TicketController;

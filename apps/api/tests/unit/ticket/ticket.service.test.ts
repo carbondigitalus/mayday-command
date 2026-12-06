@@ -15,6 +15,10 @@ import { In, LessThan, Not } from 'typeorm';
 
 // Shared Modules
 import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
+import TicketEventType from '@mayday-command/utils/enums/TicketEventType.enum';
+import TicketPriority from '@mayday-command/utils/enums/TicketPriority.enum';
+import TicketStatus from '@mayday-command/utils/enums/TicketStatus.enum';
+import TicketType from '@mayday-command/utils/enums/TicketType.enum';
 
 // Custom Modules
 import AssetsService from 'src/assets/assets.service';
@@ -27,15 +31,11 @@ import TicketMessage from 'src/database/ticket-message.entity';
 import Ticket from 'src/database/ticket.entity';
 import LoggerService from 'src/logger/logger.service';
 import TicketService from 'src/ticket/ticket.service';
-import TicketEventType from 'src/utils/enums/TicketEventType.enum';
-import TicketPriority from 'src/utils/enums/TicketPriority.enum';
-import TicketStatus from 'src/utils/enums/TicketStatus.enum';
-import TicketType from 'src/utils/enums/TicketType.enum';
 
 describe('TicketService', () => {
     let service: TicketService;
-    let accountRepository: { exists: jest.Mock; findOne: jest.Mock };
-    let departmentRepository: { exists: jest.Mock; findOne: jest.Mock };
+    let accountRepository: { exists: jest.Mock; find: jest.Mock; findOne: jest.Mock };
+    let departmentRepository: { exists: jest.Mock; find: jest.Mock; findOne: jest.Mock };
     let organizationRepository: { find: jest.Mock; findOne: jest.Mock };
     let tagRepository: { find: jest.Mock };
     let ticketRepository: { createQueryBuilder: jest.Mock; findOne: jest.Mock; manager: { transaction: jest.Mock } };
@@ -120,9 +120,10 @@ describe('TicketService', () => {
             save: jest.fn((data: object) => Promise.resolve({ id: 'ticket-1', ...data })),
             update: jest.fn()
         };
-        accountRepository = { exists: jest.fn().mockResolvedValue(true), findOne: jest.fn() };
+        accountRepository = { exists: jest.fn().mockResolvedValue(true), find: jest.fn(), findOne: jest.fn() };
         departmentRepository = {
             exists: jest.fn().mockResolvedValue(true),
+            find: jest.fn(),
             findOne: jest.fn().mockResolvedValue(buildings)
         };
         organizationRepository = {
@@ -424,6 +425,43 @@ describe('TicketService', () => {
                 expect.objectContaining({ where: { ticket: { id: 'ticket-1' } } })
             );
             expect(ticket.tagList).toEqual([{ id: 'tag-1' }]);
+        });
+
+        it('names the people and departments in account and department events, with one query each', async () => {
+            ticketEventRepository.find.mockResolvedValue([
+                { fromValue: null, toValue: 'agent-1', type: TicketEventType.AccountChanged },
+                { fromValue: 'agent-1', toValue: 'gone', type: TicketEventType.AccountChanged },
+                { fromValue: null, toValue: 'dept-1', type: TicketEventType.DepartmentChanged },
+                { fromValue: 'dept-1', toValue: null, type: TicketEventType.DepartmentArchived },
+                { fromValue: 'open', toValue: 'closed', type: TicketEventType.StatusChanged }
+            ]);
+            accountRepository.find.mockResolvedValue([{ firstName: 'Ada', id: 'agent-1', lastName: 'Agent' }]);
+            departmentRepository.find.mockResolvedValue([{ id: 'dept-1', name: 'Buildings' }]);
+
+            const ticket = await service.readOne('ticket-1', agent);
+
+            expect(ticket.eventList).toEqual([
+                expect.objectContaining({ fromLabel: null, toLabel: 'Ada Agent' }),
+                expect.objectContaining({ fromLabel: 'Ada Agent', toLabel: null }),
+                expect.objectContaining({ fromLabel: null, toLabel: 'Buildings' }),
+                expect.objectContaining({ fromLabel: 'Buildings', toLabel: null }),
+                { fromValue: 'open', toValue: 'closed', type: TicketEventType.StatusChanged }
+            ]);
+            expect(accountRepository.find).toHaveBeenCalledTimes(1);
+            expect(accountRepository.find).toHaveBeenCalledWith(
+                expect.objectContaining({ where: { id: In(['agent-1', 'gone']) } })
+            );
+            expect(departmentRepository.find).toHaveBeenCalledTimes(1);
+            expect(departmentRepository.find).toHaveBeenCalledWith(
+                expect.objectContaining({ where: { id: In(['dept-1']) } })
+            );
+        });
+
+        it('looks nothing up when no event holds an ID', async () => {
+            await service.readOne('ticket-1', agent);
+
+            expect(accountRepository.find).not.toHaveBeenCalled();
+            expect(departmentRepository.find).not.toHaveBeenCalled();
         });
 
         it("answers another member's ticket with the same 404 as a missing one", async () => {
