@@ -1,0 +1,339 @@
+// NPM Modules
+import {
+    Alert,
+    Button,
+    Chip,
+    Form,
+    Input,
+    Link,
+    Select,
+    SelectItem,
+    Table,
+    TableBody,
+    TableCell,
+    TableColumn,
+    TableHeader,
+    TableRow
+} from '@heroui/react';
+import axios from 'axios';
+import * as React from 'react';
+
+// Shared Modules
+import { platformRoles } from '@mayday-command/utils/constants/roles.constants';
+import OrganizationDTO from '@mayday-command/utils/dtos/Organization.dto';
+import TicketDTO from '@mayday-command/utils/dtos/Ticket.dto';
+import TicketPriority from '@mayday-command/utils/enums/TicketPriority.enum';
+import TicketStatus from '@mayday-command/utils/enums/TicketStatus.enum';
+
+// Custom Modules
+import { hasAnyRole } from 'utils/access/hasRole';
+import AccountContext from 'utils/context/account.context';
+import { getAPIErrorMessage } from 'utils/helpers/api-error-message';
+import { priorityDetails, statusDetails } from 'utils/helpers/ticket-labels';
+
+/** What the list is narrowed by. An empty string means no filter. */
+interface Filters {
+    assignee: string;
+    organizationID: string;
+    priority: string;
+    search: string;
+    status: string;
+}
+
+/** The filters as typed, the ones last searched with, the page of tickets, and the request's state. */
+interface ListState {
+    applied: Filters;
+    errorMessage: string;
+    filters: Filters;
+    isLoading: boolean;
+    limit: number;
+    organizationList: OrganizationDTO[];
+    page: number;
+    tickets: TicketDTO[];
+    total: number;
+}
+
+/** Choosing this clears a filter; HeroUI's own `'all'` key means something else. */
+const anyKey = 'any';
+
+const assigneeOptions = [
+    { key: 'mine', label: 'Assigned to me' },
+    { key: 'unassigned', label: 'Unassigned' }
+];
+
+const emptyFilters: Filters = { assignee: '', organizationID: '', priority: '', search: '', status: '' };
+
+const pageLimit = 25;
+
+/** The person's name, or a dash when there is nobody. */
+function personName(person?: { firstName?: string; lastName?: string } | null): string {
+    return person ? `${person.firstName} ${person.lastName}` : '—';
+}
+
+/** The tickets the signed-in account may see, with filters and paging. Platform staff can also filter by
+ * organization and assignee. Must render inside the portal template, which provides the account. */
+export default class TicketList extends React.Component<Record<string, never>, ListState> {
+    static contextType = AccountContext;
+    declare context: React.ContextType<typeof AccountContext>;
+
+    constructor(props: Record<string, never>) {
+        super(props);
+
+        this.state = {
+            applied: emptyFilters,
+            errorMessage: '',
+            filters: emptyFilters,
+            isLoading: true,
+            limit: pageLimit,
+            organizationList: [],
+            page: 1,
+            tickets: [],
+            total: 0
+        };
+        this.handleSearchSubmit = this.handleSearchSubmit.bind(this);
+    }
+
+    componentDidMount(): void {
+        this.onLoadTickets(1, emptyFilters);
+
+        if (this.isStaff) {
+            this.onLoadOrganizations();
+        }
+    }
+
+    private get isStaff(): boolean {
+        return hasAnyRole(this.context, platformRoles);
+    }
+
+    private handleSearchSubmit(event: React.FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        this.onLoadTickets(1, this.state.filters);
+    }
+
+    private async onLoadOrganizations() {
+        return await axios({
+            method: 'get',
+            url: `${process.env.NEXT_PUBLIC_API_URL}/organization`,
+            withCredentials: true
+        })
+            .then((res) => this.setState({ organizationList: res.data.data }))
+            .catch((error) => console.log('Error Received:\n', error));
+    }
+
+    /** Loads `page` of the tickets matching `filters`, which become the filters paging continues with. */
+    private async onLoadTickets(page: number, filters: Filters) {
+        this.setState({ applied: filters, errorMessage: '', isLoading: true });
+
+        return await axios({
+            method: 'get',
+            params: {
+                assignee: filters.assignee || undefined,
+                limit: this.state.limit,
+                organizationID: filters.organizationID || undefined,
+                page,
+                priority: filters.priority || undefined,
+                search: filters.search.trim() || undefined,
+                status: filters.status || undefined
+            },
+            url: `${process.env.NEXT_PUBLIC_API_URL}/ticket`,
+            withCredentials: true
+        })
+            .then((res) => {
+                this.setState({
+                    isLoading: false,
+                    page: res.data.data.page,
+                    tickets: res.data.data.data,
+                    total: res.data.data.total
+                });
+            })
+            .catch((error) => {
+                this.setState({ errorMessage: getAPIErrorMessage(error), isLoading: false });
+                console.log('Error Received:\n', error);
+            });
+    }
+
+    /** A select for `field` offering `options`, plus a choice that clears it. */
+    private renderFilter(field: keyof Filters, label: string, options: { key: string; label: string }[]) {
+        return (
+            <Select
+                classNames={{ label: 'font-bold text-md text-white!' }}
+                label={label}
+                labelPlacement='outside'
+                onSelectionChange={(keys) => {
+                    const selected = keys === 'all' ? undefined : String(Array.from(keys)[0]);
+                    const option = options.find((candidate) => candidate.key === selected);
+
+                    this.setState((state) => ({ filters: { ...state.filters, [field]: option?.key ?? '' } }));
+                }}
+                placeholder='Any'
+                selectedKeys={this.state.filters[field] ? [this.state.filters[field]] : []}
+            >
+                {[{ key: anyKey, label: 'Any' }, ...options].map((option) => (
+                    <SelectItem key={option.key}>{option.label}</SelectItem>
+                ))}
+            </Select>
+        );
+    }
+
+    render() {
+        const { errorMessage, filters, isLoading, limit, organizationList, page, tickets, total } = this.state;
+        const lastPage = Math.max(1, Math.ceil(total / limit));
+
+        return (
+            <div className='mx-20 my-10'>
+                <div className='border-b-4 border-safetyYellow flex items-center justify-between mb-6 pb-2'>
+                    <h1 className='font-bold text-3xl text-black'>Tickets</h1>
+                    <Link
+                        className='bg-safetyYellow font-bold px-4 py-2 rounded-lg text-black uppercase'
+                        href='/ticket/create'
+                    >
+                        Create Ticket
+                    </Link>
+                </div>
+
+                <div className='flex gap-8 items-start'>
+                    <div className='flex-1 min-w-0'>
+                        {errorMessage && (
+                            <Alert
+                                aria-live='assertive'
+                                className='mb-4'
+                                color='danger'
+                                description={errorMessage}
+                                role='alert'
+                                title='Error Received'
+                                variant='faded'
+                            />
+                        )}
+
+                        {isLoading && <p>Loading tickets...</p>}
+
+                        {!isLoading && !errorMessage && tickets.length === 0 && <p>No tickets match that search.</p>}
+
+                        {!isLoading && tickets.length > 0 && (
+                            <Table
+                                aria-label='Tickets'
+                                classNames={{ th: 'bg-black font-bold text-safetyYellow text-sm' }}
+                            >
+                                <TableHeader>
+                                    <TableColumn>#</TableColumn>
+                                    <TableColumn>Subject</TableColumn>
+                                    <TableColumn>Status</TableColumn>
+                                    <TableColumn>Priority</TableColumn>
+                                    <TableColumn>Organization</TableColumn>
+                                    <TableColumn>Requester</TableColumn>
+                                    <TableColumn>Assignee</TableColumn>
+                                    <TableColumn>Last activity</TableColumn>
+                                </TableHeader>
+                                <TableBody>
+                                    {tickets.map((ticket) => (
+                                        <TableRow key={ticket.id}>
+                                            <TableCell>{ticket.number}</TableCell>
+                                            <TableCell className='font-bold'>
+                                                <Link
+                                                    className='font-bold text-black underline'
+                                                    href={`/ticket/${ticket.id}`}
+                                                >
+                                                    {ticket.subject}
+                                                </Link>
+                                            </TableCell>
+                                            <TableCell>
+                                                {ticket.status && (
+                                                    <Chip color={statusDetails[ticket.status].color} variant='solid'>
+                                                        {statusDetails[ticket.status].label}
+                                                    </Chip>
+                                                )}
+                                            </TableCell>
+                                            <TableCell>
+                                                {ticket.priority && (
+                                                    <Chip color={priorityDetails[ticket.priority].color} variant='flat'>
+                                                        {priorityDetails[ticket.priority].label}
+                                                    </Chip>
+                                                )}
+                                            </TableCell>
+                                            <TableCell>{ticket.organization?.name}</TableCell>
+                                            <TableCell>{personName(ticket.requester)}</TableCell>
+                                            <TableCell>{personName(ticket.assignedAccount)}</TableCell>
+                                            <TableCell>
+                                                {ticket.updatedOn &&
+                                                    new Date(ticket.updatedOn).toLocaleDateString('en-US')}
+                                            </TableCell>
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        )}
+
+                        {!isLoading && total > limit && (
+                            <div className='flex gap-4 items-center justify-end mt-6'>
+                                <p className='font-bold text-black text-sm'>
+                                    Page {page} of {lastPage}
+                                </p>
+                                <Button
+                                    className='bg-safetyYellow font-bold text-black'
+                                    isDisabled={page <= 1}
+                                    onPress={() => this.onLoadTickets(page - 1, this.state.applied)}
+                                >
+                                    Previous
+                                </Button>
+                                <Button
+                                    className='bg-safetyYellow font-bold text-black'
+                                    isDisabled={page >= lastPage}
+                                    onPress={() => this.onLoadTickets(page + 1, this.state.applied)}
+                                >
+                                    Next
+                                </Button>
+                            </div>
+                        )}
+                    </div>
+                    <aside aria-label='Search tickets' className='w-1/4'>
+                        <Form
+                            aria-label='Find tickets'
+                            className='bg-black flex flex-col gap-6 p-6 rounded-2xl w-full'
+                            onSubmit={this.handleSearchSubmit}
+                        >
+                            <Input
+                                classNames={{ label: 'font-bold text-md text-white!' }}
+                                label='Search'
+                                labelPlacement='outside'
+                                onValueChange={(value) =>
+                                    this.setState((state) => ({ filters: { ...state.filters, search: value } }))
+                                }
+                                placeholder='Subject or number'
+                                value={filters.search}
+                            />
+                            {this.renderFilter(
+                                'status',
+                                'Status',
+                                Object.values(TicketStatus).map((status) => ({
+                                    key: status,
+                                    label: statusDetails[status].label
+                                }))
+                            )}
+                            {this.renderFilter(
+                                'priority',
+                                'Priority',
+                                Object.values(TicketPriority).map((priority) => ({
+                                    key: priority,
+                                    label: priorityDetails[priority].label
+                                }))
+                            )}
+                            {this.isStaff &&
+                                this.renderFilter(
+                                    'organizationID',
+                                    'Organization',
+                                    organizationList.map((organization) => ({
+                                        key: String(organization.id),
+                                        label: String(organization.name)
+                                    }))
+                                )}
+                            {this.isStaff && this.renderFilter('assignee', 'Assignee', assigneeOptions)}
+                            <Button className='bg-safetyYellow font-bold text-black uppercase w-full' type='submit'>
+                                Search
+                            </Button>
+                        </Form>
+                    </aside>
+                </div>
+            </div>
+        );
+    }
+}

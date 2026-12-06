@@ -1,4 +1,4 @@
-/** What kind of request a {@link Ticket} is. */
+/** What kind of request a ticket is. */
 enum TicketType {
     Bug = 'bug',
     FeatureRequest = 'feature-request',

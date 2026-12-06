@@ -6,6 +6,8 @@ import { In, Not } from 'typeorm';
 
 // Shared Modules
 import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
+import TicketEventType from '@mayday-command/utils/enums/TicketEventType.enum';
+import TicketStatus from '@mayday-command/utils/enums/TicketStatus.enum';
 
 // Custom Modules
 import Account from 'src/database/account.entity';
@@ -14,8 +16,6 @@ import TicketEvent from 'src/database/ticket-event.entity';
 import Ticket from 'src/database/ticket.entity';
 import DepartmentService from 'src/department/department.service';
 import LoggerService from 'src/logger/logger.service';
-import TicketEventType from 'src/utils/enums/TicketEventType.enum';
-import TicketStatus from 'src/utils/enums/TicketStatus.enum';
 
 describe('DepartmentService', () => {
     let service: DepartmentService;

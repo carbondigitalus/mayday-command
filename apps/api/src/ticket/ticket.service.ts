@@ -13,6 +13,8 @@ import { Brackets, FindOptionsSelect, In, LessThan, Not, Repository } from 'type
 // Shared Modules
 import { platformRoles } from '@mayday-command/utils/constants/roles.constants';
 import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
+import TicketEventType from '@mayday-command/utils/enums/TicketEventType.enum';
+import TicketStatus from '@mayday-command/utils/enums/TicketStatus.enum';
 
 // Custom Modules
 import TicketCreateDTO from './dto/create.dto';
@@ -32,8 +34,6 @@ import Ticket from 'src/database/ticket.entity';
 import LoggerService from 'src/logger/logger.service';
 import finishedTicketStatuses from 'src/utils/constants/ticket-status';
 import ticketTimers from 'src/utils/constants/ticket-timers';
-import TicketEventType from 'src/utils/enums/TicketEventType.enum';
-import TicketStatus from 'src/utils/enums/TicketStatus.enum';
 import canViewTicket from 'src/utils/helpers/canViewTicket';
 
 /** One day, in milliseconds. */
@@ -75,6 +75,9 @@ const reopenOnCustomerReplyStatuses: TicketStatus[] = [
 
 /** Events only platform staff see, because tags are staff only. */
 const staffOnlyEventTypes: TicketEventType[] = [TicketEventType.TagAdded, TicketEventType.TagRemoved];
+
+/** Events whose values are department IDs. */
+const departmentEventTypes: TicketEventType[] = [TicketEventType.DepartmentArchived, TicketEventType.DepartmentChanged];
 
 /** Tickets: creating them, replying, changing them, and reading them within each role's visibility. */
 @Injectable()
@@ -412,7 +415,8 @@ export default class TicketService {
     }
 
     /** The ticket with its messages and events, oldest first. Customers don't see internal notes, tags, or tag events;
-     * staff see everything.
+     * staff see everything. Account and department events also name their values (see
+     * {@link TicketService.nameEventValues}).
      * @throws NotFoundException when the ticket doesn't exist or `account` may not see it. */
     async readOne(ticketID: string, account: Account) {
         const logContext = 'TicketService-readOne';
@@ -435,7 +439,7 @@ export default class TicketService {
             where: { ticket: { id: ticketID }, ...(isStaff ? {} : { isInternal: false }) }
         });
 
-        ticket.eventList = await this.ticketEventRepository.find({
+        const eventList = await this.ticketEventRepository.find({
             order: { createdOn: 'ASC' },
             relations: { actor: true },
             select: {
@@ -448,6 +452,8 @@ export default class TicketService {
             },
             where: { ticket: { id: ticketID }, ...(isStaff ? {} : { type: Not(In(staffOnlyEventTypes)) }) }
         });
+
+        ticket.eventList = await this.nameEventValues(eventList);
 
         if (isStaff) {
             ticket.tagList = await this.loadTags(ticketID);
@@ -742,6 +748,48 @@ export default class TicketService {
     /** Whether `account` is a platform admin or agent. */
     private isPlatformRole(account: Account) {
         return !!account.role && platformRoles.includes(account.role);
+    }
+
+    /** Adds `fromLabel` and `toLabel` to account and department events, naming the person or department each ID refers
+     * to, so the activity can be read without further requests. A value that's empty, or no longer matches anything,
+     * gets null. One query for all the accounts and one for all the departments, each skipped when not needed. */
+    private async nameEventValues(eventList: TicketEvent[]) {
+        /** The IDs held by the events of these types. */
+        const valuesOf = (types: TicketEventType[]) => [
+            ...new Set(
+                eventList
+                    .filter((event) => types.includes(event.type))
+                    .flatMap((event) => [event.fromValue, event.toValue])
+                    .filter((value): value is string => !!value)
+            )
+        ];
+
+        const accountIDList = valuesOf([TicketEventType.AccountChanged]);
+        const departmentIDList = valuesOf(departmentEventTypes);
+
+        const accountList = accountIDList.length
+            ? await this.accountRepository.find({ select: accountSummarySelect, where: { id: In(accountIDList) } })
+            : [];
+        const departmentList = departmentIDList.length
+            ? await this.departmentRepository.find({
+                  select: { id: true, name: true },
+                  where: { id: In(departmentIDList) }
+              })
+            : [];
+
+        const names = new Map<string, string>([
+            ...accountList.map((account): [string, string] => [account.id, `${account.firstName} ${account.lastName}`]),
+            ...departmentList.map((department): [string, string] => [department.id, department.name])
+        ]);
+
+        return eventList.map((event) =>
+            event.type === TicketEventType.AccountChanged || departmentEventTypes.includes(event.type)
+                ? Object.assign(event, {
+                      fromLabel: names.get(event.fromValue ?? '') ?? null,
+                      toLabel: names.get(event.toValue ?? '') ?? null
+                  })
+                : event
+        );
     }
 
     /** The tags currently on the ticket with `ticketID`. */

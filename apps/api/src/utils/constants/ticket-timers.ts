@@ -1,5 +1,5 @@
-// Custom Modules
-import TicketStatus from '../enums/TicketStatus.enum';
+// Shared Modules
+import TicketStatus from '@mayday-command/utils/enums/TicketStatus.enum';
 
 /** The status changes the hourly timer sweep makes on its own, each once a ticket has sat in `fromStatus` for
  * `afterDays` days, counted from its `statusChangedOn`. Lock runs last, so a ticket the sweep has just closed isn't

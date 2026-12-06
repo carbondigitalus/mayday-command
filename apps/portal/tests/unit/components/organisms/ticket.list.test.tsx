@@ -1,0 +1,299 @@
+// NPM Modules
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import * as React from 'react';
+
+// Shared Modules
+import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
+import TicketPriority from '@mayday-command/utils/enums/TicketPriority.enum';
+import TicketStatus from '@mayday-command/utils/enums/TicketStatus.enum';
+
+// Custom Modules
+import TicketList from '@/components/organisms/ticket.list';
+import AccountContext from '@/utils/context/account.context';
+
+/** Stands in for `axios`, which the list calls as a function with a config object. */
+const mockAxios = jest.fn();
+
+jest.mock('axios', () => ({
+    __esModule: true,
+    default: (...args: unknown[]) => mockAxios(...args)
+}));
+
+/** HeroUI's button ripple loads its animation with a dynamic import, which Jest can't run. */
+jest.mock('@heroui/ripple', () => ({
+    Ripple: () => null,
+    useRipple: () => ({ onClear: jest.fn(), onPress: jest.fn(), ripples: [] })
+}));
+
+/** A native select with one option per item the list gives it, so a test can choose by key. Choosing `every` acts as
+ * HeroUI's "select all" value. */
+jest.mock('@heroui/react', () => ({
+    ...jest.requireActual('@heroui/react'),
+    Select: ({
+        children,
+        label,
+        onSelectionChange,
+        selectedKeys
+    }: {
+        children?: React.ReactNode;
+        label?: string;
+        onSelectionChange: (keys: 'all' | Set<string>) => void;
+        selectedKeys: string[];
+    }) => (
+        <select
+            aria-label={label}
+            onChange={(event) => {
+                const { value } = event.target;
+
+                onSelectionChange(value === 'every' ? 'all' : new Set([value]));
+            }}
+            value={selectedKeys[0] ?? ''}
+        >
+            <option value=''>None</option>
+            <option value='every'>Every</option>
+            {React.Children.toArray(children).map((child) => {
+                const key = String((child as React.ReactElement).key).replace(/^\.\$/, '');
+
+                return (
+                    <option key={key} value={key}>
+                        {key}
+                    </option>
+                );
+            })}
+        </select>
+    ),
+    SelectItem: () => null
+}));
+
+const customer = {
+    email: 'jane@example.com',
+    id: 'account-1',
+    isActive: true,
+    password: '',
+    role: AccountRole.OrganizationMember
+};
+const agent = { ...customer, id: 'account-2', role: AccountRole.PlatformAgent };
+
+const tickets = [
+    {
+        assignedAccount: { firstName: 'Ada', id: 'account-2', lastName: 'Agent' },
+        id: 'ticket-1',
+        number: 1042,
+        organization: { id: 'org-1', name: 'Acme' },
+        priority: TicketPriority.Urgent,
+        requester: { firstName: 'Jane', id: 'account-1', lastName: 'Doe' },
+        status: TicketStatus.Open,
+        subject: 'Printer offline',
+        updatedOn: '2026-12-03T12:00:00.000Z'
+    },
+    { id: 'ticket-2', number: 1043, subject: 'Lights flicker' }
+];
+
+/** The API's answer for one page of tickets. */
+function answer(data: object[], total = data.length, page = 1) {
+    return { data: { data: { data, limit: 25, page, total } } };
+}
+
+/** The request for tickets with `params`. */
+function request(params: object) {
+    return {
+        method: 'get',
+        params: {
+            assignee: undefined,
+            limit: 25,
+            organizationID: undefined,
+            page: 1,
+            priority: undefined,
+            search: undefined,
+            status: undefined,
+            ...params
+        },
+        url: `${process.env.NEXT_PUBLIC_API_URL}/ticket`,
+        withCredentials: true
+    };
+}
+
+/** Renders the list for `account` and lets its first load finish. */
+async function renderList(account = customer) {
+    await act(async () => {
+        render(
+            <AccountContext.Provider value={account}>
+                <TicketList />
+            </AccountContext.Provider>
+        );
+    });
+}
+
+function choose(label: string, value: string) {
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+}
+
+async function submit() {
+    await act(async () => {
+        fireEvent.submit(screen.getByRole('form', { name: 'Find tickets' }));
+    });
+}
+
+async function click(name: string) {
+    await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name }));
+    });
+}
+
+describe('TicketList', () => {
+    let log: jest.SpyInstance;
+
+    beforeEach(() => {
+        mockAxios.mockReset();
+        log = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+        log.mockRestore();
+    });
+
+    describe('loading tickets', () => {
+        it('shows each ticket in a row, with dashes where nobody is named', async () => {
+            mockAxios.mockResolvedValueOnce(answer(tickets));
+
+            await renderList();
+
+            expect(mockAxios).toHaveBeenCalledTimes(1);
+            expect(mockAxios).toHaveBeenCalledWith(request({}));
+            expect(
+                screen
+                    .getAllByRole('row')
+                    .slice(1)
+                    .map((row) => Array.from(row.children).map((cell) => cell.textContent))
+            ).toEqual([
+                ['1042', 'Printer offline', 'Open', 'Urgent', 'Acme', 'Jane Doe', 'Ada Agent', '12/3/2026'],
+                ['1043', 'Lights flicker', '', '', '', '—', '—', '']
+            ]);
+        });
+
+        it('says it is loading until the answer arrives', () => {
+            mockAxios.mockReturnValueOnce(new Promise(() => undefined));
+
+            render(<TicketList />);
+
+            expect(screen.getByText('Loading tickets...')).toBeTruthy();
+        });
+
+        it('says when no ticket matches', async () => {
+            mockAxios.mockResolvedValueOnce(answer([]));
+
+            await renderList();
+
+            expect(screen.getByText('No tickets match that search.')).toBeTruthy();
+        });
+
+        it('links to the create page', async () => {
+            mockAxios.mockResolvedValueOnce(answer([]));
+
+            await renderList();
+
+            expect(screen.getByRole('link', { name: 'Create Ticket' }).getAttribute('href')).toBe('/ticket/create');
+        });
+
+        it('shows an error, and no empty message, when the load fails', async () => {
+            mockAxios.mockRejectedValueOnce({ response: { data: { message: 'Forbidden resource' } } });
+
+            await renderList();
+
+            expect(screen.getByText('Forbidden resource')).toBeTruthy();
+            expect(screen.queryByText('No tickets match that search.')).toBeNull();
+        });
+    });
+
+    describe('filters', () => {
+        it('offers customers only search, status and priority', async () => {
+            mockAxios.mockResolvedValue(answer(tickets));
+
+            await renderList();
+
+            expect(screen.getByLabelText('Status')).toBeTruthy();
+            expect(screen.getByLabelText('Priority')).toBeTruthy();
+            expect(screen.queryByLabelText('Organization')).toBeNull();
+            expect(screen.queryByLabelText('Assignee')).toBeNull();
+            expect(mockAxios).toHaveBeenCalledTimes(1);
+        });
+
+        it('searches with every filter staff set, and clears one by choosing Any', async () => {
+            mockAxios.mockImplementation(({ url }: { url: string }) =>
+                Promise.resolve(
+                    url.endsWith('/organization')
+                        ? { data: { data: [{ id: 'org-1', name: 'Acme' }] } }
+                        : answer(tickets)
+                )
+            );
+            await renderList(agent);
+
+            expect(mockAxios).toHaveBeenCalledWith({
+                method: 'get',
+                url: `${process.env.NEXT_PUBLIC_API_URL}/organization`,
+                withCredentials: true
+            });
+
+            fireEvent.change(screen.getByRole('textbox', { name: 'Search' }), { target: { value: ' #1042 ' } });
+            choose('Status', TicketStatus.Pending);
+            choose('Priority', TicketPriority.High);
+            choose('Organization', 'org-1');
+            choose('Assignee', 'mine');
+            await submit();
+
+            expect(mockAxios).toHaveBeenLastCalledWith(
+                request({
+                    assignee: 'mine',
+                    organizationID: 'org-1',
+                    priority: TicketPriority.High,
+                    search: '#1042',
+                    status: TicketStatus.Pending
+                })
+            );
+
+            choose('Status', 'any');
+            choose('Priority', 'every');
+            choose('Organization', '');
+            await submit();
+
+            expect(mockAxios).toHaveBeenLastCalledWith(request({ assignee: 'mine', search: '#1042' }));
+        });
+
+        it('carries on without the organization filter when its list fails to load', async () => {
+            mockAxios.mockImplementation(({ url }: { url: string }) =>
+                url.endsWith('/organization') ? Promise.reject(new Error('down')) : Promise.resolve(answer(tickets))
+            );
+
+            await renderList(agent);
+
+            expect(screen.getByLabelText('Organization')).toBeTruthy();
+            expect(screen.getByText('Printer offline')).toBeTruthy();
+        });
+    });
+
+    describe('paging', () => {
+        it('moves forward and back with the filters last searched, disabling the button at each end', async () => {
+            mockAxios.mockResolvedValueOnce(answer(tickets, 30, 1));
+            await renderList();
+            choose('Status', TicketStatus.Open);
+            mockAxios.mockResolvedValueOnce(answer(tickets, 30, 1));
+            await submit();
+
+            expect(screen.getByText('Page 1 of 2')).toBeTruthy();
+            expect(screen.getByRole('button', { name: 'Previous' }).hasAttribute('disabled')).toBe(true);
+
+            choose('Status', TicketStatus.Closed);
+            mockAxios.mockResolvedValueOnce(answer(tickets, 30, 2));
+            await click('Next');
+
+            expect(mockAxios).toHaveBeenLastCalledWith(request({ page: 2, status: TicketStatus.Open }));
+            expect(screen.getByText('Page 2 of 2')).toBeTruthy();
+            expect(screen.getByRole('button', { name: 'Next' }).hasAttribute('disabled')).toBe(true);
+
+            mockAxios.mockResolvedValueOnce(answer(tickets, 30, 1));
+            await click('Previous');
+
+            expect(mockAxios).toHaveBeenLastCalledWith(request({ page: 1, status: TicketStatus.Open }));
+        });
+    });
+});

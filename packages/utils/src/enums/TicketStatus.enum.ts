@@ -1,4 +1,4 @@
-/** Where a {@link Ticket} is in its workflow. Customers can only close and reopen their own tickets; every other change
+/** Where a ticket is in its workflow. Customers can only close and reopen their own tickets; every other change
  * is made by platform staff or by the hourly timer sweep. */
 enum TicketStatus {
     /** Can't move forward because of something outside the ticket. */

@@ -1,5 +1,5 @@
-// Custom Modules
-import TicketStatus from '../enums/TicketStatus.enum';
+// Shared Modules
+import TicketStatus from '@mayday-command/utils/enums/TicketStatus.enum';
 
 /** Statuses of a finished ticket. Finished tickets keep their department and assignee as history; moving a ticket out
  * of one of these reopens it. Every other status counts as active. */

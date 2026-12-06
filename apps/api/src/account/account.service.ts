@@ -14,6 +14,7 @@ import { EntityManager, FindOptionsWhere, In, IsNull, Not, QueryFailedError, Raw
 // Shared Modules
 import { platformRoles } from '@mayday-command/utils/constants/roles.constants';
 import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
+import TicketEventType from '@mayday-command/utils/enums/TicketEventType.enum';
 
 // Custom Modules
 import AccountLoginDTO from './dto/login.dto';
@@ -32,7 +33,6 @@ import LoggerService from 'src/logger/logger.service';
 import MFAService from 'src/mfa/mfa.service';
 import finishedTicketStatuses from 'src/utils/constants/ticket-status';
 import EmailJob from 'src/utils/enums/EmailJob.enum';
-import TicketEventType from 'src/utils/enums/TicketEventType.enum';
 import TooManyRequestsException from 'src/utils/exceptions/TooManyRequests.exception';
 import VerificationService from 'src/verification/verification.service';
 

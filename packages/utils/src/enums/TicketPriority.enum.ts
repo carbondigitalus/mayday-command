@@ -1,4 +1,4 @@
-/** How urgently a {@link Ticket} needs attention. */
+/** How urgently a ticket needs attention. */
 enum TicketPriority {
     High = 'high',
     Low = 'low',

@@ -10,12 +10,13 @@ jest.mock('@heroui/react', () => ({
 }));
 
 describe('MainMenu', () => {
-    it('links to the dashboard and organizations, and nowhere else', () => {
+    it('links to the dashboard, organizations and tickets, and nowhere else', () => {
         render(<MainMenu />);
 
         expect(screen.getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
             ['Dashboard', '/'],
-            ['Organizations', '/organization']
+            ['Organizations', '/organization'],
+            ['Tickets', '/ticket']
         ]);
     });
 });

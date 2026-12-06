@@ -15,11 +15,13 @@ import {
 } from 'typeorm';
 import 'reflect-metadata';
 
+// Shared Modules
+import TicketPriority from '@mayday-command/utils/enums/TicketPriority.enum';
+import TicketStatus from '@mayday-command/utils/enums/TicketStatus.enum';
+import TicketType from '@mayday-command/utils/enums/TicketType.enum';
+
 // Custom Modules
 import TicketChannel from '../utils/enums/TicketChannel.enum';
-import TicketPriority from '../utils/enums/TicketPriority.enum';
-import TicketStatus from '../utils/enums/TicketStatus.enum';
-import TicketType from '../utils/enums/TicketType.enum';
 import Account from './account.entity';
 import Department from './department.entity';
 import Organization from './organization.entity';

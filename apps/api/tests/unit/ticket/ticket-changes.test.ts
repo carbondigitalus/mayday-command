@@ -8,6 +8,12 @@ import {
     UpdateResult
 } from 'typeorm';
 
+// Shared Modules
+import TicketEventType from '@mayday-command/utils/enums/TicketEventType.enum';
+import TicketPriority from '@mayday-command/utils/enums/TicketPriority.enum';
+import TicketStatus from '@mayday-command/utils/enums/TicketStatus.enum';
+import TicketType from '@mayday-command/utils/enums/TicketType.enum';
+
 // Custom Modules
 import Account from 'src/database/account.entity';
 import Department from 'src/database/department.entity';
@@ -15,10 +21,6 @@ import Tag from 'src/database/tag.entity';
 import TicketEvent from 'src/database/ticket-event.entity';
 import Ticket from 'src/database/ticket.entity';
 import TicketChanges from 'src/ticket/ticket-changes';
-import TicketEventType from 'src/utils/enums/TicketEventType.enum';
-import TicketPriority from 'src/utils/enums/TicketPriority.enum';
-import TicketStatus from 'src/utils/enums/TicketStatus.enum';
-import TicketType from 'src/utils/enums/TicketType.enum';
 
 describe('TicketChanges', () => {
     const actor = Object.assign(new Account(), { id: 'agent-1' });

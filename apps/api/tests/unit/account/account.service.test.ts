@@ -8,6 +8,8 @@ import { In, Not, QueryFailedError } from 'typeorm';
 // Shared Modules
 import { platformRoles } from '@mayday-command/utils/constants/roles.constants';
 import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
+import TicketEventType from '@mayday-command/utils/enums/TicketEventType.enum';
+import TicketStatus from '@mayday-command/utils/enums/TicketStatus.enum';
 
 // Custom Modules
 import AccountService from 'src/account/account.service';
@@ -19,8 +21,6 @@ import EmailService from 'src/email/email.service';
 import LoggerService from 'src/logger/logger.service';
 import MFAService from 'src/mfa/mfa.service';
 import EmailJob from 'src/utils/enums/EmailJob.enum';
-import TicketEventType from 'src/utils/enums/TicketEventType.enum';
-import TicketStatus from 'src/utils/enums/TicketStatus.enum';
 import VerificationService from 'src/verification/verification.service';
 
 jest.mock('argon2');

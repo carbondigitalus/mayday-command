@@ -140,8 +140,23 @@ describe('Admin area (browser)', () => {
         await setSignedInRole('platform:admin');
         await driver.get(adminAccountsURL);
 
-        /** Only the current page's group starts open, so Tickets has to be opened first. */
-        await (await waitForButton(driver, 'Tickets')).click();
+        /** Only the current page's group starts open, so Tickets has to be opened first. The group above it is still
+         * sliding open when the page first draws, and the click is refused until it settles. */
+        const ticketsGroup = await waitForButton(driver, 'Tickets');
+
+        await driver.wait(async () => {
+            try {
+                await ticketsGroup.click();
+
+                return true;
+            } catch (error) {
+                if (error instanceof Error && error.name === 'ElementClickInterceptedError') {
+                    return false;
+                }
+
+                throw error;
+            }
+        }, 20 * 1000);
         await (await waitFor(By.linkText('Tags'))).click();
         await waitForText(driver, 'There are no tags yet.');
         await (await waitFor(By.css('a[href="/admin/tags/create"]'))).click();

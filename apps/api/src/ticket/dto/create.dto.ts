@@ -1,9 +1,9 @@
 // NPM Modules
 import { IsEnum, IsNotEmpty, IsOptional, IsString, IsUUID } from 'class-validator';
 
-// Custom Modules
-import TicketPriority from 'src/utils/enums/TicketPriority.enum';
-import TicketType from 'src/utils/enums/TicketType.enum';
+// Shared Modules
+import TicketPriority from '@mayday-command/utils/enums/TicketPriority.enum';
+import TicketType from '@mayday-command/utils/enums/TicketType.enum';
 
 /** The body of `POST /ticket`, sent as multipart form data so the first message can carry attachments in the `files`
  * field. `requesterID`, `assignedAccountID` and `tagIDList` are for platform staff only; a customer's are dropped. */
