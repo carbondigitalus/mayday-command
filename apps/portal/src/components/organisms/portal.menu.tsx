@@ -6,6 +6,8 @@ import * as React from 'react';
 import ChevronDownIcon from 'components/atoms/icons/chevron-down.atom';
 
 export interface PortalMenuItem {
+    /** Addresses under `href` that belong to another item, so this one isn't highlighted on them. */
+    except?: string[];
     /** Items without an `href` render as plain labels. */
     href?: string;
     key: string;
@@ -37,15 +39,20 @@ interface PortalMenuState {
     pathname: string;
 }
 
-/** Whether `pathname` is the page at `href` or one under it. The dashboard, `/`, only matches itself. */
-function isActiveLink(href: string | undefined, pathname: string): boolean {
-    return !!href && (pathname === href || pathname.startsWith(`${href}/`));
+/** Whether `pathname` is the page at `href` or one under it, unless it's the page at one of `except` or under one.
+ * The dashboard, `/`, only matches itself. */
+function isActiveLink(href: string | undefined, pathname: string, except: string[] = []): boolean {
+    return (
+        !!href &&
+        (pathname === href || pathname.startsWith(`${href}/`)) &&
+        !except.some((address) => pathname === address || pathname.startsWith(`${address}/`))
+    );
 }
 
 /** Keys of the groups holding a link to `pathname`, so the group for the current page opens itself. */
 export function getActiveSectionKeys(sections: PortalMenuSection[], pathname: string): string[] {
     return sections
-        .filter((section) => (section.items ?? []).some((item) => isActiveLink(item.href, pathname)))
+        .filter((section) => (section.items ?? []).some((item) => isActiveLink(item.href, pathname, item.except)))
         .map((section) => section.key);
 }
 
@@ -137,12 +144,12 @@ export default class PortalMenu extends React.Component<PortalMenuProps, PortalM
                                                 {item.href ? (
                                                     <Link
                                                         aria-current={
-                                                            isActiveLink(item.href, this.state.pathname)
+                                                            isActiveLink(item.href, this.state.pathname, item.except)
                                                                 ? 'page'
                                                                 : undefined
                                                         }
                                                         className={`${itemClassName} ${
-                                                            isActiveLink(item.href, this.state.pathname)
+                                                            isActiveLink(item.href, this.state.pathname, item.except)
                                                                 ? activeClassName
                                                                 : inactiveClassName
                                                         }`}
