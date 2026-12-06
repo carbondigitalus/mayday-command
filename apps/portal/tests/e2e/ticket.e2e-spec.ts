@@ -7,7 +7,7 @@ import { join } from 'path';
 import { By, Key, until, WebDriver, WebElement } from 'selenium-webdriver';
 
 // Custom Modules
-import { ticketsURL } from './support/constants';
+import { stubAPIURL, ticketsURL } from './support/constants';
 import {
     recordedRequests,
     setSignedInRole,
@@ -190,5 +190,58 @@ describe('Tickets (browser)', () => {
 
         expect(requests[0].body).toMatchObject({ body: '**Important** and _urgent_', subject: 'Formatted request' });
         expect(requests[1].body).toEqual({ body: '[see the docs](https://example.com/docs)' });
+    });
+
+    /** Sends the stub a request directly, to set up what a test looks at, and gives back its `data`. */
+    const seed = async (method: string, path: string, body: object) => {
+        const response = await fetch(`${stubAPIURL}${path}`, {
+            body: JSON.stringify(body),
+            headers: { 'Content-Type': 'application/json' },
+            method
+        });
+
+        return ((await response.json()) as { data: { id: string } }).data;
+    };
+
+    /** Gives the stub a department the signed-in account belongs to and one it doesn't, a ticket in each, and a closed
+     * one in the first, plus one with no department. */
+    const seedDepartmentTickets = async () => {
+        const mine = await seed('POST', '/department', { code: 'harbor-desk', name: 'Harbor Desk' });
+        const other = await seed('POST', '/department', { code: 'dock-crew', name: 'Dock Crew' });
+
+        await seed('POST', `/department/member/${mine.id}`, { accountID: 'account-1' });
+
+        await seed('POST', '/ticket', { body: 'x', departmentID: mine.id, subject: 'Harbor open' });
+        const finished = await seed('POST', '/ticket', { body: 'x', departmentID: mine.id, subject: 'Harbor closed' });
+
+        await seed('PATCH', `/ticket/${finished.id}`, { status: 'closed' });
+        await seed('POST', '/ticket', { body: 'x', departmentID: other.id, subject: 'Dock open' });
+        await seed('POST', '/ticket', { body: 'x', subject: 'No department' });
+    };
+
+    /** The subject links in the ticket list. */
+    const listedSubjects = async () =>
+        Promise.all(
+            (await driver.findElements(By.css('table[aria-label="Tickets"] tbody tr td:nth-child(2) a'))).map((link) =>
+                link.getText()
+            )
+        );
+
+    it('shows staff only the active tickets of their departments, reached from the sidebar', async () => {
+        await seedDepartmentTickets();
+        await setSignedInRole('platform:agent');
+        await driver.get(ticketsURL);
+
+        await waitFor(By.xpath('//a[normalize-space(.)="Printer offline"]'));
+        await (
+            await waitFor(By.xpath('//nav[@aria-label="Portal menu"]//a[normalize-space(.)="Department Tickets"]'))
+        ).click();
+        await waitForURL(driver, '/ticket/department');
+
+        await waitFor(By.xpath('//h1[normalize-space(.)="Department Tickets"]'));
+        await waitFor(By.xpath('//a[normalize-space(.)="Harbor open"]'));
+        await waitForText(driver, 'Harbor Desk');
+
+        expect(await listedSubjects()).toEqual(['Harbor open']);
     });
 });
