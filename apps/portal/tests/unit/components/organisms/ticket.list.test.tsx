@@ -6,7 +6,6 @@ import * as React from 'react';
 import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
 import TicketPriority from '@mayday-command/utils/enums/TicketPriority.enum';
 import TicketStatus from '@mayday-command/utils/enums/TicketStatus.enum';
-import TicketType from '@mayday-command/utils/enums/TicketType.enum';
 
 // Custom Modules
 import TicketList from '@/components/organisms/ticket.list';
@@ -107,7 +106,6 @@ function request(params: object) {
             priority: undefined,
             search: undefined,
             status: undefined,
-            type: undefined,
             ...params
         },
         url: `${process.env.NEXT_PUBLIC_API_URL}/ticket`,
@@ -208,14 +206,13 @@ describe('TicketList', () => {
     });
 
     describe('filters', () => {
-        it('offers customers only search, status, priority and type', async () => {
+        it('offers customers only search, status and priority', async () => {
             mockAxios.mockResolvedValue(answer(tickets));
 
             await renderList();
 
             expect(screen.getByLabelText('Status')).toBeTruthy();
             expect(screen.getByLabelText('Priority')).toBeTruthy();
-            expect(screen.getByLabelText('Type')).toBeTruthy();
             expect(screen.queryByLabelText('Organization')).toBeNull();
             expect(screen.queryByLabelText('Assignee')).toBeNull();
             expect(mockAxios).toHaveBeenCalledTimes(1);
@@ -240,7 +237,6 @@ describe('TicketList', () => {
             fireEvent.change(screen.getByRole('textbox', { name: 'Search' }), { target: { value: ' #1042 ' } });
             choose('Status', TicketStatus.Pending);
             choose('Priority', TicketPriority.High);
-            choose('Type', TicketType.Bug);
             choose('Organization', 'org-1');
             choose('Assignee', 'mine');
             await submit();
@@ -251,14 +247,12 @@ describe('TicketList', () => {
                     organizationID: 'org-1',
                     priority: TicketPriority.High,
                     search: '#1042',
-                    status: TicketStatus.Pending,
-                    type: TicketType.Bug
+                    status: TicketStatus.Pending
                 })
             );
 
             choose('Status', 'any');
             choose('Priority', 'every');
-            choose('Type', 'any');
             choose('Organization', '');
             await submit();
 

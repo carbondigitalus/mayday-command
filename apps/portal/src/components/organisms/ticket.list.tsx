@@ -24,13 +24,12 @@ import OrganizationDTO from '@mayday-command/utils/dtos/Organization.dto';
 import TicketDTO from '@mayday-command/utils/dtos/Ticket.dto';
 import TicketPriority from '@mayday-command/utils/enums/TicketPriority.enum';
 import TicketStatus from '@mayday-command/utils/enums/TicketStatus.enum';
-import TicketType from '@mayday-command/utils/enums/TicketType.enum';
 
 // Custom Modules
 import { hasAnyRole } from 'utils/access/hasRole';
 import AccountContext from 'utils/context/account.context';
 import { getAPIErrorMessage } from 'utils/helpers/api-error-message';
-import { priorityDetails, statusDetails, typeDetails } from 'utils/helpers/ticket-labels';
+import { priorityDetails, statusDetails } from 'utils/helpers/ticket-labels';
 
 /** What the list is narrowed by. An empty string means no filter. */
 interface Filters {
@@ -39,7 +38,6 @@ interface Filters {
     priority: string;
     search: string;
     status: string;
-    type: string;
 }
 
 /** The filters as typed, the ones last searched with, the page of tickets, and the request's state. */
@@ -63,7 +61,7 @@ const assigneeOptions = [
     { key: 'unassigned', label: 'Unassigned' }
 ];
 
-const emptyFilters: Filters = { assignee: '', organizationID: '', priority: '', search: '', status: '', type: '' };
+const emptyFilters: Filters = { assignee: '', organizationID: '', priority: '', search: '', status: '' };
 
 const pageLimit = 25;
 
@@ -135,8 +133,7 @@ export default class TicketList extends React.Component<Record<string, never>, L
                 page,
                 priority: filters.priority || undefined,
                 search: filters.search.trim() || undefined,
-                status: filters.status || undefined,
-                type: filters.type || undefined
+                status: filters.status || undefined
             },
             url: `${process.env.NEXT_PUBLIC_API_URL}/ticket`,
             withCredentials: true
@@ -318,14 +315,6 @@ export default class TicketList extends React.Component<Record<string, never>, L
                                 Object.values(TicketPriority).map((priority) => ({
                                     key: priority,
                                     label: priorityDetails[priority].label
-                                }))
-                            )}
-                            {this.renderFilter(
-                                'type',
-                                'Type',
-                                Object.values(TicketType).map((type) => ({
-                                    key: type,
-                                    label: typeDetails[type].label
                                 }))
                             )}
                             {this.isStaff &&
