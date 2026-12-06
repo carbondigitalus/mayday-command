@@ -21,6 +21,7 @@ import * as React from 'react';
 // Shared Modules
 import { platformRoles } from '@mayday-command/utils/constants/roles.constants';
 import { activeStatusFilter, myDepartmentsFilter } from '@mayday-command/utils/constants/ticket.constants';
+import DepartmentDTO from '@mayday-command/utils/dtos/Department.dto';
 import OrganizationDTO from '@mayday-command/utils/dtos/Organization.dto';
 import TagDTO from '@mayday-command/utils/dtos/Tag.dto';
 import TicketDTO from '@mayday-command/utils/dtos/Ticket.dto';
@@ -58,6 +59,7 @@ export interface TicketListProps {
 /** The filters as typed, the ones last searched with, the page of tickets, and the request's state. */
 interface ListState {
     applied: Filters;
+    departmentList: DepartmentDTO[];
     errorMessage: string;
     filters: Filters;
     isLoading: boolean;
@@ -118,6 +120,7 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
 
         this.state = {
             applied: filters,
+            departmentList: [],
             errorMessage: '',
             filters,
             isLoading: true,
@@ -137,6 +140,10 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
         if (this.isStaff) {
             this.onLoadOrganizations();
             this.onLoadTags();
+
+            if (this.props.view === 'department') {
+                this.onLoadDepartments();
+            }
         }
     }
 
@@ -147,6 +154,17 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
     private handleSearchSubmit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
         this.onLoadTickets(1, this.state.filters);
+    }
+
+    /** Loads the departments the signed-in account belongs to, for the department filter. */
+    private async onLoadDepartments() {
+        return await axios({
+            method: 'get',
+            url: `${process.env.NEXT_PUBLIC_API_URL}/department/mine`,
+            withCredentials: true
+        })
+            .then((res) => this.setState({ departmentList: res.data.data }))
+            .catch((error) => console.log('Error Received:\n', error));
     }
 
     private async onLoadOrganizations() {
@@ -205,11 +223,18 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
             });
     }
 
-    /** A select for `field` offering `options`, plus a choice that clears it. */
-    private renderFilter(field: keyof Filters, label: string, options: { key: string; label: string }[]) {
+    /** A select for `field` offering `options`. Unless `canClear` is false, it also offers a choice that clears the
+     * field. */
+    private renderFilter(
+        field: keyof Filters,
+        label: string,
+        options: { key: string; label: string }[],
+        canClear = true
+    ) {
         return (
             <Select
                 classNames={{ label: 'font-bold text-md text-white!' }}
+                disallowEmptySelection={!canClear}
                 label={label}
                 labelPlacement='outside'
                 onSelectionChange={(keys) => {
@@ -221,7 +246,7 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
                 placeholder='Any'
                 selectedKeys={this.state.filters[field] ? [this.state.filters[field]] : []}
             >
-                {[{ key: anyKey, label: 'Any' }, ...options].map((option) => (
+                {(canClear ? [{ key: anyKey, label: 'Any' }, ...options] : options).map((option) => (
                     <SelectItem key={option.key}>{option.label}</SelectItem>
                 ))}
             </Select>
@@ -229,7 +254,18 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
     }
 
     render() {
-        const { errorMessage, filters, isLoading, limit, organizationList, page, tagList, tickets, total } = this.state;
+        const {
+            departmentList,
+            errorMessage,
+            filters,
+            isLoading,
+            limit,
+            organizationList,
+            page,
+            tagList,
+            tickets,
+            total
+        } = this.state;
         const lastPage = Math.max(1, Math.ceil(total / limit));
 
         return (
@@ -385,6 +421,20 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
                                         key: String(organization.id),
                                         label: String(organization.name)
                                     }))
+                                )}
+                            {this.isStaff &&
+                                this.props.view === 'department' &&
+                                this.renderFilter(
+                                    'departmentID',
+                                    'Department',
+                                    [
+                                        { key: myDepartmentsFilter, label: 'All my departments' },
+                                        ...departmentList.map((department) => ({
+                                            key: String(department.id),
+                                            label: String(department.name)
+                                        }))
+                                    ],
+                                    false
                                 )}
                             {this.isStaff && this.renderFilter('assignee', 'Assignee', assigneeOptions)}
                             {this.isStaff &&
