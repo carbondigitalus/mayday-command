@@ -22,7 +22,8 @@ const createNextJestConfig: CreateNextJestConfig = nodeRequire('@mayday-command/
 /** This app's folder, which Next reads its config and env files from. */
 const dir = dirname(fileURLToPath(import.meta.url));
 
-/** The portal's unit test config. Coverage counts every source file except barrel files (`index.ts`, which only
+/** The portal's unit test config. `marked`, which the editor's Markdown support uses, ships only as an ES module, so
+ * its CommonJS (UMD) build is mapped in for Jest. Coverage counts every source file except barrel files (`index.ts`, which only
  * re-export), type declarations, and the DTOs, interfaces and plugins under `src/utils`, which hold no logic; pages
  * named `index.tsx` are counted. */
 const config: Promise<Config.InitialOptions> = createNextJestConfig({
@@ -42,6 +43,7 @@ const config: Promise<Config.InitialOptions> = createNextJestConfig({
         moduleNameMapper: {
             '^@/(.*)$': '<rootDir>/src/$1',
             '^components/(.*)$': '<rootDir>/src/components/$1',
+            '^marked$': '<rootDir>/../../node_modules/@tiptap/markdown/node_modules/marked/lib/marked.umd.js',
             '^utils/(.*)$': '<rootDir>/src/utils/$1'
         },
         modulePaths: ['<rootDir>'],
