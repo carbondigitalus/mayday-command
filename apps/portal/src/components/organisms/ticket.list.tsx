@@ -47,9 +47,9 @@ interface Filters {
     type: string;
 }
 
-/** Which tickets the list starts with: `all` of the ones the account may see, or the active tickets of the
- * `department`s the account belongs to. */
-export type TicketListView = 'all' | 'department';
+/** Which tickets the list starts with: `all` of the ones the account may see, the active tickets of the
+ * `department`s the account belongs to, or the active tickets assigned to the account (`mine`). */
+export type TicketListView = 'all' | 'department' | 'mine';
 
 export interface TicketListProps {
     /** Defaults to `all`. */
@@ -100,6 +100,10 @@ const viewDetails: Record<TicketListView, { filters: Filters; title: string }> =
     department: {
         filters: { ...emptyFilters, departmentID: myDepartmentsFilter, status: activeStatusFilter },
         title: 'Department Tickets'
+    },
+    mine: {
+        filters: { ...emptyFilters, assignee: 'mine', status: activeStatusFilter },
+        title: 'My Tickets'
     }
 };
 
@@ -110,7 +114,7 @@ function personName(person?: { firstName?: string; lastName?: string } | null): 
 
 /** The tickets the signed-in account may see, with filters and paging. Platform staff can also filter by
  * organization, assignee and tag. The `department` view starts with the active tickets of the account's
- * departments. Must render inside the portal template, which provides the account. */
+ * departments, and the `mine` view with the active tickets assigned to the account. Must render inside the portal template, which provides the account. */
 export default class TicketList extends React.Component<TicketListProps, ListState> {
     static contextType = AccountContext;
     declare context: React.ContextType<typeof AccountContext>;

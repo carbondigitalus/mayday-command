@@ -120,7 +120,7 @@ function request(params: object) {
 }
 
 /** Renders the list for `account` and lets its first load finish. */
-async function renderList(account = customer, view?: 'all' | 'department') {
+async function renderList(account = customer, view?: 'all' | 'department' | 'mine') {
     await act(async () => {
         render(
             <AccountContext.Provider value={account}>
@@ -262,6 +262,27 @@ describe('TicketList', () => {
                 request({ departmentID: myDepartmentsFilter, status: activeStatusFilter })
             );
             expect((screen.getByLabelText('Status') as HTMLSelectElement).value).toBe(activeStatusFilter);
+        });
+    });
+
+    describe('my tickets view', () => {
+        it('starts with my active tickets, titled My Tickets, and puts them back with Reset', async () => {
+            mockAxios.mockImplementation(({ url }: { url: string }) =>
+                Promise.resolve(url.endsWith('/ticket') ? answer(tickets) : { data: { data: [] } })
+            );
+
+            await renderList(agent, 'mine');
+
+            expect(screen.getByRole('heading', { name: 'My Tickets' })).toBeTruthy();
+            expect(mockAxios).toHaveBeenCalledWith(request({ assignee: 'mine', status: activeStatusFilter }));
+            expect((screen.getByLabelText('Status') as HTMLSelectElement).value).toBe(activeStatusFilter);
+
+            choose('Status', 'any');
+            await act(async () => {
+                fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+            });
+
+            expect(mockAxios).toHaveBeenLastCalledWith(request({ assignee: 'mine', status: activeStatusFilter }));
         });
     });
 
