@@ -12,6 +12,7 @@ import { Brackets, FindOptionsSelect, In, LessThan, Not, Repository } from 'type
 
 // Shared Modules
 import { platformRoles } from '@mayday-command/utils/constants/roles.constants';
+import { activeStatusFilter, myDepartmentsFilter } from '@mayday-command/utils/constants/ticket.constants';
 import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
 import TicketEventType from '@mayday-command/utils/enums/TicketEventType.enum';
 import TicketStatus from '@mayday-command/utils/enums/TicketStatus.enum';
@@ -319,7 +320,8 @@ export default class TicketService {
 
     /** One page of the tickets `account` may see, most recently active first, filtered by `query`. Platform admins and
      * agents see every ticket; organization admins see their organizations' tickets; organization members see only
-     * the ones they requested. The tag filter applies only to staff. */
+     * the ones they requested. The tag filter applies only to staff. `departmentID=mine` matches the active departments
+     * `account` belongs to, and an account in none gets an empty page. */
     async readAll(query: TicketQueryDTO, account: Account) {
         const logContext = 'TicketService-readAll';
 
@@ -355,7 +357,11 @@ export default class TicketService {
             }
         }
 
-        if (query.status) {
+        if (query.status === activeStatusFilter) {
+            builder.andWhere('ticket.status NOT IN (:...finishedStatusList)', {
+                finishedStatusList: finishedTicketStatuses
+            });
+        } else if (query.status) {
             builder.andWhere('ticket.status = :status', { status: query.status });
         }
 
@@ -367,7 +373,24 @@ export default class TicketService {
             builder.andWhere('ticket.type = :type', { type: query.type });
         }
 
-        if (query.departmentID) {
+        if (query.departmentID === myDepartmentsFilter) {
+            const departmentList = await this.departmentRepository.find({
+                select: { id: true },
+                where: { accountList: { id: account.id }, isActive: true }
+            });
+
+            if (!departmentList.length) {
+                return { data: [], limit, page, total: 0 };
+            }
+
+            builder.andWhere('assignedDepartment.id IN (:...departmentIDList)', {
+                departmentIDList: departmentList.map((department) => department.id)
+            });
+        } else if (query.departmentID) {
+            if (!isUUID(query.departmentID)) {
+                throw new BadRequestException('departmentID must be mine or a department ID.');
+            }
+
             builder.andWhere('assignedDepartment.id = :departmentID', { departmentID: query.departmentID });
         }
 

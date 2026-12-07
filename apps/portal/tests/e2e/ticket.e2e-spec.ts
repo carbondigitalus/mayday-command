@@ -7,9 +7,10 @@ import { join } from 'path';
 import { By, Key, until, WebDriver, WebElement } from 'selenium-webdriver';
 
 // Custom Modules
-import { ticketsURL } from './support/constants';
+import { stubAPIURL, ticketsURL } from './support/constants';
 import {
     recordedRequests,
+    resetDepartments,
     setSignedInRole,
     startBrowser,
     waitForButton,
@@ -24,9 +25,11 @@ describe('Tickets (browser)', () => {
         driver = await startBrowser();
     });
 
-    /** Every other spec expects an account with no role, so the stub is put back once this one is done. */
+    /** Every other spec expects an account with no role and the one department, so the stub is put back once this
+     * one is done. */
     afterAll(async () => {
         await setSignedInRole();
+        await resetDepartments();
         await driver.quit();
     });
 
@@ -190,5 +193,99 @@ describe('Tickets (browser)', () => {
 
         expect(requests[0].body).toMatchObject({ body: '**Important** and _urgent_', subject: 'Formatted request' });
         expect(requests[1].body).toEqual({ body: '[see the docs](https://example.com/docs)' });
+    });
+
+    /** Sends the stub a request directly, to set up what a test looks at, and gives back its `data`. */
+    const seed = async (method: string, path: string, body: object) => {
+        const response = await fetch(`${stubAPIURL}${path}`, {
+            body: JSON.stringify(body),
+            headers: { 'Content-Type': 'application/json' },
+            method
+        });
+
+        return ((await response.json()) as { data: { id: string } }).data;
+    };
+
+    /** Gives the stub a department the signed-in account belongs to and one it doesn't, a ticket in each, and a closed
+     * one in the first, plus one with no department. */
+    const seedDepartmentTickets = async () => {
+        const mine = await seed('POST', '/department', { code: 'harbor-desk', name: 'Harbor Desk' });
+        const other = await seed('POST', '/department', { code: 'dock-crew', name: 'Dock Crew' });
+
+        await seed('POST', `/department/member/${mine.id}`, { accountID: 'account-1' });
+
+        await seed('POST', '/ticket', { body: 'x', departmentID: mine.id, subject: 'Harbor open' });
+        const finished = await seed('POST', '/ticket', { body: 'x', departmentID: mine.id, subject: 'Harbor closed' });
+
+        await seed('PATCH', `/ticket/${finished.id}`, { status: 'closed' });
+        await seed('POST', '/ticket', { body: 'x', departmentID: other.id, subject: 'Dock open' });
+        await seed('POST', '/ticket', { body: 'x', subject: 'No department' });
+    };
+
+    /** The subject links in the ticket list. */
+    const listedSubjects = async () =>
+        Promise.all(
+            (await driver.findElements(By.css('table[aria-label="Tickets"] tbody tr td:nth-child(2) a'))).map((link) =>
+                link.getText()
+            )
+        );
+
+    it('shows staff only the active tickets of their departments, reached from the sidebar', async () => {
+        await seedDepartmentTickets();
+        await setSignedInRole('platform:agent');
+        await driver.get(ticketsURL);
+
+        await waitFor(By.xpath('//a[normalize-space(.)="Printer offline"]'));
+        await (
+            await waitFor(By.xpath('//nav[@aria-label="Portal menu"]//a[normalize-space(.)="Department Tickets"]'))
+        ).click();
+        await waitForURL(driver, '/ticket/department');
+
+        await waitFor(By.xpath('//h1[normalize-space(.)="Department Tickets"]'));
+        await waitFor(By.xpath('//a[normalize-space(.)="Harbor open"]'));
+        await waitForText(driver, 'Harbor Desk');
+
+        expect(await listedSubjects()).toEqual(['Harbor open']);
+    });
+
+    /** Waits until the ticket list shows exactly these subjects, whatever their order. */
+    const waitForSubjects = async (expected: string[]) => {
+        await driver.wait(async () => {
+            const subjects = await listedSubjects();
+
+            return (
+                subjects.length === expected.length && [...subjects].sort().join('|') === [...expected].sort().join('|')
+            );
+        }, 20 * 1000);
+    };
+
+    it('narrows department tickets to one department, and widens the status to include closed ones', async () => {
+        const pier = await seed('POST', '/department', { code: 'pier-team', name: 'Pier Team' });
+
+        await seed('POST', `/department/member/${pier.id}`, { accountID: 'account-1' });
+        await seed('POST', '/ticket', { body: 'x', departmentID: pier.id, subject: 'Pier open' });
+        await setSignedInRole('platform:agent');
+        await driver.get(`${ticketsURL}/department`);
+
+        await waitForSubjects(['Harbor open', 'Pier open']);
+
+        await choose('Department', 'Pier Team');
+        await (await waitForButton(driver, 'Search')).click();
+        await waitForSubjects(['Pier open']);
+
+        await choose('Department', 'Harbor Desk');
+        await (await waitForButton(driver, 'Search')).click();
+        await waitForSubjects(['Harbor open']);
+
+        await choose('Status', 'Any');
+        await (await waitForButton(driver, 'Search')).click();
+        await waitForSubjects(['Harbor closed', 'Harbor open']);
+
+        await choose('Status', 'Closed');
+        await (await waitForButton(driver, 'Search')).click();
+        await waitForSubjects(['Harbor closed']);
+
+        await (await waitForButton(driver, 'Reset')).click();
+        await waitForSubjects(['Harbor open', 'Pier open']);
     });
 });

@@ -14,6 +14,8 @@ interface StubState {
     listedRole?: string;
     /** IDs of the departments the listed account belongs to. */
     memberOf: string[];
+    /** IDs of the departments the signed-in account belongs to. */
+    myDepartments: string[];
     /** The tags a spec has created. */
     tags: Record<string, unknown>[];
     /** The tickets a spec has created, each with its messages and events. */
@@ -96,6 +98,9 @@ export interface RecordedRequest {
  * sending the browser back to `/login`. It has no role unless a spec gives it one with `POST /__role` (`{ role }`),
  * which isn't recorded.
  *
+ * `POST /__reset-departments` puts the departments, and who belongs to them, back to how they started. It isn't
+ * recorded.
+ *
  * Account administration, whatever the role, since the portal's own access check is what's under test:
  *
  * - `GET /account/admin`            one page holding {@link listedAccount}; with `isPlatformStaff=true`, empty until it
@@ -106,9 +111,12 @@ export interface RecordedRequest {
  * Departments, which start as {@link listedDepartment} alone:
  *
  * - `GET /department`   every department
+ * - `GET /department/mine`  the active ones the signed-in account belongs to, by name; that's {@link listedDepartment}
+ *                            until a member request names {@link signedInPerson}
  * - `POST /department`  adds the department, active and with no members, to that list
  * - `GET` and `PATCH /department/:id`  reads or updates one, with its `accountList`
- * - `POST` and `DELETE /department/member/:id`  adds {@link listedAccount} to it, or removes it
+ * - `POST` and `DELETE /department/member/:id`  adds the account named by `accountID` to it, or removes it; any but
+ *                                                the signed-in one is {@link listedAccount}
  *
  * Tags, which start empty:
  *
@@ -120,7 +128,9 @@ export interface RecordedRequest {
  *
  * - `GET /organization`                one organization, {@link signedInAccount}'s, and `/organization/:id/member` its
  *                                      members
- * - `GET /ticket` and `GET /ticket/:id`  the tickets, or one with its messages and events
+ * - `GET /ticket` and `GET /ticket/:id`  the tickets, or one with its messages and events. The list is filtered by
+ *                                      `status`, which may be `active` for every status but closed and locked, and by
+ *                                      `departmentID`, which may be `mine`; the other filters are ignored
  * - `POST /ticket`                     opens a ticket with its first message
  * - `POST /ticket/message/:id`         adds a reply, or an internal note when `isInternal` is `'true'`
  * - `PATCH /ticket/:id`                changes the status, priority, type, department, assignee or tags, recording an
@@ -132,6 +142,7 @@ export function startStubAPI(): Promise<Server> {
         adminExists: true,
         departments: [{ ...listedDepartment }],
         memberOf: [],
+        myDepartments: [listedDepartment.id],
         tags: [],
         tickets: []
     };
@@ -211,6 +222,9 @@ const listedAccount = {
     lastName: 'Listed',
     organizationList: []
 };
+
+/** The statuses of a finished ticket, which the `active` status filter leaves out. */
+const finishedStatuses = ['closed', 'locked'];
 
 /** The one department there is before a spec creates another. */
 const listedDepartment = {
@@ -362,6 +376,15 @@ async function handle(req: IncomingMessage, res: ServerResponse, requests: Recor
             return send(res, 200, { data: state.departments });
         }
 
+        if (path === '/department/mine') {
+            const data = state.departments
+                .filter((department) => department.isActive && state.myDepartments.includes(String(department.id)))
+                .map(({ code, id, name }) => ({ code, id, name }))
+                .sort((first, second) => String(first.name).localeCompare(String(second.name)));
+
+            return send(res, 200, { data });
+        }
+
         if (path === '/organization') {
             return send(res, 200, { data: [listedOrganization] });
         }
@@ -371,11 +394,26 @@ async function handle(req: IncomingMessage, res: ServerResponse, requests: Recor
         }
 
         if (path === '/ticket') {
-            const data = state.tickets.map((candidate) => ({
-                ...candidate,
-                eventList: undefined,
-                messageList: undefined
-            }));
+            const { searchParams } = new URL(req.url ?? '/', appURL);
+            const departmentID = searchParams.get('departmentID');
+            const status = searchParams.get('status');
+
+            const data = state.tickets
+                .filter((candidate) => {
+                    const candidateDepartmentID = String(candidate.assignedDepartment?.id);
+
+                    return (
+                        (!status ||
+                            (status === 'active'
+                                ? !finishedStatuses.includes(candidate.status)
+                                : candidate.status === status)) &&
+                        (!departmentID ||
+                            (departmentID === 'mine'
+                                ? state.myDepartments.includes(candidateDepartmentID)
+                                : candidateDepartmentID === departmentID))
+                    );
+                })
+                .map((candidate) => ({ ...candidate, eventList: undefined, messageList: undefined }));
 
             return send(res, 200, { data: { data, page: 1, total: data.length } });
         }
@@ -404,6 +442,15 @@ async function handle(req: IncomingMessage, res: ServerResponse, requests: Recor
         return;
     }
 
+    if (path === '/__reset-departments') {
+        state.departments = [{ ...listedDepartment }];
+        state.memberOf = [];
+        state.myDepartments = [listedDepartment.id];
+        res.writeHead(204);
+        res.end();
+        return;
+    }
+
     if (path === '/__role') {
         state.role = typeof body.role === 'string' ? body.role : undefined;
         res.writeHead(204);
@@ -421,7 +468,7 @@ async function handle(req: IncomingMessage, res: ServerResponse, requests: Recor
         const now = new Date().toISOString();
         const created: StubTicket = {
             assignedAccount: null,
-            assignedDepartment: null,
+            assignedDepartment: state.departments.find((candidate) => candidate.id === body.departmentID) ?? null,
             createdOn: now,
             eventList: [{ actor: signedInPerson, createdOn: now, id: 'event-1', type: 'created' }],
             id: `ticket-${state.tickets.length + 1}`,
@@ -485,11 +532,17 @@ async function handle(req: IncomingMessage, res: ServerResponse, requests: Recor
 
     if (path.startsWith('/department/member/')) {
         const departmentID = path.replace('/department/member/', '');
-
-        state.memberOf = state.memberOf.filter((id) => id !== departmentID);
+        const isSignedIn = body.accountID === signedInPerson.id;
+        const members = (isSignedIn ? state.myDepartments : state.memberOf).filter((id) => id !== departmentID);
 
         if (req.method === 'POST') {
-            state.memberOf.push(departmentID);
+            members.push(departmentID);
+        }
+
+        if (isSignedIn) {
+            state.myDepartments = members;
+        } else {
+            state.memberOf = members;
         }
 
         return send(res, 200, { data: { status: 'success' } });

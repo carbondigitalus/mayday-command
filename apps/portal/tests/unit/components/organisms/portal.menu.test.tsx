@@ -184,6 +184,46 @@ describe('PortalMenu', () => {
     });
 });
 
+describe('items with an except list', () => {
+    const ticketSections: PortalMenuSection[] = [
+        {
+            icon: <i>ticket</i>,
+            isVisible: true,
+            items: [
+                { except: ['/ticket/department'], href: '/ticket', key: 'all', label: 'All Tickets' },
+                { href: '/ticket/department', key: 'department', label: 'Department Tickets' }
+            ],
+            key: 'ticket',
+            label: 'Tickets'
+        }
+    ];
+
+    afterEach(() => {
+        window.history.pushState({}, '', '/');
+    });
+
+    it.each([
+        ['/ticket', 'All Tickets'],
+        ['/ticket/abc-123', 'All Tickets'],
+        ['/ticket/department', 'Department Tickets'],
+        ['/ticket/department/extra', 'Department Tickets']
+    ])('highlights only the item for %s', (pathname, label) => {
+        window.history.pushState({}, '', pathname);
+        render(<PortalMenu sections={ticketSections} />);
+
+        expect(
+            screen
+                .getAllByRole('link')
+                .filter((link) => link.getAttribute('aria-current') === 'page')
+                .map((link) => link.textContent)
+        ).toEqual([label]);
+    });
+
+    it('still opens the group on an address that only the other item matches', () => {
+        expect(getActiveSectionKeys(ticketSections, '/ticket/department')).toEqual(['ticket']);
+    });
+});
+
 describe('getActiveSectionKeys', () => {
     it.each([
         ['/business', ['listings']],

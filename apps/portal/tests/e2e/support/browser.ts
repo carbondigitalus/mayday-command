@@ -1,5 +1,6 @@
 // NPM Modules
 import { Builder, By, until, WebDriver, WebElement } from 'selenium-webdriver';
+import { ElementNotInteractableError, StaleElementReferenceError } from 'selenium-webdriver/lib/error';
 import { Options as ChromeOptions } from 'selenium-webdriver/chrome';
 
 // Custom Modules
@@ -25,6 +26,24 @@ export function waitForText(driver: WebDriver, text: string): Promise<WebElement
 /** Waits for a button by its visible label. */
 export function waitForButton(driver: WebDriver, label: string): Promise<WebElement> {
     return driver.wait(until.elementLocated(By.xpath(`//button[contains(normalize-space(.), "${label}")]`)), waitMS);
+}
+
+/** Clicks a button by its visible label, retrying until it can be clicked. A button is in the page before it is
+ * interactable (hydration, an overlay still fading), so a click on a freshly located one can be refused. */
+export async function clickButton(driver: WebDriver, label: string): Promise<void> {
+    await driver.wait(async () => {
+        try {
+            await (await waitForButton(driver, label)).click();
+
+            return true;
+        } catch (error) {
+            if (error instanceof ElementNotInteractableError || error instanceof StaleElementReferenceError) {
+                return false;
+            }
+
+            throw error;
+        }
+    }, waitMS);
 }
 
 export async function fillLogin(driver: WebDriver, email: string, password: string) {
@@ -61,6 +80,12 @@ export async function setAdminExists(adminExists: boolean): Promise<void> {
         headers: { 'Content-Type': 'application/json' },
         method: 'POST'
     });
+}
+
+/** Puts the stub API's departments, and who belongs to them, back to how they started. A spec that adds departments
+ * should call it when done, since every spec shares the one stub and the order the specs run in can change. */
+export async function resetDepartments(): Promise<void> {
+    await fetch(`${stubAPIURL}/__reset-departments`, { method: 'POST' });
 }
 
 /** Gives the stub API's signed-in account a role, or none. It starts with none; a spec that sets one should clear

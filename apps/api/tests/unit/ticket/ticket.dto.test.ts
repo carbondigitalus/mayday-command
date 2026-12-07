@@ -103,10 +103,25 @@ describe('TicketQueryDTO', () => {
         expect(query).toEqual({ assignee: 'mine', limit: '50', page: '2', search: '#1042', status: 'open' });
     });
 
+    it('accepts mine as a department', async () => {
+        const query: unknown = await pipe.transform(
+            { departmentID: 'mine' },
+            { metatype: TicketQueryDTO, type: 'query' }
+        );
+
+        expect(query).toEqual({ departmentID: 'mine' });
+    });
+
+    it('accepts active as a status', async () => {
+        const query: unknown = await pipe.transform({ status: 'active' }, { metatype: TicketQueryDTO, type: 'query' });
+
+        expect(query).toEqual({ status: 'active' });
+    });
+
     it.each([
         ['a page that is not a number', { page: 'two' }],
         ['an unknown status', { status: 'archived' }],
-        ['a department ID that is not a UUID', { departmentID: 'dept-1' }]
+        ['a department ID that is not text', { departmentID: ['dept-1'] }]
     ])('refuses %s (400)', async (_name, data) => {
         await expect(pipe.transform(data, { metatype: TicketQueryDTO, type: 'query' })).rejects.toThrow();
     });

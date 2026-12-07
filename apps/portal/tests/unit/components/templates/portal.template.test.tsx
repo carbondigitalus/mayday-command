@@ -28,6 +28,13 @@ const mockedRemoveCookie = removeCookie as jest.Mock;
 const mockedSetCookie = setCookie as jest.Mock;
 
 jest.mock('@heroui/react', () => ({
+    Accordion: ({ children }: any) => <div>{children}</div>,
+    AccordionItem: ({ children, title }: any) => (
+        <div>
+            <div>{title}</div>
+            {children}
+        </div>
+    ),
     Avatar: ({ icon, ...props }: any) => (
         <div {...props}>
             avatar

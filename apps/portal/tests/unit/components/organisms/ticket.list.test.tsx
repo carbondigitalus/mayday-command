@@ -3,9 +3,11 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import * as React from 'react';
 
 // Shared Modules
+import { activeStatusFilter, myDepartmentsFilter } from '@mayday-command/utils/constants/ticket.constants';
 import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
 import TicketPriority from '@mayday-command/utils/enums/TicketPriority.enum';
 import TicketStatus from '@mayday-command/utils/enums/TicketStatus.enum';
+import TicketType from '@mayday-command/utils/enums/TicketType.enum';
 
 // Custom Modules
 import TicketList from '@/components/organisms/ticket.list';
@@ -77,6 +79,7 @@ const agent = { ...customer, id: 'account-2', role: AccountRole.PlatformAgent };
 const tickets = [
     {
         assignedAccount: { firstName: 'Ada', id: 'account-2', lastName: 'Agent' },
+        assignedDepartment: { code: 'billing', id: 'dept-1', name: 'Billing' },
         id: 'ticket-1',
         number: 1042,
         organization: { id: 'org-1', name: 'Acme' },
@@ -100,12 +103,15 @@ function request(params: object) {
         method: 'get',
         params: {
             assignee: undefined,
+            departmentID: undefined,
             limit: 25,
             organizationID: undefined,
             page: 1,
             priority: undefined,
             search: undefined,
             status: undefined,
+            tagID: undefined,
+            type: undefined,
             ...params
         },
         url: `${process.env.NEXT_PUBLIC_API_URL}/ticket`,
@@ -114,11 +120,11 @@ function request(params: object) {
 }
 
 /** Renders the list for `account` and lets its first load finish. */
-async function renderList(account = customer) {
+async function renderList(account = customer, view?: 'all' | 'department') {
     await act(async () => {
         render(
             <AccountContext.Provider value={account}>
-                <TicketList />
+                <TicketList view={view} />
             </AccountContext.Provider>
         );
     });
@@ -171,6 +177,35 @@ describe('TicketList', () => {
             ]);
         });
 
+        it('adds a department column in the department view, with a dash where there is none', async () => {
+            mockAxios.mockImplementation(({ url }: { url: string }) =>
+                Promise.resolve(url.endsWith('/ticket') ? answer(tickets) : { data: { data: [] } })
+            );
+
+            await renderList(agent, 'department');
+
+            expect(screen.getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
+                '#',
+                'Subject',
+                'Status',
+                'Priority',
+                'Organization',
+                'Department',
+                'Requester',
+                'Assignee',
+                'Last activity'
+            ]);
+            expect(
+                screen
+                    .getAllByRole('row')
+                    .slice(1)
+                    .map((row) => Array.from(row.children).map((cell) => cell.textContent))
+            ).toEqual([
+                ['1042', 'Printer offline', 'Open', 'Urgent', 'Acme', 'Billing', 'Jane Doe', 'Ada Agent', '12/3/2026'],
+                ['1043', 'Lights flicker', '', '', '', '—', '—', '—', '']
+            ]);
+        });
+
         it('says it is loading until the answer arrives', () => {
             mockAxios.mockReturnValueOnce(new Promise(() => undefined));
 
@@ -205,16 +240,121 @@ describe('TicketList', () => {
         });
     });
 
+    describe('views', () => {
+        it('starts the all view with no filters, titled Tickets', async () => {
+            mockAxios.mockResolvedValue(answer(tickets));
+
+            await renderList(customer, 'all');
+
+            expect(screen.getByRole('heading', { name: 'Tickets' })).toBeTruthy();
+            expect(mockAxios).toHaveBeenCalledWith(request({}));
+        });
+
+        it('starts the department view with active tickets of my departments, titled Department Tickets', async () => {
+            mockAxios.mockImplementation(({ url }: { url: string }) =>
+                Promise.resolve(url.endsWith('/ticket') ? answer(tickets) : { data: { data: [] } })
+            );
+
+            await renderList(agent, 'department');
+
+            expect(screen.getByRole('heading', { name: 'Department Tickets' })).toBeTruthy();
+            expect(mockAxios).toHaveBeenCalledWith(
+                request({ departmentID: myDepartmentsFilter, status: activeStatusFilter })
+            );
+            expect((screen.getByLabelText('Status') as HTMLSelectElement).value).toBe(activeStatusFilter);
+        });
+    });
+
+    describe('department filter', () => {
+        /** Answers each request the department view makes for staff. */
+        function answerDepartmentView({ url }: { url: string }) {
+            if (url.endsWith('/department/mine')) {
+                return Promise.resolve({ data: { data: [{ code: 'billing', id: 'dept-1', name: 'Billing' }] } });
+            }
+
+            return Promise.resolve(url.endsWith('/ticket') ? answer(tickets) : { data: { data: [] } });
+        }
+
+        it('offers all my departments and each of mine to staff in the department view', async () => {
+            mockAxios.mockImplementation(answerDepartmentView);
+
+            await renderList(agent, 'department');
+
+            expect(mockAxios).toHaveBeenCalledWith({
+                method: 'get',
+                url: `${process.env.NEXT_PUBLIC_API_URL}/department/mine`,
+                withCredentials: true
+            });
+
+            const select = screen.getByLabelText('Department') as HTMLSelectElement;
+
+            expect(select.value).toBe(myDepartmentsFilter);
+            expect(Array.from(select.options).map((option) => option.value)).toEqual(
+                expect.arrayContaining([myDepartmentsFilter, 'dept-1'])
+            );
+            expect(Array.from(select.options).map((option) => option.value)).not.toContain('any');
+
+            choose('Department', 'dept-1');
+            await submit();
+
+            expect(mockAxios).toHaveBeenLastCalledWith(request({ departmentID: 'dept-1', status: activeStatusFilter }));
+
+            choose('Department', myDepartmentsFilter);
+            await submit();
+
+            expect(mockAxios).toHaveBeenLastCalledWith(
+                request({ departmentID: myDepartmentsFilter, status: activeStatusFilter })
+            );
+        });
+
+        it('is not offered in the all view', async () => {
+            mockAxios.mockImplementation(answerDepartmentView);
+
+            await renderList(agent, 'all');
+
+            expect(screen.queryByLabelText('Department')).toBeNull();
+            expect(mockAxios).not.toHaveBeenCalledWith(
+                expect.objectContaining({ url: expect.stringContaining('/department') })
+            );
+        });
+
+        it('is not offered to customers, who belong to no department', async () => {
+            mockAxios.mockImplementation(answerDepartmentView);
+
+            await renderList(customer, 'department');
+
+            expect(screen.queryByLabelText('Department')).toBeNull();
+            expect(mockAxios).not.toHaveBeenCalledWith(
+                expect.objectContaining({ url: expect.stringContaining('/department') })
+            );
+        });
+
+        it('carries on without the department list when it fails to load', async () => {
+            mockAxios.mockImplementation(({ url }: { url: string }) =>
+                url.endsWith('/department/mine')
+                    ? Promise.reject(new Error('down'))
+                    : Promise.resolve(url.endsWith('/ticket') ? answer(tickets) : { data: { data: [] } })
+            );
+
+            await renderList(agent, 'department');
+
+            expect(screen.getByLabelText('Department')).toBeTruthy();
+            expect(screen.getByText('Printer offline')).toBeTruthy();
+        });
+    });
+
     describe('filters', () => {
-        it('offers customers only search, status and priority', async () => {
+        it('offers customers only search, status, priority and type', async () => {
             mockAxios.mockResolvedValue(answer(tickets));
 
             await renderList();
 
             expect(screen.getByLabelText('Status')).toBeTruthy();
             expect(screen.getByLabelText('Priority')).toBeTruthy();
+            expect(screen.getByLabelText('Type')).toBeTruthy();
             expect(screen.queryByLabelText('Organization')).toBeNull();
             expect(screen.queryByLabelText('Assignee')).toBeNull();
+            expect(screen.queryByLabelText('Tag')).toBeNull();
             expect(mockAxios).toHaveBeenCalledTimes(1);
         });
 
@@ -223,7 +363,9 @@ describe('TicketList', () => {
                 Promise.resolve(
                     url.endsWith('/organization')
                         ? { data: { data: [{ id: 'org-1', name: 'Acme' }] } }
-                        : answer(tickets)
+                        : url.endsWith('/tag')
+                          ? { data: { data: [{ id: 'tag-1', label: 'Needs parts' }] } }
+                          : answer(tickets)
                 )
             );
             await renderList(agent);
@@ -237,8 +379,10 @@ describe('TicketList', () => {
             fireEvent.change(screen.getByRole('textbox', { name: 'Search' }), { target: { value: ' #1042 ' } });
             choose('Status', TicketStatus.Pending);
             choose('Priority', TicketPriority.High);
+            choose('Type', TicketType.Bug);
             choose('Organization', 'org-1');
             choose('Assignee', 'mine');
+            choose('Tag', 'tag-1');
             await submit();
 
             expect(mockAxios).toHaveBeenLastCalledWith(
@@ -247,27 +391,160 @@ describe('TicketList', () => {
                     organizationID: 'org-1',
                     priority: TicketPriority.High,
                     search: '#1042',
-                    status: TicketStatus.Pending
+                    status: TicketStatus.Pending,
+                    tagID: 'tag-1',
+                    type: TicketType.Bug
                 })
             );
 
             choose('Status', 'any');
             choose('Priority', 'every');
+            choose('Type', 'any');
             choose('Organization', '');
+            choose('Tag', '');
             await submit();
 
             expect(mockAxios).toHaveBeenLastCalledWith(request({ assignee: 'mine', search: '#1042' }));
         });
 
-        it('carries on without the organization filter when its list fails to load', async () => {
+        it('offers Active among the statuses, to every role, and searches with it', async () => {
+            mockAxios.mockResolvedValue(answer(tickets));
+            await renderList();
+
+            choose('Status', activeStatusFilter);
+            await submit();
+
+            expect(mockAxios).toHaveBeenLastCalledWith(request({ status: activeStatusFilter }));
+        });
+
+        it('carries on without the organization and tag filters when their lists fail to load', async () => {
             mockAxios.mockImplementation(({ url }: { url: string }) =>
-                url.endsWith('/organization') ? Promise.reject(new Error('down')) : Promise.resolve(answer(tickets))
+                url.endsWith('/organization') || url.endsWith('/tag')
+                    ? Promise.reject(new Error('down'))
+                    : Promise.resolve(answer(tickets))
             );
 
             await renderList(agent);
 
             expect(screen.getByLabelText('Organization')).toBeTruthy();
+            expect(screen.getByLabelText('Tag')).toBeTruthy();
             expect(screen.getByText('Printer offline')).toBeTruthy();
+        });
+    });
+
+    describe('empty states', () => {
+        /** Answers the department view's requests, with `departments` as the account's own. */
+        function answerWith(departments: object[], ticketList: object[]) {
+            return ({ url }: { url: string }) =>
+                Promise.resolve(
+                    url.endsWith('/department/mine')
+                        ? { data: { data: departments } }
+                        : url.endsWith('/ticket')
+                          ? answer(ticketList)
+                          : { data: { data: [] } }
+                );
+        }
+
+        it('tells a staff member in no department so, in the department view', async () => {
+            mockAxios.mockImplementation(answerWith([], []));
+
+            await renderList(agent, 'department');
+
+            expect(screen.getByText(/You aren't in any department yet/)).toBeTruthy();
+            expect(screen.queryByText('No tickets match that search.')).toBeNull();
+        });
+
+        it('says no tickets match, not that they are in no department, when they are in one', async () => {
+            mockAxios.mockImplementation(answerWith([{ code: 'billing', id: 'dept-1', name: 'Billing' }], []));
+
+            await renderList(agent, 'department');
+
+            expect(screen.getByText('No tickets match that search.')).toBeTruthy();
+            expect(screen.queryByText(/You aren't in any department yet/)).toBeNull();
+        });
+
+        it('does not claim they are in no department when the department list fails to load', async () => {
+            mockAxios.mockImplementation(({ url }: { url: string }) =>
+                url.endsWith('/department/mine')
+                    ? Promise.reject(new Error('down'))
+                    : Promise.resolve(url.endsWith('/ticket') ? answer([]) : { data: { data: [] } })
+            );
+
+            await renderList(agent, 'department');
+
+            expect(screen.getByText('No tickets match that search.')).toBeTruthy();
+        });
+
+        it('never says they are in no department in the all view', async () => {
+            mockAxios.mockImplementation(answerWith([], []));
+
+            await renderList(agent, 'all');
+
+            expect(screen.getByText('No tickets match that search.')).toBeTruthy();
+        });
+
+        it('shows a customer a notice instead of the department list, and asks for nothing', async () => {
+            mockAxios.mockImplementation(answerWith([], tickets));
+
+            await renderList(customer, 'department');
+
+            expect(screen.getByRole('heading', { name: 'Department Tickets' })).toBeTruthy();
+            expect(screen.getByText(/Department tickets are for the staff who work them/)).toBeTruthy();
+            expect(screen.getByRole('link', { name: 'Tickets' }).getAttribute('href')).toBe('/ticket');
+            expect(screen.queryByRole('form', { name: 'Find tickets' })).toBeNull();
+            expect(mockAxios).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('reset', () => {
+        it('puts the all view back to no filters and searches again', async () => {
+            mockAxios.mockResolvedValue(answer(tickets));
+            await renderList(customer, 'all');
+
+            fireEvent.change(screen.getByRole('textbox', { name: 'Search' }), { target: { value: 'printer' } });
+            choose('Priority', TicketPriority.High);
+            await submit();
+
+            expect(mockAxios).toHaveBeenLastCalledWith(request({ priority: TicketPriority.High, search: 'printer' }));
+
+            await act(async () => {
+                fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+            });
+
+            expect(mockAxios).toHaveBeenLastCalledWith(request({}));
+            expect((screen.getByRole('textbox', { name: 'Search' }) as HTMLInputElement).value).toBe('');
+            expect((screen.getByLabelText('Priority') as HTMLSelectElement).value).toBe('');
+        });
+
+        it('puts the department view back to active tickets of all my departments', async () => {
+            mockAxios.mockImplementation(({ url }: { url: string }) =>
+                Promise.resolve(
+                    url.endsWith('/department/mine')
+                        ? { data: { data: [{ code: 'billing', id: 'dept-1', name: 'Billing' }] } }
+                        : url.endsWith('/ticket')
+                          ? answer(tickets)
+                          : { data: { data: [] } }
+                )
+            );
+            await renderList(agent, 'department');
+
+            choose('Department', 'dept-1');
+            choose('Status', TicketStatus.Closed);
+            await submit();
+
+            expect(mockAxios).toHaveBeenLastCalledWith(
+                request({ departmentID: 'dept-1', status: TicketStatus.Closed })
+            );
+
+            await act(async () => {
+                fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+            });
+
+            expect(mockAxios).toHaveBeenLastCalledWith(
+                request({ departmentID: myDepartmentsFilter, status: activeStatusFilter })
+            );
+            expect((screen.getByLabelText('Department') as HTMLSelectElement).value).toBe(myDepartmentsFilter);
+            expect((screen.getByLabelText('Status') as HTMLSelectElement).value).toBe(activeStatusFilter);
         });
     });
 

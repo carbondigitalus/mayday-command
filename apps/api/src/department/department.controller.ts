@@ -60,6 +60,14 @@ export default class DepartmentController {
         return this.departmentService.readAll(account);
     }
 
+    /** `GET /department/mine`: the active departments the signed-in account belongs to. Platform admin or agent. */
+    @UseGuards(JWTAccessTokenGuard, RolesGuard)
+    @RequiresRole(platformRoles)
+    @Get('mine')
+    departmentReadMine(@GetAccountData('account') account: Account) {
+        return this.departmentService.readMine(account);
+    }
+
     /** `GET /department/:departmentID`: one department with its members. Platform admin or agent. */
     @UseGuards(JWTAccessTokenGuard, RolesGuard)
     @RequiresRole(platformRoles)
