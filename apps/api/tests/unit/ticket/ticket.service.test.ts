@@ -845,6 +845,161 @@ describe('TicketService', () => {
             );
         });
 
+        describe('emails', () => {
+            const requesterAccount = {
+                email: 'cust@example.com',
+                firstName: 'Cora',
+                id: 'cust-1',
+                isActive: true,
+                lastName: 'Customer'
+            };
+            const assigneeAccount = {
+                email: 'agent@example.com',
+                firstName: 'Ada',
+                id: 'agent-2',
+                isActive: true,
+                lastName: 'Agent'
+            };
+
+            beforeEach(() => {
+                accountRepository.find.mockResolvedValue([requesterAccount, assigneeAccount]);
+            });
+
+            it('alerts the new assignee, passing the ticket with them on it', async () => {
+                accountRepository.findOne.mockResolvedValue(otherAgent);
+
+                await service.update('ticket-1', { assignedAccountID: 'agent-2' }, agent);
+
+                expect(accountRepository.find).toHaveBeenCalledWith({
+                    select: { email: true, firstName: true, id: true, isActive: true, lastName: true },
+                    where: { id: In(['cust-1', 'agent-2']) }
+                });
+                expect(notifications.assigned).toHaveBeenCalledWith(
+                    {
+                        assignedAccount: assigneeAccount,
+                        id: 'ticket-1',
+                        number: 1042,
+                        requester: requesterAccount,
+                        subject: 'Leak in unit 4B'
+                    },
+                    agent
+                );
+                expect(notifications.statusChanged).not.toHaveBeenCalled();
+            });
+
+            it('passes the assignment on even when staff assign it to themselves, for the service to skip', async () => {
+                accountRepository.findOne.mockResolvedValue(agent);
+
+                await service.update('ticket-1', { assignedAccountID: 'agent-1' }, agent);
+
+                expect(notifications.assigned).toHaveBeenCalledWith(expect.anything(), agent);
+            });
+
+            it.each([TicketStatus.Closed, TicketStatus.Resolved])(
+                'tells the requester when staff move the ticket to %s',
+                async (status) => {
+                    await service.update('ticket-1', { status }, agent);
+
+                    expect(notifications.statusChanged).toHaveBeenCalledWith(
+                        expect.objectContaining({ id: 'ticket-1', requester: requesterAccount }),
+                        status,
+                        agent
+                    );
+                    expect(notifications.assigned).not.toHaveBeenCalled();
+                }
+            );
+
+            it('passes a customer closing their own ticket on, for the service to skip', async () => {
+                await service.update('ticket-1', { status: TicketStatus.Closed }, customer);
+
+                expect(notifications.statusChanged).toHaveBeenCalledWith(
+                    expect.anything(),
+                    TicketStatus.Closed,
+                    customer
+                );
+            });
+
+            it.each([TicketStatus.Blocked, TicketStatus.Open, TicketStatus.Pending, TicketStatus.Testing])(
+                'looks nobody up and emails nobody when staff move the ticket to %s',
+                async (status) => {
+                    ticketRepository.findOne.mockResolvedValueOnce(buildTicket({ status: TicketStatus.Resolved }));
+
+                    await service.update('ticket-1', { status }, agent);
+
+                    expect(accountRepository.find).not.toHaveBeenCalled();
+                    expect(notifications.statusChanged).not.toHaveBeenCalled();
+                }
+            );
+
+            it('says nothing when the ticket already has that status', async () => {
+                ticketRepository.findOne.mockResolvedValueOnce(buildTicket({ status: TicketStatus.Closed }));
+
+                await service.update('ticket-1', { status: TicketStatus.Closed }, agent);
+
+                expect(notifications.statusChanged).not.toHaveBeenCalled();
+            });
+
+            it('says nothing when staff unlock a locked ticket', async () => {
+                ticketRepository.findOne.mockResolvedValueOnce(buildTicket({ status: TicketStatus.Locked }));
+
+                await service.update('ticket-1', { status: TicketStatus.Closed }, agent);
+
+                expect(accountRepository.find).not.toHaveBeenCalled();
+                expect(notifications.statusChanged).not.toHaveBeenCalled();
+            });
+
+            it('says nothing when the ticket is unassigned, or the assignee is unchanged', async () => {
+                ticketRepository.findOne.mockResolvedValueOnce(buildTicket({ assignedAccount: otherAgent }));
+                accountRepository.findOne.mockResolvedValue(otherAgent);
+
+                await service.update('ticket-1', { assignedAccountID: 'agent-2' }, agent);
+                await service.update('ticket-1', { assignedAccountID: '' }, agent);
+
+                expect(notifications.assigned).not.toHaveBeenCalled();
+            });
+
+            it('does not alert an assignee that reopening the ticket cleared', async () => {
+                ticketRepository.findOne.mockResolvedValueOnce(
+                    buildTicket({
+                        assignedAccount: Object.assign(new Account(), {
+                            id: 'agent-2',
+                            role: AccountRole.OrganizationMember
+                        }),
+                        status: TicketStatus.Closed
+                    })
+                );
+
+                await service.update('ticket-1', { status: TicketStatus.Open }, agent);
+
+                expect(notifications.assigned).not.toHaveBeenCalled();
+            });
+
+            it('says nothing about a change that sends no email, and looks nobody up', async () => {
+                await service.update('ticket-1', { priority: TicketPriority.High }, agent);
+
+                expect(accountRepository.find).not.toHaveBeenCalled();
+                expect(notifications.assigned).not.toHaveBeenCalled();
+                expect(notifications.statusChanged).not.toHaveBeenCalled();
+            });
+
+            it('sends no email when the change cannot be saved', async () => {
+                manager.update.mockRejectedValue(new Error('database down'));
+
+                await expect(service.update('ticket-1', { status: TicketStatus.Closed }, agent)).rejects.toThrow(
+                    'database down'
+                );
+                expect(notifications.statusChanged).not.toHaveBeenCalled();
+            });
+
+            it('sends no email when the requester can no longer be found', async () => {
+                accountRepository.find.mockResolvedValue([]);
+
+                await service.update('ticket-1', { status: TicketStatus.Closed }, agent);
+
+                expect(notifications.statusChanged).not.toHaveBeenCalled();
+            });
+        });
+
         it("refuses staff assigning an agent outside the ticket's department (400)", async () => {
             ticketRepository.findOne.mockResolvedValueOnce(buildTicket({ assignedDepartment: buildings }));
             accountRepository.findOne.mockResolvedValue(otherAgent);

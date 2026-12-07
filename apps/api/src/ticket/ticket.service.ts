@@ -75,6 +75,9 @@ const reopenOnCustomerReplyStatuses: TicketStatus[] = [
     TicketStatus.Resolved
 ];
 
+/** The statuses the requester is emailed about. */
+const announcedTicketStatuses: TicketStatus[] = [TicketStatus.Closed, TicketStatus.Resolved];
+
 /** Events only platform staff see, because tags are staff only. */
 const staffOnlyEventTypes: TicketEventType[] = [TicketEventType.TagAdded, TicketEventType.TagRemoved];
 
@@ -509,7 +512,9 @@ export default class TicketService {
     /** Applies `data` to the ticket, by `actor`, recording an event for each change. Customers may change the
      * priority and close or reopen, and anything else they send is dropped; staff may change anything, including unlocking a ticket. Reopening a closed or locked ticket
      * clears a department that's been retired and an assignee who's no longer valid. Whenever the department or
-     * assignee is set, the result must pair up: an assignee belongs to the ticket's department.
+     * assignee is set, the result must pair up: an assignee belongs to the ticket's department. Once it's saved, a new
+     * assignee is emailed an alert, and the requester is told when the ticket is resolved or closed (not when staff
+     * merely unlock it); nothing else about an update sends email.
      * @throws ForbiddenException when a customer asks for a status other than close or reopen.
      * @throws ConflictException when a customer changes a locked ticket.
      * @throws NotFoundException when the ticket, department, assignee or a tag doesn't exist, or `actor` may not see
@@ -565,6 +570,8 @@ export default class TicketService {
         await this.ticketRepository.manager.transaction((manager) => changes.save(manager));
 
         this.logger.debug(`Ticket ${ticketID} updated by ${actor.id}`, logContext);
+
+        await this.notifyUpdate(ticket, changes, request.status, actor);
 
         return this.readOne(ticketID, actor);
     }
@@ -855,6 +862,41 @@ export default class TicketService {
                   })
                 : event
         );
+    }
+
+    /** Emails about a saved update: the ticket's new assignee, if the assignment changed to someone, and the
+     * requester, if `status` moved the ticket to resolved or closed. Unlocking a locked ticket isn't announced. Nothing
+     * is looked up when neither applies. */
+    private async notifyUpdate(
+        ticket: Ticket,
+        changes: TicketChanges,
+        status: TicketStatus | undefined,
+        actor: Account
+    ) {
+        const isAssigned = !!changes.assignedAccount && changes.assignedAccount.id !== ticket.assignedAccount?.id;
+        const isAnnounced =
+            !!status &&
+            status !== ticket.status &&
+            ticket.status !== TicketStatus.Locked &&
+            announcedTicketStatuses.includes(status);
+
+        if (!isAssigned && !isAnnounced) {
+            return;
+        }
+
+        const notifiable = await this.findNotifiableTicket(ticket, changes.assignedAccount);
+
+        if (!notifiable) {
+            return;
+        }
+
+        if (isAssigned) {
+            await this.ticketNotificationService.assigned(notifiable, actor);
+        }
+
+        if (isAnnounced) {
+            await this.ticketNotificationService.statusChanged(notifiable, status, actor);
+        }
     }
 
     /** The tags currently on the ticket with `ticketID`. */
