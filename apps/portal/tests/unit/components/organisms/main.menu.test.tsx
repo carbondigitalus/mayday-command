@@ -67,7 +67,7 @@ describe('MainMenu', () => {
     });
 
     it.each([AccountRole.PlatformAdmin, AccountRole.PlatformAgent])(
-        'gives a %s a Tickets group with all tickets and department tickets',
+        'gives a %s a Tickets group with all, department and my tickets',
         (role) => {
             render(
                 <AccountContext.Provider value={{ ...customer, role }}>
@@ -79,7 +79,8 @@ describe('MainMenu', () => {
                 ['Dashboard', '/'],
                 ['Organizations', '/organization'],
                 ['All Tickets', '/ticket'],
-                ['Department Tickets', '/ticket/department']
+                ['Department Tickets', '/ticket/department'],
+                ['My Tickets', '/ticket/mine']
             ]);
             expect(screen.getByText('Tickets')).toBeTruthy();
         }
@@ -94,6 +95,25 @@ describe('MainMenu', () => {
         );
 
         expect(screen.getByRole('link', { name: 'All Tickets' }).getAttribute('aria-current')).toBeNull();
+    });
+
+    it.each([
+        ['/ticket/department', 'Department Tickets'],
+        ['/ticket/mine', 'My Tickets']
+    ])('highlights only %s on its page', (pathname, label) => {
+        window.history.pushState({}, '', pathname);
+        render(
+            <AccountContext.Provider value={{ ...customer, role: AccountRole.PlatformAgent }}>
+                <MainMenu />
+            </AccountContext.Provider>
+        );
+
+        expect(
+            screen
+                .getAllByRole('link')
+                .filter((link) => link.getAttribute('aria-current') === 'page')
+                .map((link) => link.textContent)
+        ).toEqual([label]);
     });
 
     it('highlights All Tickets on a ticket page of its own', () => {
