@@ -71,6 +71,19 @@ export default class EmailService {
             template: 'password-forgot',
             to: this.to(payload.recipient)
         }),
+        [EmailJob.TicketReceived]: (payload) => ({
+            context: {
+                brandName: this.brandName,
+                firstName: payload.firstName,
+                openedByName: payload.openedByName,
+                ticketNumber: payload.ticketNumber,
+                ticketSubject: payload.ticketSubject,
+                url: this.portalURL(`/ticket/${payload.ticketID}`)
+            },
+            subject: `[#${payload.ticketNumber}] We received your request: ${payload.ticketSubject}`,
+            template: 'ticket-received',
+            to: this.to(payload.recipient)
+        }),
         [EmailJob.Verification]: (payload) => ({
             context: {
                 brandName: this.brandName,

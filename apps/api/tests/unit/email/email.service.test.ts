@@ -172,6 +172,47 @@ describe('EmailService', () => {
             });
         });
 
+        it('sends a ticket receipt with a link to the ticket and no message text', async () => {
+            await service.send(EmailJob.TicketReceived, {
+                firstName: 'Jane',
+                recipient: jane,
+                ticketID: 'ticket-1',
+                ticketNumber: 1042,
+                ticketSubject: 'Printer offline'
+            });
+
+            expect(mailerService.sendMail).toHaveBeenCalledWith({
+                context: {
+                    brandName: 'Mayday Command',
+                    firstName: 'Jane',
+                    openedByName: undefined,
+                    ticketNumber: 1042,
+                    ticketSubject: 'Printer offline',
+                    url: 'https://portal.example.com/ticket/ticket-1'
+                },
+                subject: '[#1042] We received your request: Printer offline',
+                template: 'ticket-received',
+                to: jane
+            });
+        });
+
+        it('names the staff member in the receipt when they opened the ticket for the requester', async () => {
+            await service.send(EmailJob.TicketReceived, {
+                firstName: 'Jane',
+                openedByName: 'Ada Agent',
+                recipient: jane,
+                ticketID: 'ticket-1',
+                ticketNumber: 1042,
+                ticketSubject: 'Printer offline'
+            });
+
+            expect(mailerService.sendMail).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    context: expect.objectContaining({ openedByName: 'Ada Agent' })
+                })
+            );
+        });
+
         it('sends the verification code and link', async () => {
             await service.send(EmailJob.Verification, {
                 expiresAt: '2026-12-01T12:10:00.000Z',

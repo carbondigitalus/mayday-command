@@ -25,6 +25,18 @@ export default interface EmailJobPayloads {
     [EmailJob.PasswordChanged]: { firstName: string; recipient: EmailRecipient };
     /** The token for a password reset link, and when it expires. */
     [EmailJob.PasswordReset]: { expiresAt: string; firstName: string; recipient: EmailRecipient; token: string };
+    /** A ticket's receipt for its requester: who it is for, the ticket, and who opened it when that wasn't the
+     * requester. The email links to the ticket by its ID and carries no message text. */
+    [EmailJob.TicketReceived]: {
+        firstName: string;
+        /** The full name of the staff member who opened the ticket for the requester. Left out when the requester opened
+         * it. */
+        openedByName?: string;
+        recipient: EmailRecipient;
+        ticketID: string;
+        ticketNumber: number;
+        ticketSubject: string;
+    };
     /** An email verification code, the token for its link, and when the code expires. */
     [EmailJob.Verification]: {
         expiresAt: string;
