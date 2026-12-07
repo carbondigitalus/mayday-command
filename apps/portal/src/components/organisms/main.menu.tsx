@@ -26,7 +26,7 @@ const staffTicketSection: PortalMenuSection = {
     icon: <TicketIcon />,
     isVisible: true,
     items: [
-        { except: ['/ticket/department'], href: '/ticket', key: 'all', label: 'All Tickets' },
+        { except: ['/ticket/department', '/ticket/mine'], href: '/ticket', key: 'all', label: 'All Tickets' },
         { href: '/ticket/department', key: 'department', label: 'Department Tickets' }
     ],
     key: 'ticket',
