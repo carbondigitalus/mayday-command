@@ -19,7 +19,19 @@ jest.mock('@heroui/react', () => ({
         </div>
     ),
     Chip: ({ children }: { children?: React.ReactNode }) => <span>{children}</span>,
-    Link: ({ children, href }: { children?: React.ReactNode; href?: string }) => <a href={href}>{children}</a>
+    Link: ({
+        'aria-current': ariaCurrent,
+        children,
+        href
+    }: {
+        'aria-current'?: 'page';
+        'children'?: React.ReactNode;
+        'href'?: string;
+    }) => (
+        <a aria-current={ariaCurrent} href={href}>
+            {children}
+        </a>
+    )
 }));
 
 const customer = {
@@ -36,6 +48,10 @@ function links() {
 }
 
 describe('MainMenu', () => {
+    afterEach(() => {
+        window.history.pushState({}, '', '/');
+    });
+
     it('gives a customer the dashboard, organizations and one tickets link', () => {
         render(
             <AccountContext.Provider value={customer}>
@@ -51,7 +67,7 @@ describe('MainMenu', () => {
     });
 
     it.each([AccountRole.PlatformAdmin, AccountRole.PlatformAgent])(
-        'gives a %s a Tickets group with all tickets and department tickets',
+        'gives a %s a Tickets group with all, department and my tickets',
         (role) => {
             render(
                 <AccountContext.Provider value={{ ...customer, role }}>
@@ -63,11 +79,53 @@ describe('MainMenu', () => {
                 ['Dashboard', '/'],
                 ['Organizations', '/organization'],
                 ['All Tickets', '/ticket'],
-                ['Department Tickets', '/ticket/department']
+                ['Department Tickets', '/ticket/department'],
+                ['My Tickets', '/ticket/mine']
             ]);
             expect(screen.getByText('Tickets')).toBeTruthy();
         }
     );
+
+    it.each(['/ticket/department', '/ticket/mine'])('does not highlight All Tickets on %s', (pathname) => {
+        window.history.pushState({}, '', pathname);
+        render(
+            <AccountContext.Provider value={{ ...customer, role: AccountRole.PlatformAgent }}>
+                <MainMenu />
+            </AccountContext.Provider>
+        );
+
+        expect(screen.getByRole('link', { name: 'All Tickets' }).getAttribute('aria-current')).toBeNull();
+    });
+
+    it.each([
+        ['/ticket/department', 'Department Tickets'],
+        ['/ticket/mine', 'My Tickets']
+    ])('highlights only %s on its page', (pathname, label) => {
+        window.history.pushState({}, '', pathname);
+        render(
+            <AccountContext.Provider value={{ ...customer, role: AccountRole.PlatformAgent }}>
+                <MainMenu />
+            </AccountContext.Provider>
+        );
+
+        expect(
+            screen
+                .getAllByRole('link')
+                .filter((link) => link.getAttribute('aria-current') === 'page')
+                .map((link) => link.textContent)
+        ).toEqual([label]);
+    });
+
+    it('highlights All Tickets on a ticket page of its own', () => {
+        window.history.pushState({}, '', '/ticket/abc-123');
+        render(
+            <AccountContext.Provider value={{ ...customer, role: AccountRole.PlatformAgent }}>
+                <MainMenu />
+            </AccountContext.Provider>
+        );
+
+        expect(screen.getByRole('link', { name: 'All Tickets' }).getAttribute('aria-current')).toBe('page');
+    });
 
     it('gives the customer links before the account is known', () => {
         render(<MainMenu />);

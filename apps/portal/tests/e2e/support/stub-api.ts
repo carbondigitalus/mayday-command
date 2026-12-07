@@ -130,7 +130,9 @@ export interface RecordedRequest {
  *                                      members
  * - `GET /ticket` and `GET /ticket/:id`  the tickets, or one with its messages and events. The list is filtered by
  *                                      `status`, which may be `active` for every status but closed and locked, and by
- *                                      `departmentID`, which may be `mine`; the other filters are ignored
+ *                                      `departmentID`, which may be `mine`, and by `assignee`, which may be `mine`
+ *                                      (the signed-in account), `unassigned` or an account ID; the other filters are
+ *                                      ignored
  * - `POST /ticket`                     opens a ticket with its first message
  * - `POST /ticket/message/:id`         adds a reply, or an internal note when `isInternal` is `'true'`
  * - `PATCH /ticket/:id`                changes the status, priority, type, department, assignee or tags, recording an
@@ -395,6 +397,7 @@ async function handle(req: IncomingMessage, res: ServerResponse, requests: Recor
 
         if (path === '/ticket') {
             const { searchParams } = new URL(req.url ?? '/', appURL);
+            const assignee = searchParams.get('assignee');
             const departmentID = searchParams.get('departmentID');
             const status = searchParams.get('status');
 
@@ -402,7 +405,13 @@ async function handle(req: IncomingMessage, res: ServerResponse, requests: Recor
                 .filter((candidate) => {
                     const candidateDepartmentID = String(candidate.assignedDepartment?.id);
 
+                    const candidateAssigneeID = candidate.assignedAccount ? String(candidate.assignedAccount.id) : null;
+
                     return (
+                        (!assignee ||
+                            (assignee === 'unassigned'
+                                ? candidateAssigneeID === null
+                                : candidateAssigneeID === (assignee === 'mine' ? signedInPerson.id : assignee))) &&
                         (!status ||
                             (status === 'active'
                                 ? !finishedStatuses.includes(candidate.status)

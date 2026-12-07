@@ -120,7 +120,7 @@ function request(params: object) {
 }
 
 /** Renders the list for `account` and lets its first load finish. */
-async function renderList(account = customer, view?: 'all' | 'department') {
+async function renderList(account = customer, view?: 'all' | 'department' | 'mine') {
     await act(async () => {
         render(
             <AccountContext.Provider value={account}>
@@ -262,6 +262,55 @@ describe('TicketList', () => {
                 request({ departmentID: myDepartmentsFilter, status: activeStatusFilter })
             );
             expect((screen.getByLabelText('Status') as HTMLSelectElement).value).toBe(activeStatusFilter);
+        });
+    });
+
+    describe('my tickets view', () => {
+        it('starts with my active tickets, titled My Tickets, and puts them back with Reset', async () => {
+            mockAxios.mockImplementation(({ url }: { url: string }) =>
+                Promise.resolve(url.endsWith('/ticket') ? answer(tickets) : { data: { data: [] } })
+            );
+
+            await renderList(agent, 'mine');
+
+            expect(screen.getByRole('heading', { name: 'My Tickets' })).toBeTruthy();
+            expect(mockAxios).toHaveBeenCalledWith(request({ assignee: 'mine', status: activeStatusFilter }));
+            expect((screen.getByLabelText('Status') as HTMLSelectElement).value).toBe(activeStatusFilter);
+
+            choose('Status', 'any');
+            await act(async () => {
+                fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+            });
+
+            expect(mockAxios).toHaveBeenLastCalledWith(request({ assignee: 'mine', status: activeStatusFilter }));
+        });
+
+        it('leaves out the assignee filter and column, which would only ever show me', async () => {
+            mockAxios.mockImplementation(({ url }: { url: string }) =>
+                Promise.resolve(url.endsWith('/ticket') ? answer(tickets) : { data: { data: [] } })
+            );
+
+            await renderList(agent, 'mine');
+
+            expect(screen.queryByLabelText('Assignee')).toBeNull();
+            expect(screen.getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
+                '#',
+                'Subject',
+                'Status',
+                'Priority',
+                'Organization',
+                'Requester',
+                'Last activity'
+            ]);
+            expect(
+                screen
+                    .getAllByRole('row')
+                    .slice(1)
+                    .map((row) => Array.from(row.children).map((cell) => cell.textContent))
+            ).toEqual([
+                ['1042', 'Printer offline', 'Open', 'Urgent', 'Acme', 'Jane Doe', '12/3/2026'],
+                ['1043', 'Lights flicker', '', '', '', '—', '']
+            ]);
         });
     });
 
@@ -490,6 +539,18 @@ describe('TicketList', () => {
 
             expect(screen.getByRole('heading', { name: 'Department Tickets' })).toBeTruthy();
             expect(screen.getByText(/Department tickets are for the staff who work them/)).toBeTruthy();
+            expect(screen.getByRole('link', { name: 'Tickets' }).getAttribute('href')).toBe('/ticket');
+            expect(screen.queryByRole('form', { name: 'Find tickets' })).toBeNull();
+            expect(mockAxios).not.toHaveBeenCalled();
+        });
+
+        it('shows a customer a notice instead of my tickets, and asks for nothing', async () => {
+            mockAxios.mockImplementation(answerWith([], tickets));
+
+            await renderList(customer, 'mine');
+
+            expect(screen.getByRole('heading', { name: 'My Tickets' })).toBeTruthy();
+            expect(screen.getByText(/Tickets are assigned to the staff who work them/)).toBeTruthy();
             expect(screen.getByRole('link', { name: 'Tickets' }).getAttribute('href')).toBe('/ticket');
             expect(screen.queryByRole('form', { name: 'Find tickets' })).toBeNull();
             expect(mockAxios).not.toHaveBeenCalled();

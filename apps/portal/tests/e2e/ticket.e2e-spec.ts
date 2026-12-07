@@ -288,4 +288,35 @@ describe('Tickets (browser)', () => {
         await (await waitForButton(driver, 'Reset')).click();
         await waitForSubjects(['Harbor open', 'Pier open']);
     });
+
+    it('shows staff their own active tickets, reached from the sidebar, and widens the status to include closed ones', async () => {
+        const mineOpen = await seed('POST', '/ticket', { body: 'x', subject: 'Mine open' });
+        const mineClosed = await seed('POST', '/ticket', { body: 'x', subject: 'Mine closed' });
+
+        await seed('PATCH', `/ticket/${mineOpen.id}`, { assignedAccountID: 'account-1' });
+        await seed('PATCH', `/ticket/${mineClosed.id}`, { assignedAccountID: 'account-1' });
+        await seed('PATCH', `/ticket/${mineClosed.id}`, { status: 'closed' });
+        await seed('POST', '/ticket', { body: 'x', subject: 'Nobody open' });
+        await setSignedInRole('platform:agent');
+        await driver.get(ticketsURL);
+
+        await waitFor(By.xpath('//a[normalize-space(.)="Printer offline"]'));
+        await (await waitFor(By.xpath('//nav[@aria-label="Portal menu"]//a[normalize-space(.)="My Tickets"]'))).click();
+        await waitForURL(driver, '/ticket/mine');
+
+        await waitFor(By.xpath('//h1[normalize-space(.)="My Tickets"]'));
+        await waitForSubjects(['Mine open']);
+
+        const highlighted = await driver.findElements(By.css('nav[aria-label="Portal menu"] a[aria-current="page"]'));
+
+        expect(await Promise.all(highlighted.map((link) => link.getText()))).toEqual(['My Tickets']);
+        expect(await driver.findElements(By.xpath('//label[normalize-space(.)="Assignee"]'))).toHaveLength(0);
+
+        await choose('Status', 'Any');
+        await (await waitForButton(driver, 'Search')).click();
+        await waitForSubjects(['Mine closed', 'Mine open', 'Printer offline']);
+
+        await (await waitForButton(driver, 'Reset')).click();
+        await waitForSubjects(['Mine open']);
+    });
 });

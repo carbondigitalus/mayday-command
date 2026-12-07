@@ -47,9 +47,9 @@ interface Filters {
     type: string;
 }
 
-/** Which tickets the list starts with: `all` of the ones the account may see, or the active tickets of the
- * `department`s the account belongs to. */
-export type TicketListView = 'all' | 'department';
+/** Which tickets the list starts with: `all` of the ones the account may see, the active tickets of the
+ * `department`s the account belongs to, or the active tickets assigned to the account (`mine`). */
+export type TicketListView = 'all' | 'department' | 'mine';
 
 export interface TicketListProps {
     /** Defaults to `all`. */
@@ -94,12 +94,19 @@ const emptyFilters: Filters = {
 
 const pageLimit = 25;
 
-/** What each view is called, and the filters it starts with. */
-const viewDetails: Record<TicketListView, { filters: Filters; title: string }> = {
+/** What each view is called, and the filters it starts with. A view with a `staffNotice` is for staff only: anyone
+ * else sees the notice instead of the list. */
+const viewDetails: Record<TicketListView, { filters: Filters; staffNotice?: string; title: string }> = {
     all: { filters: emptyFilters, title: 'Tickets' },
     department: {
         filters: { ...emptyFilters, departmentID: myDepartmentsFilter, status: activeStatusFilter },
+        staffNotice: 'Department tickets are for the staff who work them.',
         title: 'Department Tickets'
+    },
+    mine: {
+        filters: { ...emptyFilters, assignee: 'mine', status: activeStatusFilter },
+        staffNotice: 'Tickets are assigned to the staff who work them.',
+        title: 'My Tickets'
     }
 };
 
@@ -110,7 +117,8 @@ function personName(person?: { firstName?: string; lastName?: string } | null): 
 
 /** The tickets the signed-in account may see, with filters and paging. Platform staff can also filter by
  * organization, assignee and tag. The `department` view starts with the active tickets of the account's
- * departments. Must render inside the portal template, which provides the account. */
+ * departments, and the `mine` view with the active tickets assigned to the account, without the assignee
+ * filter and column. Must render inside the portal template, which provides the account. */
 export default class TicketList extends React.Component<TicketListProps, ListState> {
     static contextType = AccountContext;
     declare context: React.ContextType<typeof AccountContext>;
@@ -139,7 +147,7 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
     }
 
     componentDidMount(): void {
-        if (this.isDepartmentViewBlocked) {
+        if (this.isStaffViewBlocked) {
             return;
         }
 
@@ -155,13 +163,13 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
         }
     }
 
-    /** Whether the department view was opened by someone who belongs to no department by definition: a customer. */
-    private get isDepartmentViewBlocked(): boolean {
-        return this.props.view === 'department' && !this.isStaff;
-    }
-
     private get isStaff(): boolean {
         return hasAnyRole(this.context, platformRoles);
+    }
+
+    /** Whether a staff-only view was opened by someone who isn't staff: a customer. */
+    private get isStaffViewBlocked(): boolean {
+        return viewDetails[this.props.view ?? 'all'].staffNotice !== undefined && !this.isStaff;
     }
 
     /** Puts every filter back to what the view starts with, and searches again. */
@@ -272,7 +280,9 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
                 ? [<TableCell key='department'>{ticket.assignedDepartment?.name ?? '—'}</TableCell>]
                 : []),
             <TableCell key='requester'>{personName(ticket.requester)}</TableCell>,
-            <TableCell key='assignee'>{personName(ticket.assignedAccount)}</TableCell>,
+            ...(this.props.view === 'mine'
+                ? []
+                : [<TableCell key='assignee'>{personName(ticket.assignedAccount)}</TableCell>]),
             <TableCell key='lastActivity'>
                 {ticket.updatedOn && new Date(ticket.updatedOn).toLocaleDateString('en-US')}
             </TableCell>
@@ -310,14 +320,16 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
     }
 
     render() {
-        if (this.isDepartmentViewBlocked) {
+        if (this.isStaffViewBlocked) {
+            const { staffNotice, title } = viewDetails[this.props.view ?? 'all'];
+
             return (
                 <div className='mx-20 my-10'>
                     <div className='border-b-4 border-safetyYellow mb-6 pb-2'>
-                        <h1 className='font-bold text-3xl text-black'>{viewDetails.department.title}</h1>
+                        <h1 className='font-bold text-3xl text-black'>{title}</h1>
                     </div>
                     <p>
-                        Department tickets are for the staff who work them. You can find your own tickets under{' '}
+                        {staffNotice} You can find your own tickets under{' '}
                         <Link className='font-bold text-black underline' href='/ticket'>
                             Tickets
                         </Link>
@@ -354,7 +366,7 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
             'Organization',
             ...(this.props.view === 'department' ? ['Department'] : []),
             'Requester',
-            'Assignee',
+            ...(this.props.view === 'mine' ? [] : ['Assignee']),
             'Last activity'
         ];
 
@@ -496,7 +508,9 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
                                     ],
                                     false
                                 )}
-                            {this.isStaff && this.renderFilter('assignee', 'Assignee', assigneeOptions)}
+                            {this.isStaff &&
+                                this.props.view !== 'mine' &&
+                                this.renderFilter('assignee', 'Assignee', assigneeOptions)}
                             {this.isStaff &&
                                 this.renderFilter(
                                     'tagID',
