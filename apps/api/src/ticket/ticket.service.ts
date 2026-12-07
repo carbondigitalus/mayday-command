@@ -110,7 +110,8 @@ export default class TicketService {
      * customer's reply moves a pending, resolved or closed ticket back to open, clearing an assignment that's no
      * longer valid if it was closed. A locked ticket refuses every reply: staff set it back to closed first, reply, and
      * lock it again. A staff reply doesn't change the status. Uploaded attachments are deleted again if saving the
-     * reply fails.
+     * reply fails. Once it's saved, a staff reply is emailed to the requester and a customer's to the assignee as the
+     * reply leaves them (a reopened ticket may have lost its assignee); an internal note emails nobody.
      * @throws ForbiddenException when a customer sends an internal note.
      * @throws ConflictException when the ticket is locked.
      * @throws NotFoundException when the ticket doesn't exist or `author` may not see it. */
@@ -163,6 +164,14 @@ export default class TicketService {
         }
 
         this.logger.debug(`Message added to ticket ${ticketID} by ${author.id}`, logContext);
+
+        if (!isInternal) {
+            const notifiable = await this.findNotifiableTicket(ticket, changes.assignedAccount);
+
+            if (notifiable) {
+                await this.ticketNotificationService.replied(notifiable, author, isInternal);
+            }
+        }
 
         return this.readOne(ticketID, author);
     }
@@ -689,6 +698,29 @@ export default class TicketService {
         }
 
         return account;
+    }
+
+    /** `ticket` for the emails about it: its id, number and subject, with its requester and `assignee` loaded with the
+     * email address, name and `isActive` the ticket views never select (they'd show a customer the assignee's
+     * address). Null when the requester can't be found, so there is nobody to email. */
+    private async findNotifiableTicket(ticket: Ticket, assignee: Account | null) {
+        const accountList = await this.accountRepository.find({
+            select: { email: true, firstName: true, id: true, isActive: true, lastName: true },
+            where: { id: In([ticket.requester.id, ...(assignee ? [assignee.id] : [])]) }
+        });
+        const requester = accountList.find((account) => account.id === ticket.requester.id);
+
+        if (!requester) {
+            return null;
+        }
+
+        return {
+            assignedAccount: accountList.find((account) => account.id === assignee?.id) ?? null,
+            id: ticket.id,
+            number: ticket.number,
+            requester,
+            subject: ticket.subject
+        };
     }
 
     /** The requester a staff member named for a new ticket: `creator` themselves, or an account in the organization

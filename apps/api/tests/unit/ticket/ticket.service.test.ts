@@ -125,7 +125,11 @@ describe('TicketService', () => {
             save: jest.fn((data: object) => Promise.resolve({ id: 'ticket-1', ...data })),
             update: jest.fn()
         };
-        accountRepository = { exists: jest.fn().mockResolvedValue(true), find: jest.fn(), findOne: jest.fn() };
+        accountRepository = {
+            exists: jest.fn().mockResolvedValue(true),
+            find: jest.fn().mockResolvedValue([]),
+            findOne: jest.fn()
+        };
         departmentRepository = {
             exists: jest.fn().mockResolvedValue(true),
             find: jest.fn(),
@@ -650,6 +654,108 @@ describe('TicketService', () => {
             );
 
             expect(manager.create).toHaveBeenCalledWith(TicketMessage, expect.objectContaining({ isInternal: true }));
+        });
+
+        describe('emails', () => {
+            const requesterAccount = {
+                email: 'cust@example.com',
+                firstName: 'Cora',
+                id: 'cust-1',
+                isActive: true,
+                lastName: 'Customer'
+            };
+            const assigneeAccount = {
+                email: 'agent@example.com',
+                firstName: 'Ada',
+                id: 'agent-2',
+                isActive: true,
+                lastName: 'Agent'
+            };
+
+            beforeEach(() => {
+                accountRepository.find.mockResolvedValue([requesterAccount, assigneeAccount]);
+            });
+
+            it('loads the people to email with the fields the ticket views leave out, then tells the requester about a staff reply', async () => {
+                ticketRepository.findOne.mockResolvedValueOnce(buildTicket({ assignedAccount: otherAgent }));
+
+                await service.addMessage('ticket-1', { body: 'Any update?' }, undefined, agent);
+
+                expect(accountRepository.find).toHaveBeenCalledWith({
+                    select: { email: true, firstName: true, id: true, isActive: true, lastName: true },
+                    where: { id: In(['cust-1', 'agent-2']) }
+                });
+                expect(notifications.replied).toHaveBeenCalledWith(
+                    {
+                        assignedAccount: assigneeAccount,
+                        id: 'ticket-1',
+                        number: 1042,
+                        requester: requesterAccount,
+                        subject: 'Leak in unit 4B'
+                    },
+                    agent,
+                    false
+                );
+            });
+
+            it('passes a customer reply on with the assignee', async () => {
+                ticketRepository.findOne.mockResolvedValueOnce(buildTicket({ assignedAccount: otherAgent }));
+
+                await service.addMessage('ticket-1', { body: 'Still broken.' }, undefined, customer);
+
+                expect(notifications.replied).toHaveBeenCalledWith(
+                    expect.objectContaining({ assignedAccount: assigneeAccount }),
+                    customer,
+                    false
+                );
+            });
+
+            it('leaves the assignee out when the customer reply reopened the ticket and cleared the assignment', async () => {
+                ticketRepository.findOne.mockResolvedValueOnce(
+                    buildTicket({
+                        assignedAccount: Object.assign(new Account(), {
+                            id: 'agent-2',
+                            role: AccountRole.OrganizationMember
+                        }),
+                        status: TicketStatus.Closed
+                    })
+                );
+
+                await service.addMessage('ticket-1', { body: 'It broke again.' }, undefined, customer);
+
+                expect(accountRepository.find).toHaveBeenCalledWith(
+                    expect.objectContaining({ where: { id: In(['cust-1']) } })
+                );
+                expect(notifications.replied).toHaveBeenCalledWith(
+                    expect.objectContaining({ assignedAccount: null }),
+                    customer,
+                    false
+                );
+            });
+
+            it('looks nobody up and emails nobody for an internal note', async () => {
+                await service.addMessage('ticket-1', { body: 'Vendor quote.', isInternal: 'true' }, undefined, agent);
+
+                expect(accountRepository.find).not.toHaveBeenCalled();
+                expect(notifications.replied).not.toHaveBeenCalled();
+            });
+
+            it('sends no email when the reply cannot be saved', async () => {
+                manager.save.mockRejectedValue(new Error('database down'));
+
+                await expect(service.addMessage('ticket-1', { body: 'Hello' }, undefined, agent)).rejects.toThrow(
+                    'database down'
+                );
+                expect(notifications.replied).not.toHaveBeenCalled();
+            });
+
+            it('sends no email when the requester can no longer be found', async () => {
+                accountRepository.find.mockResolvedValue([]);
+
+                await service.addMessage('ticket-1', { body: 'Any update?' }, undefined, agent);
+
+                expect(notifications.replied).not.toHaveBeenCalled();
+            });
         });
 
         it('refuses an internal note from a customer (403)', async () => {
