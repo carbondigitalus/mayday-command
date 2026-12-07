@@ -543,6 +543,18 @@ describe('TicketList', () => {
             expect(screen.queryByRole('form', { name: 'Find tickets' })).toBeNull();
             expect(mockAxios).not.toHaveBeenCalled();
         });
+
+        it('shows a customer a notice instead of my tickets, and asks for nothing', async () => {
+            mockAxios.mockImplementation(answerWith([], tickets));
+
+            await renderList(customer, 'mine');
+
+            expect(screen.getByRole('heading', { name: 'My Tickets' })).toBeTruthy();
+            expect(screen.getByText(/Tickets are assigned to the staff who work them/)).toBeTruthy();
+            expect(screen.getByRole('link', { name: 'Tickets' }).getAttribute('href')).toBe('/ticket');
+            expect(screen.queryByRole('form', { name: 'Find tickets' })).toBeNull();
+            expect(mockAxios).not.toHaveBeenCalled();
+        });
     });
 
     describe('reset', () => {
