@@ -11,7 +11,7 @@ A customer sends a Mayday. Your team picks it up, sees the full conversation, an
 
 Built by Carbon Digital.
 
-> **Project status:** Early development. The features, repository layout, and deployment workflow below are planned. Installation instructions will be added with the first runnable release.
+> **Project status:** Early development. Tickets, teams, accounts, and email notifications work today. Incoming email, a public intake form, installation instructions, and the upgrade workflow are still planned.
 
 ## Why Mayday Command?
 
@@ -19,28 +19,30 @@ Support teams need an inbox they can work out of, a clear owner for every reques
 
 Mayday Command is built around that everyday workflow. Your team can run it on its own infrastructure under the MIT license.
 
-## First release roadmap (v0.1.0)
+## What works today
 
-- [ ] **Shared inbox** — See new and open requests in one place.
-- [ ] **Email to ticket** — Turn incoming support email into tickets automatically and attach replies to the right conversation. Microsoft 365 is the first planned mail integration.
-- [ ] **Web intake** — Give customers a public form to submit a request.
-- [ ] **Replies and internal notes** — Keep customer correspondence and private team notes on the same ticket.
-- [ ] **Assignment and status** — See who owns a request and what still needs attention.
-- [ ] **Customer portal** — Let customers view and follow up on their requests.
-- [ ] **Email connection checks** — Verify authentication, Inbox access, outbound delivery, and new-mail notifications separately so operators can see where setup failed.
-- [ ] **Railway Template** - Setup a one-click Railway template, so initial launch is much faster.
+- **Tickets** — Customers open tickets for their organization and follow them in the portal. Replies take file attachments, and staff can add internal notes that customers never see.
+- **Status and ownership** — Statuses run from Open to Locked, with priority and type. Resolved and pending tickets close on their own after a week, and closed tickets lock after a month. Tickets are assigned to a department and a person, and a customer's reply reopens a waiting ticket.
+- **Finding work** — Search and filters by status, priority, type, organization, department, assignee, and tag. Staff get **All Tickets**, **Department Tickets**, and **My Tickets** views, plus staff-only tags and a full history of every change.
+- **Teams and access** — Platform admins and agents run the help desk. Organization admins and members are customers: admins see all of their organization's tickets, members see their own. Invitations, departments, and an admin area for accounts, departments, and tags.
+- **Accounts and security** — Registration, login, password reset, email verification, and two-factor sign-in by emailed code.
+- **Email notifications** — Short notices with a link to the ticket: a receipt when a ticket is created, a note when staff reply, an alert to the assignee when the customer replies or a ticket is assigned, and a message when a ticket is resolved or closed. Reply text is never sent by email.
 
 ## Architecture
 
-Mayday Command is planned as a TypeScript monorepo managed with [Turborepo](https://turbo.build/). The apps share a repository and can share TypeScript contracts. Each app has its own build, runtime configuration, and deployment.
+Mayday Command is a TypeScript monorepo managed with [Turborepo](https://turbo.build/). The apps share a repository and share TypeScript contracts. Each app has its own build, runtime configuration, and deployment.
 
-| App           | Stack                          | Role                                                                             |
-| ------------- | ------------------------------ | -------------------------------------------------------------------------------- |
-| `apps/api`    | [NestJS](https://nestjs.com/)  | Ticket data, permissions, email processing, and provider webhooks                |
-| `apps/portal` | [Next.js](https://nextjs.org/) | Login and registration, agent workspace, public intake form, and customer portal |
-| `apps/web`    | [Next.js](https://nextjs.org/) | Public website                                                                   |
+| App           | Stack                          | Role                                                                                          |
+| ------------- | ------------------------------ | --------------------------------------------------------------------------------------------- |
+| `apps/api`    | [NestJS](https://nestjs.com/)  | Ticket data, permissions, and email notifications; incoming email and webhooks are planned    |
+| `apps/portal` | [Next.js](https://nextjs.org/) | Login and registration, agent workspace, and customer portal; a public intake form is planned |
+| `apps/web`    | [Next.js](https://nextjs.org/) | Public website                                                                                |
 
-PostgreSQL is the planned database. Shared contracts and workspace tooling will live under `packages/`.
+PostgreSQL holds the data, Redis runs the email queue, and S3-compatible storage holds attachments. Shared contracts and workspace tooling live under `packages/`.
+
+## Local development
+
+`npm run docker:up` starts PostgreSQL, Redis, and S3-compatible storage locally, and `npm run docker:down` stops them. `npm run start:dev` runs the apps, and `npm run preflight` runs the formatting, lint, type, and test checks. The [contributing guide](.github/contributing.md) covers setup in full.
 
 ## Self-hosting
 
