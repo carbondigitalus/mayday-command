@@ -3,7 +3,7 @@ import { By, WebDriver } from 'selenium-webdriver';
 
 // Custom Modules
 import { loginURL, validEmailCode, verifyEmailURL } from './support/constants';
-import { recordedRequests, startBrowser, waitForButton, waitForText, waitForURL } from './support/browser';
+import { clickButton, recordedRequests, startBrowser, waitForButton, waitForText, waitForURL } from './support/browser';
 
 describe('Email verification (browser)', () => {
     let driver: WebDriver;
@@ -55,7 +55,7 @@ describe('Email verification (browser)', () => {
 
     it('sends a new code, holds the resend button, and confirms with the new token', async () => {
         await openVerifyEmail('verify-token');
-        await (await waitForButton(driver, 'Resend Code')).click();
+        await clickButton(driver, 'Resend Code');
 
         await waitForText(driver, 'A new code is on its way.');
         expect(await (await waitForButton(driver, 'Resend Code (')).isEnabled()).toBe(false);
@@ -71,7 +71,7 @@ describe('Email verification (browser)', () => {
 
     it('resumes the countdown when the resend wait is still running', async () => {
         await openVerifyEmail('cooldown-token');
-        await (await waitForButton(driver, 'Resend Code')).click();
+        await clickButton(driver, 'Resend Code');
 
         await waitForText(driver, 'Please wait 42 seconds before requesting another code.');
         expect(await (await waitForButton(driver, 'Resend Code (4')).isEnabled()).toBe(false);
