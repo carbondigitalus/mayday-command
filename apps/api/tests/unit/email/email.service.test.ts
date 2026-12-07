@@ -213,6 +213,31 @@ describe('EmailService', () => {
             );
         });
 
+        it('sends a ticket reply notice with the author and a link, and no message text', async () => {
+            await service.send(EmailJob.TicketReply, {
+                authorName: 'Ada Agent',
+                firstName: 'Jane',
+                recipient: jane,
+                ticketID: 'ticket-1',
+                ticketNumber: 1042,
+                ticketSubject: 'Printer offline'
+            });
+
+            expect(mailerService.sendMail).toHaveBeenCalledWith({
+                context: {
+                    authorName: 'Ada Agent',
+                    brandName: 'Mayday Command',
+                    firstName: 'Jane',
+                    ticketNumber: 1042,
+                    ticketSubject: 'Printer offline',
+                    url: 'https://portal.example.com/ticket/ticket-1'
+                },
+                subject: '[#1042] New reply: Printer offline',
+                template: 'ticket-reply',
+                to: jane
+            });
+        });
+
         it('sends the verification code and link', async () => {
             await service.send(EmailJob.Verification, {
                 expiresAt: '2026-12-01T12:10:00.000Z',

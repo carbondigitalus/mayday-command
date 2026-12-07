@@ -37,6 +37,17 @@ export default interface EmailJobPayloads {
         ticketNumber: number;
         ticketSubject: string;
     };
+    /** A staff reply on a ticket, for its requester: who wrote it and which ticket. The email links to the ticket by
+     * its ID and carries no message text. */
+    [EmailJob.TicketReply]: {
+        /** The full name of the staff member who replied. */
+        authorName: string;
+        firstName: string;
+        recipient: EmailRecipient;
+        ticketID: string;
+        ticketNumber: number;
+        ticketSubject: string;
+    };
     /** An email verification code, the token for its link, and when the code expires. */
     [EmailJob.Verification]: {
         expiresAt: string;

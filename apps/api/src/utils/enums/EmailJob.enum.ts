@@ -11,6 +11,8 @@ enum EmailJob {
     PasswordReset = 'password-reset',
     /** Tells a ticket's requester that the ticket was opened, with its number and a link to it. */
     TicketReceived = 'ticket-received',
+    /** Tells a ticket's requester that staff replied, with a link to the ticket. */
+    TicketReply = 'ticket-reply',
     /** A code and link to verify the account's email address. */
     Verification = 'verification',
     /** Sent once the email address is verified. */

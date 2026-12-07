@@ -84,6 +84,19 @@ export default class EmailService {
             template: 'ticket-received',
             to: this.to(payload.recipient)
         }),
+        [EmailJob.TicketReply]: (payload) => ({
+            context: {
+                authorName: payload.authorName,
+                brandName: this.brandName,
+                firstName: payload.firstName,
+                ticketNumber: payload.ticketNumber,
+                ticketSubject: payload.ticketSubject,
+                url: this.portalURL(`/ticket/${payload.ticketID}`)
+            },
+            subject: `[#${payload.ticketNumber}] New reply: ${payload.ticketSubject}`,
+            template: 'ticket-reply',
+            to: this.to(payload.recipient)
+        }),
         [EmailJob.Verification]: (payload) => ({
             context: {
                 brandName: this.brandName,
