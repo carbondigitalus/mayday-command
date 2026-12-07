@@ -4,6 +4,7 @@ import TicketStatus from '@mayday-command/utils/enums/TicketStatus.enum';
 
 // Custom Modules
 import EmailJob from '../enums/EmailJob.enum';
+import TicketAlertReason from '../enums/TicketAlertReason.enum';
 import EmailRecipient from './EmailRecipient.interface';
 
 /** The data queued with each {@link EmailJob}. Queued data travels as JSON, so moments are ISO strings. Every
@@ -44,6 +45,19 @@ export default interface EmailJobPayloads {
         /** The full name of the staff member who replied. */
         authorName: string;
         firstName: string;
+        recipient: EmailRecipient;
+        ticketID: string;
+        ticketNumber: number;
+        ticketSubject: string;
+    };
+    /** An alert for a ticket's assignee: why, who caused it and which ticket. The email links to the ticket by its ID
+     * and carries no message text. */
+    [EmailJob.TicketStaffAlert]: {
+        /** The full name of the person whose action caused the alert: who assigned the ticket, replied, or opened it. */
+        actorName: string;
+        /** The assignee's first name. */
+        firstName: string;
+        reason: TicketAlertReason;
         recipient: EmailRecipient;
         ticketID: string;
         ticketNumber: number;

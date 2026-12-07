@@ -13,6 +13,7 @@ import EmailService from 'src/email/email.service';
 import LoggerService from 'src/logger/logger.service';
 import { emailQueueName } from 'src/message-queue/mq.options';
 import EmailJob from 'src/utils/enums/EmailJob.enum';
+import TicketAlertReason from 'src/utils/enums/TicketAlertReason.enum';
 
 process.env.EMAIL_FROM = 'Mayday Command';
 process.env.PORTAL_URL = 'https://portal.example.com/';
@@ -236,6 +237,37 @@ describe('EmailService', () => {
                 subject: '[#1042] New reply: Printer offline',
                 template: 'ticket-reply',
                 to: jane
+            });
+        });
+
+        it.each([
+            [TicketAlertReason.Assigned, 'Assigned to you'],
+            [TicketAlertReason.CustomerReply, 'New customer reply'],
+            [TicketAlertReason.NewTicket, 'New ticket assigned to you']
+        ])('sends a staff alert for %s, with the person behind it and a link', async (reason, wording) => {
+            await service.send(EmailJob.TicketStaffAlert, {
+                actorName: 'Jane Doe',
+                firstName: 'Ada',
+                reason,
+                recipient: { address: 'ada@example.com', name: 'Ada Agent' },
+                ticketID: 'ticket-1',
+                ticketNumber: 1042,
+                ticketSubject: 'Printer offline'
+            });
+
+            expect(mailerService.sendMail).toHaveBeenCalledWith({
+                context: {
+                    actorName: 'Jane Doe',
+                    brandName: 'Mayday Command',
+                    firstName: 'Ada',
+                    reason,
+                    ticketNumber: 1042,
+                    ticketSubject: 'Printer offline',
+                    url: 'https://portal.example.com/ticket/ticket-1'
+                },
+                subject: `[#1042] ${wording}: Printer offline`,
+                template: 'ticket-staff-alert',
+                to: { address: 'ada@example.com', name: 'Ada Agent' }
             });
         });
 
