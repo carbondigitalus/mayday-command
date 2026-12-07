@@ -284,6 +284,34 @@ describe('TicketList', () => {
 
             expect(mockAxios).toHaveBeenLastCalledWith(request({ assignee: 'mine', status: activeStatusFilter }));
         });
+
+        it('leaves out the assignee filter and column, which would only ever show me', async () => {
+            mockAxios.mockImplementation(({ url }: { url: string }) =>
+                Promise.resolve(url.endsWith('/ticket') ? answer(tickets) : { data: { data: [] } })
+            );
+
+            await renderList(agent, 'mine');
+
+            expect(screen.queryByLabelText('Assignee')).toBeNull();
+            expect(screen.getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
+                '#',
+                'Subject',
+                'Status',
+                'Priority',
+                'Organization',
+                'Requester',
+                'Last activity'
+            ]);
+            expect(
+                screen
+                    .getAllByRole('row')
+                    .slice(1)
+                    .map((row) => Array.from(row.children).map((cell) => cell.textContent))
+            ).toEqual([
+                ['1042', 'Printer offline', 'Open', 'Urgent', 'Acme', 'Jane Doe', '12/3/2026'],
+                ['1043', 'Lights flicker', '', '', '', '—', '']
+            ]);
+        });
     });
 
     describe('department filter', () => {

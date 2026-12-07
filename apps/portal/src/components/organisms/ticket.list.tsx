@@ -114,7 +114,8 @@ function personName(person?: { firstName?: string; lastName?: string } | null): 
 
 /** The tickets the signed-in account may see, with filters and paging. Platform staff can also filter by
  * organization, assignee and tag. The `department` view starts with the active tickets of the account's
- * departments, and the `mine` view with the active tickets assigned to the account. Must render inside the portal template, which provides the account. */
+ * departments, and the `mine` view with the active tickets assigned to the account, without the assignee
+ * filter and column. Must render inside the portal template, which provides the account. */
 export default class TicketList extends React.Component<TicketListProps, ListState> {
     static contextType = AccountContext;
     declare context: React.ContextType<typeof AccountContext>;
@@ -276,7 +277,9 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
                 ? [<TableCell key='department'>{ticket.assignedDepartment?.name ?? '—'}</TableCell>]
                 : []),
             <TableCell key='requester'>{personName(ticket.requester)}</TableCell>,
-            <TableCell key='assignee'>{personName(ticket.assignedAccount)}</TableCell>,
+            ...(this.props.view === 'mine'
+                ? []
+                : [<TableCell key='assignee'>{personName(ticket.assignedAccount)}</TableCell>]),
             <TableCell key='lastActivity'>
                 {ticket.updatedOn && new Date(ticket.updatedOn).toLocaleDateString('en-US')}
             </TableCell>
@@ -358,7 +361,7 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
             'Organization',
             ...(this.props.view === 'department' ? ['Department'] : []),
             'Requester',
-            'Assignee',
+            ...(this.props.view === 'mine' ? [] : ['Assignee']),
             'Last activity'
         ];
 
@@ -500,7 +503,9 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
                                     ],
                                     false
                                 )}
-                            {this.isStaff && this.renderFilter('assignee', 'Assignee', assigneeOptions)}
+                            {this.isStaff &&
+                                this.props.view !== 'mine' &&
+                                this.renderFilter('assignee', 'Assignee', assigneeOptions)}
                             {this.isStaff &&
                                 this.renderFilter(
                                     'tagID',
