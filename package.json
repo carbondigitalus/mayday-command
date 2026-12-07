@@ -1,6 +1,6 @@
 {
     "name": "mayday-command",
-    "version": "0.0.32",
+    "version": "0.0.33",
     "private": true,
     "license": "MIT",
     "scripts": {
@@ -9,6 +9,8 @@
         "build:portal": "npx turbo run build --filter=@mayday-command/portal",
         "build:web": "npx turbo run build --filter=@mayday-command/web",
         "build:web:staging": "npx turbo run build:staging --filter=@mayday-command/web",
+        "docker:down": "docker compose down",
+        "docker:up": "docker compose up -d",
         "format": "turbo format",
         "lint": "turbo lint",
         "preflight": "gulp pre-flight",
