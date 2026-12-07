@@ -23,6 +23,7 @@ import TicketMessageDTO from './dto/message.dto';
 import TicketQueryDTO from './dto/query.dto';
 import TicketUpdateDTO from './dto/update.dto';
 import TicketChanges from './ticket-changes';
+import TicketNotificationService from './ticket-notification.service';
 import AssetsService from 'src/assets/assets.service';
 import Account from 'src/database/account.entity';
 import Asset from 'src/database/asset.entity';
@@ -83,8 +84,8 @@ const departmentEventTypes: TicketEventType[] = [TicketEventType.DepartmentArchi
 /** Tickets: creating them, replying, changing them, and reading them within each role's visibility. */
 @Injectable()
 export default class TicketService {
-    /** The account, department, organization, tag, ticket and ticket message repositories, plus the assets service and
-     * the logger. */
+    /** The account, department, organization, tag, ticket and ticket message repositories, plus the assets service, the
+     * logger and the service that emails people about what happens on a ticket. */
     constructor(
         @InjectRepository(Account)
         private accountRepository: Repository<Account>,
@@ -101,7 +102,8 @@ export default class TicketService {
         @InjectRepository(TicketMessage)
         private ticketMessageRepository: Repository<TicketMessage>,
         private assetsService: AssetsService,
-        private logger: LoggerService
+        private logger: LoggerService,
+        private ticketNotificationService: TicketNotificationService
     ) {}
 
     /** Adds `author`'s reply to the ticket, with any attachments in `files`. Only staff can write internal notes. A
@@ -233,7 +235,8 @@ export default class TicketService {
      * the organization and is always the requester; anyone may set the type and priority. Platform staff must name the
      * requester, either someone in the organization or themselves, and may also set the assignee and tags, each tag
      * recorded with a "tag added" event. A customer's requester, assignee and tags are dropped rather than refused.
-     * Uploaded attachments are deleted again if saving the ticket fails.
+     * Uploaded attachments are deleted again if saving the ticket fails. Once it's saved, the requester is sent a receipt
+     * and the assignee, if any, an alert.
      * @throws NotFoundException when the organization, department or assignee doesn't exist, or a customer doesn't
      * belong to the organization.
      * @throws BadRequestException when the requester, department or assignee isn't allowed. */
@@ -315,7 +318,14 @@ export default class TicketService {
 
         this.logger.debug(`Ticket ${ticketID} created by ${creator.id}`, logContext);
 
-        return this.readOne(ticketID, creator);
+        const created = await this.readOne(ticketID, creator);
+
+        await this.ticketNotificationService.created(
+            { assignedAccount, id: created.id, number: created.number, requester, subject: created.subject },
+            creator
+        );
+
+        return created;
     }
 
     /** One page of the tickets `account` may see, most recently active first, filtered by `query`. Platform admins and
@@ -664,7 +674,7 @@ export default class TicketService {
      * @throws BadRequestException when it doesn't have a platform role. */
     private async findAssignableAccount(accountID: string, logContext: string) {
         const account = await this.accountRepository.findOne({
-            select: { ...accountSummarySelect, role: true },
+            select: { ...accountSummarySelect, email: true, isActive: true, role: true },
             where: { id: accountID }
         });
 
@@ -699,7 +709,7 @@ export default class TicketService {
         }
 
         const requester = await this.accountRepository.findOne({
-            select: { ...accountSummarySelect, email: true },
+            select: { ...accountSummarySelect, email: true, isActive: true },
             where: { id: requesterID, organizationList: { id: organizationID } }
         });
 

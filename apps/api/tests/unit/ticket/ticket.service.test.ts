@@ -31,6 +31,7 @@ import TicketEvent from 'src/database/ticket-event.entity';
 import TicketMessage from 'src/database/ticket-message.entity';
 import Ticket from 'src/database/ticket.entity';
 import LoggerService from 'src/logger/logger.service';
+import TicketNotificationService from 'src/ticket/ticket-notification.service';
 import TicketService from 'src/ticket/ticket.service';
 
 describe('TicketService', () => {
@@ -43,6 +44,7 @@ describe('TicketService', () => {
     let ticketEventRepository: { find: jest.Mock };
     let ticketMessageRepository: { find: jest.Mock };
     let assetsService: { delete: jest.Mock; upload: jest.Mock };
+    let notifications: { assigned: jest.Mock; created: jest.Mock; replied: jest.Mock; statusChanged: jest.Mock };
     /** The transaction's entity manager. */
     let manager: {
         create: jest.Mock;
@@ -71,10 +73,12 @@ describe('TicketService', () => {
             assignedAccount: null,
             assignedDepartment: null,
             id: 'ticket-1',
+            number: 1042,
             organization: Object.assign(new Organization(), { id: 'org-1' }),
             priority: TicketPriority.Normal,
             requester: customer,
             status: TicketStatus.Open,
+            subject: 'Leak in unit 4B',
             type: TicketType.General,
             ...overrides
         });
@@ -146,6 +150,13 @@ describe('TicketService', () => {
             )
         };
 
+        notifications = {
+            assigned: jest.fn(),
+            created: jest.fn(),
+            replied: jest.fn(),
+            statusChanged: jest.fn()
+        };
+
         const module: TestingModule = await Test.createTestingModule({
             providers: [
                 TicketService,
@@ -157,7 +168,8 @@ describe('TicketService', () => {
                 { provide: getRepositoryToken(TicketEvent), useValue: ticketEventRepository },
                 { provide: getRepositoryToken(TicketMessage), useValue: ticketMessageRepository },
                 { provide: AssetsService, useValue: assetsService },
-                { provide: LoggerService, useValue: { debug: jest.fn(), log: jest.fn(), warn: jest.fn() } }
+                { provide: LoggerService, useValue: { debug: jest.fn(), log: jest.fn(), warn: jest.fn() } },
+                { provide: TicketNotificationService, useValue: notifications }
             ]
         }).compile();
 
@@ -306,6 +318,55 @@ describe('TicketService', () => {
                 TicketMessage,
                 expect.objectContaining({ attachmentList: [{ id: 'asset-a.txt' }, { id: 'asset-b.txt' }] })
             );
+        });
+
+        it("passes the saved ticket, its requester and the creator on, so the requester's receipt is sent", async () => {
+            await service.create(data, undefined, customer);
+
+            expect(notifications.created).toHaveBeenCalledTimes(1);
+            expect(notifications.created).toHaveBeenCalledWith(
+                {
+                    assignedAccount: null,
+                    id: 'ticket-1',
+                    number: 1042,
+                    requester: customer,
+                    subject: 'Leak in unit 4B'
+                },
+                customer
+            );
+        });
+
+        it('passes the assignee on when staff open the ticket assigned, and the requester they named', async () => {
+            accountRepository.findOne.mockResolvedValueOnce(customer).mockResolvedValueOnce(otherAgent);
+
+            await service.create({ ...data, assignedAccountID: 'agent-2', requesterID: 'cust-1' }, undefined, agent);
+
+            expect(notifications.created).toHaveBeenCalledWith(
+                expect.objectContaining({ assignedAccount: otherAgent, requester: customer }),
+                agent
+            );
+        });
+
+        it('asks for the fields the emails need when it looks up the requester and the assignee', async () => {
+            accountRepository.findOne.mockResolvedValueOnce(customer).mockResolvedValueOnce(otherAgent);
+
+            await service.create({ ...data, assignedAccountID: 'agent-2', requesterID: 'cust-1' }, undefined, agent);
+
+            expect(accountRepository.findOne).toHaveBeenNthCalledWith(
+                1,
+                expect.objectContaining({ select: expect.objectContaining({ email: true, isActive: true }) })
+            );
+            expect(accountRepository.findOne).toHaveBeenNthCalledWith(
+                2,
+                expect.objectContaining({ select: expect.objectContaining({ email: true, isActive: true }) })
+            );
+        });
+
+        it('sends no email when the ticket cannot be saved', async () => {
+            manager.save.mockRejectedValue(new Error('database down'));
+
+            await expect(service.create(data, undefined, customer)).rejects.toThrow('database down');
+            expect(notifications.created).not.toHaveBeenCalled();
         });
 
         it('deletes the stored attachments again when the ticket cannot be saved', async () => {
