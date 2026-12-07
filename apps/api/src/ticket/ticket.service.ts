@@ -183,9 +183,12 @@ export default class TicketService {
      * lock after 30. Each change restarts the ticket's `statusChangedOn` and gets a "status changed" event with a null
      * actor, meaning the system made it. Everything runs in one transaction holding a Postgres advisory lock; if
      * another API instance already holds it, this run does nothing. Returns one `from → to: count` line per timer,
-     * or `null` when another instance was running them. */
+     * or `null` when another instance was running them. Once they're saved, each requester whose ticket was closed is
+     * emailed that it closed on its own. */
     async applyTimers() {
         const logContext = 'TicketService-applyTimers';
+
+        const closedIDList: string[] = [];
 
         const changedCounts = await this.ticketRepository.manager.transaction(async (manager) => {
             const [{ locked }] = await manager.query<{ locked: boolean }[]>(
@@ -226,6 +229,10 @@ export default class TicketService {
                     );
                 }
 
+                if (timer.toStatus === TicketStatus.Closed) {
+                    closedIDList.push(...ticketList.map((ticket) => ticket.id));
+                }
+
                 counts.push(`${timer.fromStatus} → ${timer.toStatus}: ${ticketList.length}`);
             }
 
@@ -239,6 +246,8 @@ export default class TicketService {
         }
 
         this.logger.log(`Ticket timers ran (${changedCounts.join(', ')})`, logContext);
+
+        await this.notifyClosed(closedIDList);
 
         return changedCounts;
     }
@@ -862,6 +871,39 @@ export default class TicketService {
                   })
                 : event
         );
+    }
+
+    /** Tells the requester of each ticket in `ticketIDList` that the timer sweep closed it. Does nothing for an empty
+     * list. */
+    private async notifyClosed(ticketIDList: string[]) {
+        if (!ticketIDList.length) {
+            return;
+        }
+
+        const ticketList = await this.ticketRepository.find({
+            relations: { requester: true },
+            select: {
+                id: true,
+                number: true,
+                requester: { email: true, firstName: true, id: true, isActive: true, lastName: true },
+                subject: true
+            },
+            where: { id: In(ticketIDList) }
+        });
+
+        for (const ticket of ticketList) {
+            await this.ticketNotificationService.statusChanged(
+                {
+                    assignedAccount: null,
+                    id: ticket.id,
+                    number: ticket.number,
+                    requester: ticket.requester,
+                    subject: ticket.subject
+                },
+                TicketStatus.Closed,
+                null
+            );
+        }
     }
 
     /** Emails about a saved update: the ticket's new assignee, if the assignment changed to someone, and the

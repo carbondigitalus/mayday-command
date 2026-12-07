@@ -40,7 +40,12 @@ describe('TicketService', () => {
     let departmentRepository: { exists: jest.Mock; find: jest.Mock; findOne: jest.Mock };
     let organizationRepository: { find: jest.Mock; findOne: jest.Mock };
     let tagRepository: { find: jest.Mock };
-    let ticketRepository: { createQueryBuilder: jest.Mock; findOne: jest.Mock; manager: { transaction: jest.Mock } };
+    let ticketRepository: {
+        createQueryBuilder: jest.Mock;
+        find: jest.Mock;
+        findOne: jest.Mock;
+        manager: { transaction: jest.Mock };
+    };
     let ticketEventRepository: { find: jest.Mock };
     let ticketMessageRepository: { find: jest.Mock };
     let assetsService: { delete: jest.Mock; upload: jest.Mock };
@@ -142,6 +147,7 @@ describe('TicketService', () => {
         tagRepository = { find: jest.fn().mockResolvedValue([]) };
         ticketRepository = {
             createQueryBuilder: jest.fn((alias?: string) => (alias ? listBuilder : relationRoot)),
+            find: jest.fn().mockResolvedValue([]),
             findOne: jest.fn(() => Promise.resolve(buildTicket())),
             manager: { transaction: jest.fn((work: (transactionManager: typeof manager) => unknown) => work(manager)) }
         };
@@ -1154,6 +1160,72 @@ describe('TicketService', () => {
                     type: TicketEventType.StatusChanged
                 }
             ]);
+        });
+
+        describe('emails', () => {
+            const requesterAccount = {
+                email: 'cust@example.com',
+                firstName: 'Cora',
+                id: 'cust-1',
+                isActive: true,
+                lastName: 'Customer'
+            };
+
+            it('tells the requester of each ticket the sweep closed, as a system change', async () => {
+                manager.find
+                    .mockResolvedValueOnce([{ id: 'ticket-1' }])
+                    .mockResolvedValueOnce([{ id: 'ticket-2' }])
+                    .mockResolvedValueOnce([{ id: 'ticket-3' }]);
+                ticketRepository.find.mockResolvedValue([
+                    { id: 'ticket-1', number: 1, requester: requesterAccount, subject: 'One' },
+                    { id: 'ticket-2', number: 2, requester: requesterAccount, subject: 'Two' }
+                ]);
+
+                await service.applyTimers();
+
+                expect(ticketRepository.find).toHaveBeenCalledWith({
+                    relations: { requester: true },
+                    select: {
+                        id: true,
+                        number: true,
+                        requester: { email: true, firstName: true, id: true, isActive: true, lastName: true },
+                        subject: true
+                    },
+                    where: { id: In(['ticket-1', 'ticket-2']) }
+                });
+                expect(notifications.statusChanged).toHaveBeenCalledTimes(2);
+                expect(notifications.statusChanged).toHaveBeenCalledWith(
+                    { assignedAccount: null, id: 'ticket-1', number: 1, requester: requesterAccount, subject: 'One' },
+                    TicketStatus.Closed,
+                    null
+                );
+                expect(notifications.statusChanged).toHaveBeenCalledWith(
+                    expect.objectContaining({ id: 'ticket-2' }),
+                    TicketStatus.Closed,
+                    null
+                );
+            });
+
+            it('says nothing about tickets the sweep locked, and looks nobody up when it closed none', async () => {
+                manager.find
+                    .mockResolvedValueOnce([])
+                    .mockResolvedValueOnce([])
+                    .mockResolvedValueOnce([{ id: 'ticket-3' }]);
+
+                await service.applyTimers();
+
+                expect(ticketRepository.find).not.toHaveBeenCalled();
+                expect(notifications.statusChanged).not.toHaveBeenCalled();
+            });
+
+            it('sends nothing when another instance holds the lock', async () => {
+                manager.query.mockResolvedValue([{ locked: false }]);
+
+                await service.applyTimers();
+
+                expect(ticketRepository.find).not.toHaveBeenCalled();
+                expect(notifications.statusChanged).not.toHaveBeenCalled();
+            });
         });
 
         it('only picks tickets that have sat in each status past its limit', async () => {
