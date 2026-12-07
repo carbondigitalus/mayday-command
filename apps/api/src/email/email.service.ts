@@ -6,18 +6,28 @@ import { Queue } from 'bullmq';
 
 // Shared Modules
 import { accountRoleDetails } from '@mayday-command/utils/constants/roles.constants';
+import TicketStatus from '@mayday-command/utils/enums/TicketStatus.enum';
 
 // Custom Modules
 import Account from 'src/database/account.entity';
 import LoggerService from 'src/logger/logger.service';
 import { emailQueueName } from 'src/message-queue/mq.options';
+import ticketTimers from 'src/utils/constants/ticket-timers';
 import EmailJob from 'src/utils/enums/EmailJob.enum';
+import TicketAlertReason from 'src/utils/enums/TicketAlertReason.enum';
 import formatDuration from 'src/utils/helpers/formatDuration';
 import EmailJobPayloads from 'src/utils/interfaces/EmailJobPayloads.interface';
 import EmailRecipient from 'src/utils/interfaces/EmailRecipient.interface';
 
 /** Builds one email from its job's payload. */
 type EmailMessageBuilders = { [J in EmailJob]: (payload: EmailJobPayloads[J]) => ISendMailOptions };
+
+/** The subject's wording for each reason a ticket's assignee is alerted. */
+const ticketAlertSubjects: Record<TicketAlertReason, string> = {
+    [TicketAlertReason.Assigned]: 'Assigned to you',
+    [TicketAlertReason.CustomerReply]: 'New customer reply',
+    [TicketAlertReason.NewTicket]: 'New ticket assigned to you'
+};
 
 /** The install's transactional emails: queues them for the other modules, and sends each one from its Pug template in
  * `views/emails` when the queue's worker picks it up. */
@@ -69,6 +79,61 @@ export default class EmailService {
             },
             subject: `Reset your ${this.brandName} password`,
             template: 'password-forgot',
+            to: this.to(payload.recipient)
+        }),
+        [EmailJob.TicketReceived]: (payload) => ({
+            context: {
+                brandName: this.brandName,
+                firstName: payload.firstName,
+                openedByName: payload.openedByName,
+                ticketNumber: payload.ticketNumber,
+                ticketSubject: payload.ticketSubject,
+                url: this.portalURL(`/ticket/${payload.ticketID}`)
+            },
+            subject: `[#${payload.ticketNumber}] We received your request: ${payload.ticketSubject}`,
+            template: 'ticket-received',
+            to: this.to(payload.recipient)
+        }),
+        [EmailJob.TicketReply]: (payload) => ({
+            context: {
+                authorName: payload.authorName,
+                brandName: this.brandName,
+                firstName: payload.firstName,
+                ticketNumber: payload.ticketNumber,
+                ticketSubject: payload.ticketSubject,
+                url: this.portalURL(`/ticket/${payload.ticketID}`)
+            },
+            subject: `[#${payload.ticketNumber}] New reply: ${payload.ticketSubject}`,
+            template: 'ticket-reply',
+            to: this.to(payload.recipient)
+        }),
+        [EmailJob.TicketStaffAlert]: (payload) => ({
+            context: {
+                actorName: payload.actorName,
+                brandName: this.brandName,
+                firstName: payload.firstName,
+                reason: payload.reason,
+                ticketNumber: payload.ticketNumber,
+                ticketSubject: payload.ticketSubject,
+                url: this.portalURL(`/ticket/${payload.ticketID}`)
+            },
+            subject: `[#${payload.ticketNumber}] ${ticketAlertSubjects[payload.reason]}: ${payload.ticketSubject}`,
+            template: 'ticket-staff-alert',
+            to: this.to(payload.recipient)
+        }),
+        [EmailJob.TicketStatus]: (payload) => ({
+            context: {
+                brandName: this.brandName,
+                days: ticketTimers.find((timer) => timer.fromStatus === payload.status)?.afterDays,
+                firstName: payload.firstName,
+                isAutomatic: payload.isAutomatic,
+                status: payload.status,
+                ticketNumber: payload.ticketNumber,
+                ticketSubject: payload.ticketSubject,
+                url: this.portalURL(`/ticket/${payload.ticketID}`)
+            },
+            subject: `[#${payload.ticketNumber}] ${payload.status === TicketStatus.Closed ? 'Closed' : 'Resolved'}: ${payload.ticketSubject}`,
+            template: 'ticket-status',
             to: this.to(payload.recipient)
         }),
         [EmailJob.Verification]: (payload) => ({

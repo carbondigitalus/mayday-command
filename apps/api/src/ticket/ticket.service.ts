@@ -23,6 +23,7 @@ import TicketMessageDTO from './dto/message.dto';
 import TicketQueryDTO from './dto/query.dto';
 import TicketUpdateDTO from './dto/update.dto';
 import TicketChanges from './ticket-changes';
+import TicketNotificationService from './ticket-notification.service';
 import AssetsService from 'src/assets/assets.service';
 import Account from 'src/database/account.entity';
 import Asset from 'src/database/asset.entity';
@@ -74,6 +75,9 @@ const reopenOnCustomerReplyStatuses: TicketStatus[] = [
     TicketStatus.Resolved
 ];
 
+/** The statuses the requester is emailed about. */
+const announcedTicketStatuses: TicketStatus[] = [TicketStatus.Closed, TicketStatus.Resolved];
+
 /** Events only platform staff see, because tags are staff only. */
 const staffOnlyEventTypes: TicketEventType[] = [TicketEventType.TagAdded, TicketEventType.TagRemoved];
 
@@ -83,8 +87,8 @@ const departmentEventTypes: TicketEventType[] = [TicketEventType.DepartmentArchi
 /** Tickets: creating them, replying, changing them, and reading them within each role's visibility. */
 @Injectable()
 export default class TicketService {
-    /** The account, department, organization, tag, ticket and ticket message repositories, plus the assets service and
-     * the logger. */
+    /** The account, department, organization, tag, ticket and ticket message repositories, plus the assets service, the
+     * logger and the service that emails people about what happens on a ticket. */
     constructor(
         @InjectRepository(Account)
         private accountRepository: Repository<Account>,
@@ -101,14 +105,16 @@ export default class TicketService {
         @InjectRepository(TicketMessage)
         private ticketMessageRepository: Repository<TicketMessage>,
         private assetsService: AssetsService,
-        private logger: LoggerService
+        private logger: LoggerService,
+        private ticketNotificationService: TicketNotificationService
     ) {}
 
     /** Adds `author`'s reply to the ticket, with any attachments in `files`. Only staff can write internal notes. A
      * customer's reply moves a pending, resolved or closed ticket back to open, clearing an assignment that's no
      * longer valid if it was closed. A locked ticket refuses every reply: staff set it back to closed first, reply, and
      * lock it again. A staff reply doesn't change the status. Uploaded attachments are deleted again if saving the
-     * reply fails.
+     * reply fails. Once it's saved, a staff reply is emailed to the requester and a customer's to the assignee as the
+     * reply leaves them (a reopened ticket may have lost its assignee); an internal note emails nobody.
      * @throws ForbiddenException when a customer sends an internal note.
      * @throws ConflictException when the ticket is locked.
      * @throws NotFoundException when the ticket doesn't exist or `author` may not see it. */
@@ -162,6 +168,14 @@ export default class TicketService {
 
         this.logger.debug(`Message added to ticket ${ticketID} by ${author.id}`, logContext);
 
+        if (!isInternal) {
+            const notifiable = await this.findNotifiableTicket(ticket, changes.assignedAccount);
+
+            if (notifiable) {
+                await this.ticketNotificationService.replied(notifiable, author, isInternal);
+            }
+        }
+
         return this.readOne(ticketID, author);
     }
 
@@ -169,9 +183,12 @@ export default class TicketService {
      * lock after 30. Each change restarts the ticket's `statusChangedOn` and gets a "status changed" event with a null
      * actor, meaning the system made it. Everything runs in one transaction holding a Postgres advisory lock; if
      * another API instance already holds it, this run does nothing. Returns one `from → to: count` line per timer,
-     * or `null` when another instance was running them. */
+     * or `null` when another instance was running them. Once they're saved, each requester whose ticket was closed is
+     * emailed that it closed on its own. */
     async applyTimers() {
         const logContext = 'TicketService-applyTimers';
+
+        const closedIDList: string[] = [];
 
         const changedCounts = await this.ticketRepository.manager.transaction(async (manager) => {
             const [{ locked }] = await manager.query<{ locked: boolean }[]>(
@@ -212,6 +229,10 @@ export default class TicketService {
                     );
                 }
 
+                if (timer.toStatus === TicketStatus.Closed) {
+                    closedIDList.push(...ticketList.map((ticket) => ticket.id));
+                }
+
                 counts.push(`${timer.fromStatus} → ${timer.toStatus}: ${ticketList.length}`);
             }
 
@@ -226,6 +247,8 @@ export default class TicketService {
 
         this.logger.log(`Ticket timers ran (${changedCounts.join(', ')})`, logContext);
 
+        await this.notifyClosed(closedIDList);
+
         return changedCounts;
     }
 
@@ -233,7 +256,8 @@ export default class TicketService {
      * the organization and is always the requester; anyone may set the type and priority. Platform staff must name the
      * requester, either someone in the organization or themselves, and may also set the assignee and tags, each tag
      * recorded with a "tag added" event. A customer's requester, assignee and tags are dropped rather than refused.
-     * Uploaded attachments are deleted again if saving the ticket fails.
+     * Uploaded attachments are deleted again if saving the ticket fails. Once it's saved, the requester is sent a receipt
+     * and the assignee, if any, an alert.
      * @throws NotFoundException when the organization, department or assignee doesn't exist, or a customer doesn't
      * belong to the organization.
      * @throws BadRequestException when the requester, department or assignee isn't allowed. */
@@ -315,7 +339,14 @@ export default class TicketService {
 
         this.logger.debug(`Ticket ${ticketID} created by ${creator.id}`, logContext);
 
-        return this.readOne(ticketID, creator);
+        const created = await this.readOne(ticketID, creator);
+
+        await this.ticketNotificationService.created(
+            { assignedAccount, id: created.id, number: created.number, requester, subject: created.subject },
+            creator
+        );
+
+        return created;
     }
 
     /** One page of the tickets `account` may see, most recently active first, filtered by `query`. Platform admins and
@@ -490,7 +521,9 @@ export default class TicketService {
     /** Applies `data` to the ticket, by `actor`, recording an event for each change. Customers may change the
      * priority and close or reopen, and anything else they send is dropped; staff may change anything, including unlocking a ticket. Reopening a closed or locked ticket
      * clears a department that's been retired and an assignee who's no longer valid. Whenever the department or
-     * assignee is set, the result must pair up: an assignee belongs to the ticket's department.
+     * assignee is set, the result must pair up: an assignee belongs to the ticket's department. Once it's saved, a new
+     * assignee is emailed an alert, and the requester is told when the ticket is resolved or closed (not when staff
+     * merely unlock it); nothing else about an update sends email.
      * @throws ForbiddenException when a customer asks for a status other than close or reopen.
      * @throws ConflictException when a customer changes a locked ticket.
      * @throws NotFoundException when the ticket, department, assignee or a tag doesn't exist, or `actor` may not see
@@ -546,6 +579,8 @@ export default class TicketService {
         await this.ticketRepository.manager.transaction((manager) => changes.save(manager));
 
         this.logger.debug(`Ticket ${ticketID} updated by ${actor.id}`, logContext);
+
+        await this.notifyUpdate(ticket, changes, request.status, actor);
 
         return this.readOne(ticketID, actor);
     }
@@ -664,7 +699,7 @@ export default class TicketService {
      * @throws BadRequestException when it doesn't have a platform role. */
     private async findAssignableAccount(accountID: string, logContext: string) {
         const account = await this.accountRepository.findOne({
-            select: { ...accountSummarySelect, role: true },
+            select: { ...accountSummarySelect, email: true, isActive: true, role: true },
             where: { id: accountID }
         });
 
@@ -679,6 +714,29 @@ export default class TicketService {
         }
 
         return account;
+    }
+
+    /** `ticket` for the emails about it: its id, number and subject, with its requester and `assignee` loaded with the
+     * email address, name and `isActive` the ticket views never select (they'd show a customer the assignee's
+     * address). Null when the requester can't be found, so there is nobody to email. */
+    private async findNotifiableTicket(ticket: Ticket, assignee: Account | null) {
+        const accountList = await this.accountRepository.find({
+            select: { email: true, firstName: true, id: true, isActive: true, lastName: true },
+            where: { id: In([ticket.requester.id, ...(assignee ? [assignee.id] : [])]) }
+        });
+        const requester = accountList.find((account) => account.id === ticket.requester.id);
+
+        if (!requester) {
+            return null;
+        }
+
+        return {
+            assignedAccount: accountList.find((account) => account.id === assignee?.id) ?? null,
+            id: ticket.id,
+            number: ticket.number,
+            requester,
+            subject: ticket.subject
+        };
     }
 
     /** The requester a staff member named for a new ticket: `creator` themselves, or an account in the organization
@@ -699,7 +757,7 @@ export default class TicketService {
         }
 
         const requester = await this.accountRepository.findOne({
-            select: { ...accountSummarySelect, email: true },
+            select: { ...accountSummarySelect, email: true, isActive: true },
             where: { id: requesterID, organizationList: { id: organizationID } }
         });
 
@@ -813,6 +871,74 @@ export default class TicketService {
                   })
                 : event
         );
+    }
+
+    /** Tells the requester of each ticket in `ticketIDList` that the timer sweep closed it. Does nothing for an empty
+     * list. */
+    private async notifyClosed(ticketIDList: string[]) {
+        if (!ticketIDList.length) {
+            return;
+        }
+
+        const ticketList = await this.ticketRepository.find({
+            relations: { requester: true },
+            select: {
+                id: true,
+                number: true,
+                requester: { email: true, firstName: true, id: true, isActive: true, lastName: true },
+                subject: true
+            },
+            where: { id: In(ticketIDList) }
+        });
+
+        for (const ticket of ticketList) {
+            await this.ticketNotificationService.statusChanged(
+                {
+                    assignedAccount: null,
+                    id: ticket.id,
+                    number: ticket.number,
+                    requester: ticket.requester,
+                    subject: ticket.subject
+                },
+                TicketStatus.Closed,
+                null
+            );
+        }
+    }
+
+    /** Emails about a saved update: the ticket's new assignee, if the assignment changed to someone, and the
+     * requester, if `status` moved the ticket to resolved or closed. Unlocking a locked ticket isn't announced. Nothing
+     * is looked up when neither applies. */
+    private async notifyUpdate(
+        ticket: Ticket,
+        changes: TicketChanges,
+        status: TicketStatus | undefined,
+        actor: Account
+    ) {
+        const isAssigned = !!changes.assignedAccount && changes.assignedAccount.id !== ticket.assignedAccount?.id;
+        const isAnnounced =
+            !!status &&
+            status !== ticket.status &&
+            ticket.status !== TicketStatus.Locked &&
+            announcedTicketStatuses.includes(status);
+
+        if (!isAssigned && !isAnnounced) {
+            return;
+        }
+
+        const notifiable = await this.findNotifiableTicket(ticket, changes.assignedAccount);
+
+        if (!notifiable) {
+            return;
+        }
+
+        if (isAssigned) {
+            await this.ticketNotificationService.assigned(notifiable, actor);
+        }
+
+        if (isAnnounced) {
+            await this.ticketNotificationService.statusChanged(notifiable, status, actor);
+        }
     }
 
     /** The tags currently on the ticket with `ticketID`. */

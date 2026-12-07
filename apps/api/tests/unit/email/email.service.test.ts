@@ -5,6 +5,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 
 // Shared Modules
 import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
+import TicketStatus from '@mayday-command/utils/enums/TicketStatus.enum';
 
 // Custom Modules
 import Account from 'src/database/account.entity';
@@ -12,6 +13,7 @@ import EmailService from 'src/email/email.service';
 import LoggerService from 'src/logger/logger.service';
 import { emailQueueName } from 'src/message-queue/mq.options';
 import EmailJob from 'src/utils/enums/EmailJob.enum';
+import TicketAlertReason from 'src/utils/enums/TicketAlertReason.enum';
 
 process.env.EMAIL_FROM = 'Mayday Command';
 process.env.PORTAL_URL = 'https://portal.example.com/';
@@ -171,6 +173,140 @@ describe('EmailService', () => {
                 to: jane
             });
         });
+
+        it('sends a ticket receipt with a link to the ticket and no message text', async () => {
+            await service.send(EmailJob.TicketReceived, {
+                firstName: 'Jane',
+                recipient: jane,
+                ticketID: 'ticket-1',
+                ticketNumber: 1042,
+                ticketSubject: 'Printer offline'
+            });
+
+            expect(mailerService.sendMail).toHaveBeenCalledWith({
+                context: {
+                    brandName: 'Mayday Command',
+                    firstName: 'Jane',
+                    openedByName: undefined,
+                    ticketNumber: 1042,
+                    ticketSubject: 'Printer offline',
+                    url: 'https://portal.example.com/ticket/ticket-1'
+                },
+                subject: '[#1042] We received your request: Printer offline',
+                template: 'ticket-received',
+                to: jane
+            });
+        });
+
+        it('names the staff member in the receipt when they opened the ticket for the requester', async () => {
+            await service.send(EmailJob.TicketReceived, {
+                firstName: 'Jane',
+                openedByName: 'Ada Agent',
+                recipient: jane,
+                ticketID: 'ticket-1',
+                ticketNumber: 1042,
+                ticketSubject: 'Printer offline'
+            });
+
+            expect(mailerService.sendMail).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    context: expect.objectContaining({ openedByName: 'Ada Agent' })
+                })
+            );
+        });
+
+        it('sends a ticket reply notice with the author and a link, and no message text', async () => {
+            await service.send(EmailJob.TicketReply, {
+                authorName: 'Ada Agent',
+                firstName: 'Jane',
+                recipient: jane,
+                ticketID: 'ticket-1',
+                ticketNumber: 1042,
+                ticketSubject: 'Printer offline'
+            });
+
+            expect(mailerService.sendMail).toHaveBeenCalledWith({
+                context: {
+                    authorName: 'Ada Agent',
+                    brandName: 'Mayday Command',
+                    firstName: 'Jane',
+                    ticketNumber: 1042,
+                    ticketSubject: 'Printer offline',
+                    url: 'https://portal.example.com/ticket/ticket-1'
+                },
+                subject: '[#1042] New reply: Printer offline',
+                template: 'ticket-reply',
+                to: jane
+            });
+        });
+
+        it.each([
+            [TicketAlertReason.Assigned, 'Assigned to you'],
+            [TicketAlertReason.CustomerReply, 'New customer reply'],
+            [TicketAlertReason.NewTicket, 'New ticket assigned to you']
+        ])('sends a staff alert for %s, with the person behind it and a link', async (reason, wording) => {
+            await service.send(EmailJob.TicketStaffAlert, {
+                actorName: 'Jane Doe',
+                firstName: 'Ada',
+                reason,
+                recipient: { address: 'ada@example.com', name: 'Ada Agent' },
+                ticketID: 'ticket-1',
+                ticketNumber: 1042,
+                ticketSubject: 'Printer offline'
+            });
+
+            expect(mailerService.sendMail).toHaveBeenCalledWith({
+                context: {
+                    actorName: 'Jane Doe',
+                    brandName: 'Mayday Command',
+                    firstName: 'Ada',
+                    reason,
+                    ticketNumber: 1042,
+                    ticketSubject: 'Printer offline',
+                    url: 'https://portal.example.com/ticket/ticket-1'
+                },
+                subject: `[#1042] ${wording}: Printer offline`,
+                template: 'ticket-staff-alert',
+                to: { address: 'ada@example.com', name: 'Ada Agent' }
+            });
+        });
+
+        const statusNotices: [TicketStatus.Closed | TicketStatus.Resolved, boolean, string, number][] = [
+            [TicketStatus.Resolved, false, 'Resolved', 7],
+            [TicketStatus.Closed, false, 'Closed', 30],
+            [TicketStatus.Closed, true, 'Closed', 30]
+        ];
+
+        it.each(statusNotices)(
+            'sends a %s ticket notice (automatic: %s) with the days the timer allows',
+            async (status, isAutomatic, label, days) => {
+                await service.send(EmailJob.TicketStatus, {
+                    firstName: 'Jane',
+                    isAutomatic,
+                    recipient: jane,
+                    status,
+                    ticketID: 'ticket-1',
+                    ticketNumber: 1042,
+                    ticketSubject: 'Printer offline'
+                });
+
+                expect(mailerService.sendMail).toHaveBeenCalledWith({
+                    context: {
+                        brandName: 'Mayday Command',
+                        days,
+                        firstName: 'Jane',
+                        isAutomatic,
+                        status,
+                        ticketNumber: 1042,
+                        ticketSubject: 'Printer offline',
+                        url: 'https://portal.example.com/ticket/ticket-1'
+                    },
+                    subject: `[#1042] ${label}: Printer offline`,
+                    template: 'ticket-status',
+                    to: jane
+                });
+            }
+        );
 
         it('sends the verification code and link', async () => {
             await service.send(EmailJob.Verification, {
