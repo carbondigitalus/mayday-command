@@ -1,5 +1,6 @@
 // Shared Modules
 import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
+import TicketStatus from '@mayday-command/utils/enums/TicketStatus.enum';
 
 // Custom Modules
 import EmailJob from '../enums/EmailJob.enum';
@@ -44,6 +45,19 @@ export default interface EmailJobPayloads {
         authorName: string;
         firstName: string;
         recipient: EmailRecipient;
+        ticketID: string;
+        ticketNumber: number;
+        ticketSubject: string;
+    };
+    /** A ticket that was resolved or closed, for its requester. The email links to the ticket by its ID and carries no
+     * message text. */
+    [EmailJob.TicketStatus]: {
+        firstName: string;
+        /** Whether the timer sweep closed the ticket on its own, rather than staff. */
+        isAutomatic: boolean;
+        recipient: EmailRecipient;
+        /** The status the ticket moved to. The only two a customer is told about. */
+        status: TicketStatus.Closed | TicketStatus.Resolved;
         ticketID: string;
         ticketNumber: number;
         ticketSubject: string;

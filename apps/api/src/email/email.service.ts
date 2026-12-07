@@ -6,11 +6,13 @@ import { Queue } from 'bullmq';
 
 // Shared Modules
 import { accountRoleDetails } from '@mayday-command/utils/constants/roles.constants';
+import TicketStatus from '@mayday-command/utils/enums/TicketStatus.enum';
 
 // Custom Modules
 import Account from 'src/database/account.entity';
 import LoggerService from 'src/logger/logger.service';
 import { emailQueueName } from 'src/message-queue/mq.options';
+import ticketTimers from 'src/utils/constants/ticket-timers';
 import EmailJob from 'src/utils/enums/EmailJob.enum';
 import formatDuration from 'src/utils/helpers/formatDuration';
 import EmailJobPayloads from 'src/utils/interfaces/EmailJobPayloads.interface';
@@ -95,6 +97,21 @@ export default class EmailService {
             },
             subject: `[#${payload.ticketNumber}] New reply: ${payload.ticketSubject}`,
             template: 'ticket-reply',
+            to: this.to(payload.recipient)
+        }),
+        [EmailJob.TicketStatus]: (payload) => ({
+            context: {
+                brandName: this.brandName,
+                days: ticketTimers.find((timer) => timer.fromStatus === payload.status)?.afterDays,
+                firstName: payload.firstName,
+                isAutomatic: payload.isAutomatic,
+                status: payload.status,
+                ticketNumber: payload.ticketNumber,
+                ticketSubject: payload.ticketSubject,
+                url: this.portalURL(`/ticket/${payload.ticketID}`)
+            },
+            subject: `[#${payload.ticketNumber}] ${payload.status === TicketStatus.Closed ? 'Closed' : 'Resolved'}: ${payload.ticketSubject}`,
+            template: 'ticket-status',
             to: this.to(payload.recipient)
         }),
         [EmailJob.Verification]: (payload) => ({

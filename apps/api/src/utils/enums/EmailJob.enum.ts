@@ -13,6 +13,8 @@ enum EmailJob {
     TicketReceived = 'ticket-received',
     /** Tells a ticket's requester that staff replied, with a link to the ticket. */
     TicketReply = 'ticket-reply',
+    /** Tells a ticket's requester that it was resolved or closed, by staff or by the timer sweep. */
+    TicketStatus = 'ticket-status',
     /** A code and link to verify the account's email address. */
     Verification = 'verification',
     /** Sent once the email address is verified. */

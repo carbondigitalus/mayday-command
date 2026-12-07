@@ -5,6 +5,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 
 // Shared Modules
 import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
+import TicketStatus from '@mayday-command/utils/enums/TicketStatus.enum';
 
 // Custom Modules
 import Account from 'src/database/account.entity';
@@ -237,6 +238,43 @@ describe('EmailService', () => {
                 to: jane
             });
         });
+
+        const statusNotices: [TicketStatus.Closed | TicketStatus.Resolved, boolean, string, number][] = [
+            [TicketStatus.Resolved, false, 'Resolved', 7],
+            [TicketStatus.Closed, false, 'Closed', 30],
+            [TicketStatus.Closed, true, 'Closed', 30]
+        ];
+
+        it.each(statusNotices)(
+            'sends a %s ticket notice (automatic: %s) with the days the timer allows',
+            async (status, isAutomatic, label, days) => {
+                await service.send(EmailJob.TicketStatus, {
+                    firstName: 'Jane',
+                    isAutomatic,
+                    recipient: jane,
+                    status,
+                    ticketID: 'ticket-1',
+                    ticketNumber: 1042,
+                    ticketSubject: 'Printer offline'
+                });
+
+                expect(mailerService.sendMail).toHaveBeenCalledWith({
+                    context: {
+                        brandName: 'Mayday Command',
+                        days,
+                        firstName: 'Jane',
+                        isAutomatic,
+                        status,
+                        ticketNumber: 1042,
+                        ticketSubject: 'Printer offline',
+                        url: 'https://portal.example.com/ticket/ticket-1'
+                    },
+                    subject: `[#1042] ${label}: Printer offline`,
+                    template: 'ticket-status',
+                    to: jane
+                });
+            }
+        );
 
         it('sends the verification code and link', async () => {
             await service.send(EmailJob.Verification, {
