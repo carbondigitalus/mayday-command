@@ -1,4 +1,5 @@
 // NPM Modules
+import { ApiHideProperty } from '@nestjs/swagger';
 import { IsBoolean, IsDate, IsEmail, IsEnum, IsNotEmpty, IsString, IsPhoneNumber, IsNumber } from 'class-validator';
 import { Exclude } from 'class-transformer';
 import {
@@ -66,6 +67,7 @@ export default class Account {
 
     /** Argon2 hash of the account's password. Never serialized: `select: false` only keeps it out of queries, not out
      * of the entity `save()` returns (e.g. from `register`). */
+    @ApiHideProperty()
     @Exclude()
     @Column({ select: false })
     @StrongPassword()
@@ -79,6 +81,7 @@ export default class Account {
 
     /** The argon2 hash of the encrypted reset token in the latest password reset email, so a leaked row can't be used
      * to reset the password. Never serialized, and out of default selects so it never leaves the API. */
+    @ApiHideProperty()
     @Exclude()
     @Column({ default: null, select: false })
     @IsString()
@@ -86,6 +89,7 @@ export default class Account {
 
     /** Wrong current passwords given to the password change since the last
      * success or lockout. */
+    @ApiHideProperty()
     @Exclude()
     @Column({ type: 'int', default: 0, select: false })
     @IsNumber()
@@ -93,18 +97,21 @@ export default class Account {
 
     /** Password changes are refused until this time, after too many wrong
      * current passwords. */
+    @ApiHideProperty()
     @Exclude()
     @Column({ type: 'timestamp', nullable: true, default: null, select: false })
     @IsDate()
     passwordChangeLockedUntil?: Date | null;
 
     /** Wrong passwords given at login since the last success or lockout. */
+    @ApiHideProperty()
     @Exclude()
     @Column({ type: 'int', default: 0, select: false })
     @IsNumber()
     loginAttempts: number;
 
     /** Logins are refused until this time, after too many wrong passwords. */
+    @ApiHideProperty()
     @Exclude()
     @Column({ type: 'timestamp', nullable: true, default: null, select: false })
     @IsDate()
@@ -132,18 +139,21 @@ export default class Account {
      * verification arrives, these should move into a table of their own rather than gain phone copies. Transient
      * challenge state, kept out of `verifications` (which is returned to the browser) and out of default selects so the
      * hash never leaves the API. */
+    @ApiHideProperty()
     @Exclude()
     @Column({ type: 'varchar', nullable: true, default: null, select: false })
     @IsString()
     oneTimePasscode?: string | null;
 
     /** When the pending email verification code stops working. Null when no code is pending. */
+    @ApiHideProperty()
     @Exclude()
     @Column({ type: 'timestamp', nullable: true, default: null, select: false })
     @IsDate()
     oneTimePasscodeExpiration?: Date | null;
 
     /** Wrong guesses against the current email verification code; reset whenever a new one is issued. */
+    @ApiHideProperty()
     @Exclude()
     @Column({ type: 'int', default: 0, select: false })
     @IsNumber()

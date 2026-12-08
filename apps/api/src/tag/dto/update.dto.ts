@@ -1,5 +1,5 @@
 // NPM Modules
-import { OmitType, PartialType } from '@nestjs/mapped-types';
+import { OmitType, PartialType } from '@nestjs/swagger';
 
 // Custom Modules
 import Tag from 'src/database/tag.entity';
