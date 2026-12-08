@@ -4903,16 +4903,6 @@
                     "isActive": {
                         "type": "boolean",
                         "description": "Whether tickets can still be assigned to the department."
-                    },
-                    "createdOn": {
-                        "format": "date-time",
-                        "type": "string",
-                        "description": "Timestamp the department was created."
-                    },
-                    "updatedOn": {
-                        "format": "date-time",
-                        "type": "string",
-                        "description": "Timestamp the department was last updated."
                     }
                 }
             },
@@ -5043,23 +5033,6 @@
                     "name": {
                         "type": "string",
                         "description": "Display name of the organization."
-                    },
-                    "createdOn": {
-                        "format": "date-time",
-                        "type": "string",
-                        "description": "Timestamp the organization was created."
-                    },
-                    "updatedOn": {
-                        "format": "date-time",
-                        "type": "string",
-                        "description": "Timestamp the organization was last updated."
-                    },
-                    "accountList": {
-                        "description": "Every {@link Account} that belongs to this organization. The join table is owned by `Account`.",
-                        "type": "array",
-                        "items": {
-                            "$ref": "#/components/schemas/Account"
-                        }
                     }
                 }
             },
@@ -5090,16 +5063,6 @@
                     "label": {
                         "type": "string",
                         "description": "Display text for the tag."
-                    },
-                    "createdOn": {
-                        "format": "date-time",
-                        "type": "string",
-                        "description": "Timestamp the tag was created."
-                    },
-                    "updatedOn": {
-                        "format": "date-time",
-                        "type": "string",
-                        "description": "Timestamp the tag was last updated."
                     }
                 }
             }

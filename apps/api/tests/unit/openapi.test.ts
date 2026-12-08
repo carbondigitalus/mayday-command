@@ -38,6 +38,13 @@ function operationsOf(document: OpenAPIObject): Map<string, OperationObject> {
     return operations;
 }
 
+/** The names of the properties the committed document gives the schema `name`, or none when it has no such schema. */
+function propertiesOf(name: string): string[] {
+    const schema = committed.components.schemas[name];
+
+    return schema && !('$ref' in schema) ? Object.keys(schema.properties ?? {}) : [];
+}
+
 /** Whether `response` documents a JSON body with a `data` property. */
 function holdsData(response: ResponseObject | ReferenceObject | undefined): boolean {
     if (!response || '$ref' in response) {
@@ -127,12 +134,21 @@ describe('docs/openapi.json', () => {
         ['Asset', Asset]
     ])('leaves the columns the serializer excludes out of the %s schema', (name, Entity) => {
         const excluded = excludedColumns(Entity);
-        const schema = committed.components.schemas[name];
-        const documented = schema && !('$ref' in schema) ? Object.keys(schema.properties ?? {}) : [];
+        const documented = propertiesOf(name);
 
         expect(excluded.length).toBeGreaterThan(0);
         expect(documented.length).toBeGreaterThan(0);
         expect(documented.filter((property) => excluded.includes(property))).toEqual([]);
+    });
+
+    /** The body of each update route is its DTO minus every field the API drops, so each lists only the fields a
+     * request can really change. The pipe's whitelist drops any property without a validator. */
+    it.each([
+        ['DepartmentUpdateDTO', ['code', 'isActive', 'name']],
+        ['OrganizationUpdateDTO', ['name']],
+        ['TagUpdateDTO', ['label', 'slug']]
+    ])('documents only the fields %s accepts', (name, fields) => {
+        expect(propertiesOf(name).sort()).toEqual(fields);
     });
 
     it('refers only to schemas it defines', () => {
