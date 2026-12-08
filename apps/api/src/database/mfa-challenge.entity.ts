@@ -1,4 +1,5 @@
 // NPM Modules
+import { ApiHideProperty } from '@nestjs/swagger';
 import { Exclude } from 'class-transformer';
 import { IsDate, IsNotEmpty, IsNumber } from 'class-validator';
 import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
@@ -33,6 +34,7 @@ export default class MFAChallenge {
 
     /** Argon2 hash of the code that was sent. Null for a method that has no
      * stored code (e.g. an authenticator app, which checks a shared secret). */
+    @ApiHideProperty()
     @Exclude()
     @Column({ type: 'varchar', nullable: true, default: null, select: false })
     codeHash?: string | null;

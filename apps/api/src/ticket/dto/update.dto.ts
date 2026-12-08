@@ -1,5 +1,5 @@
 // NPM Modules
-import { PartialType, PickType } from '@nestjs/mapped-types';
+import { PartialType, PickType } from '@nestjs/swagger';
 import { IsArray, IsOptional, IsUUID } from 'class-validator';
 
 // Custom Modules

@@ -33,6 +33,7 @@ const config: Config.InitialOptions = {
     collectCoverageFrom: [
         'src/**/*.(t|j)s',
         '!src/main.ts',
+        '!src/app.docs.generate.ts',
         '!src/**/*.module.ts',
         '!src/**/dto/**',
         '!src/database/**',

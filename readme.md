@@ -44,6 +44,8 @@ PostgreSQL holds the data, Redis runs the email queue, and S3-compatible storage
 
 `npm run docker:up` starts PostgreSQL, Redis, and S3-compatible storage locally, and `npm run docker:down` stops them. `npm run start:dev` runs the apps, and `npm run preflight` runs the formatting, lint, type, and test checks. The [contributing guide](.github/contributing.md) covers setup in full.
 
+The API's routes are documented in [apps/api/docs/openapi.json](apps/api/docs/openapi.json), an OpenAPI file that any Swagger viewer can open. While `npm run start:dev` is running, the API also serves it as Swagger UI at `/docs`, and as the raw file at `/docs-json`. These two routes exist only in development. To try a request there, sign in first with `POST /account/login`, since the session is a cookie. After changing a route, run `npm run docs:generate` in `apps/api` and commit the updated file. The unit tests fail while it's out of date.
+
 ## Self-hosting
 
 The planned setup starts from a tagged source checkout. Deploy the API and portal separately, with their own ports and environment files. The API connects to PostgreSQL and holds the mail provider credentials. The portal is configured with the API URL. Native Node.js deployment is a first-class path, with Docker optional.

@@ -1,4 +1,5 @@
 // NPM Modules
+import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsEnum, IsIn, IsNumberString, IsOptional, IsString, IsUUID } from 'class-validator';
 
 // Shared Modules
@@ -6,6 +7,9 @@ import { activeStatusFilter } from '@mayday-command/utils/constants/ticket.const
 import TicketPriority from '@mayday-command/utils/enums/TicketPriority.enum';
 import TicketStatus from '@mayday-command/utils/enums/TicketStatus.enum';
 import TicketType from '@mayday-command/utils/enums/TicketType.enum';
+
+/** Every value the `status` filter accepts: a ticket status, or `active`. */
+const statusFilterValues = [...Object.values(TicketStatus), activeStatusFilter];
 
 /** The query string of `GET /ticket`. Every filter is optional and they combine. */
 export default class TicketQueryDTO {
@@ -50,7 +54,8 @@ export default class TicketQueryDTO {
     search?: string;
 
     /** Tickets in this status, or `active` for every status but Closed and Locked. */
-    @IsIn([...Object.values(TicketStatus), activeStatusFilter])
+    @ApiPropertyOptional({ enum: statusFilterValues })
+    @IsIn(statusFilterValues)
     @IsOptional()
     status?: TicketStatus | typeof activeStatusFilter;
 
