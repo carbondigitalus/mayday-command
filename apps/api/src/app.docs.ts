@@ -82,7 +82,11 @@ export function buildDocument(app: NestExpressApplication): OpenAPIObject {
                 'are not.'
         )
         .setVersion(version)
-        .addCookieAuth(process.env.COOKIE_NAME)
+        .addCookieAuth(process.env.COOKIE_NAME, {
+            description:
+                "The httpOnly session cookie that `POST /account/login` sets. Its name is the install's `COOKIE_NAME` setting.",
+            type: 'apiKey'
+        })
         .build();
 
     return wrapDataResponses(SwaggerModule.createDocument(app, config));

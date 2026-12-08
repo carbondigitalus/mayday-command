@@ -12,6 +12,7 @@ import {
 import {
     ApiCookieAuth,
     ApiCreatedResponse,
+    ApiExtraModels,
     ApiOkResponse,
     ApiTags,
     getSchemaPath,
@@ -78,6 +79,7 @@ const invitationSummarySchema: SchemaObject = {
 };
 
 /** Route /invitation */
+@ApiExtraModels(Invitation)
 @ApiTags('Invitation')
 @UseInterceptors(ClassSerializerInterceptor)
 @Controller('invitation')

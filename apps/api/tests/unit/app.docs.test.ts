@@ -209,7 +209,12 @@ describe('buildDocument', () => {
 
     it('defines the login cookie as the one security scheme', () => {
         expect(document.components.securitySchemes).toEqual({
-            cookie: { in: 'cookie', name: 'probe-cookie', type: 'apiKey' }
+            cookie: {
+                description: expect.stringContaining('COOKIE_NAME'),
+                in: 'cookie',
+                name: 'probe-cookie',
+                type: 'apiKey'
+            }
         });
     });
 
