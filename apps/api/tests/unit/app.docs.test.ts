@@ -37,8 +37,11 @@ class ProbeController {
 /** The JSON body of a response with `schema`. */
 const jsonBody = (schema: object) => ({ content: { 'application/json': { schema } }, description: '' });
 
-/** The same body inside the `{ data }` wrapper. */
+/** The same body inside the `{ data }` wrapper. `data` is required unless the body had no documented shape. */
 const wrappedBody = (data: object) => jsonBody({ properties: { data }, required: ['data'], type: 'object' });
+
+/** The wrapper for a response that documented no body: `data` may be missing, as when a route returns nothing. */
+const wrappedUnknownBody = () => jsonBody({ properties: { data: {} }, type: 'object' });
 
 /** A document holding one `GET /thing` operation with `responses`. */
 function documentWith(responses: OperationObject['responses']): OpenAPIObject {
@@ -63,11 +66,11 @@ describe('wrapDataResponses', () => {
         expect(document.paths['/thing'].get.responses['201']).toEqual(wrappedBody(array));
     });
 
-    it('gives a success response with no documented body a data value of any shape', () => {
+    it('gives a success response with no documented body an optional data value of any shape', () => {
         const document = wrapDataResponses(documentWith({ '200': { description: 'Kept' } }));
 
         expect(document.paths['/thing'].get.responses['200']).toEqual({
-            ...wrappedBody({}),
+            ...wrappedUnknownBody(),
             description: 'Kept'
         });
     });
@@ -108,6 +111,15 @@ describe('wrapDataResponses', () => {
         expect(document.paths['/thing'].get.responses['200']).toEqual(wrappedBody({ $ref: '#/Thing' }));
     });
 
+    it('does not wrap a response with no documented body twice', () => {
+        const document = documentWith({ '200': { description: '' } });
+
+        wrapDataResponses(document);
+        wrapDataResponses(document);
+
+        expect(document.paths['/thing'].get.responses['200']).toEqual(wrappedUnknownBody());
+    });
+
     it('wraps every method of every path and skips path items that have no operation', () => {
         const document: OpenAPIObject = {
             info: { title: 'Test', version: '0.0.0' },
@@ -123,9 +135,9 @@ describe('wrapDataResponses', () => {
 
         wrapDataResponses(document);
 
-        expect(document.paths['/a'].post.responses['201']).toEqual(wrappedBody({}));
-        expect(document.paths['/b'].delete.responses['200']).toEqual(wrappedBody({}));
-        expect(document.paths['/b'].patch.responses['200']).toEqual(wrappedBody({}));
+        expect(document.paths['/a'].post.responses['201']).toEqual(wrappedUnknownBody());
+        expect(document.paths['/b'].delete.responses['200']).toEqual(wrappedUnknownBody());
+        expect(document.paths['/b'].patch.responses['200']).toEqual(wrappedUnknownBody());
         expect(document.paths['/a'].summary).toBe('No GET here');
     });
 });
@@ -208,6 +220,6 @@ describe('buildDocument', () => {
         expect(document.paths['/probe'].post.responses['201']).toMatchObject(
             wrappedBody({ items: probe, type: 'array' })
         );
-        expect(document.paths['/probe/bare'].get.responses['200']).toMatchObject(wrappedBody({}));
+        expect(document.paths['/probe/bare'].get.responses['200']).toMatchObject(wrappedUnknownBody());
     });
 });

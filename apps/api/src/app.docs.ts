@@ -20,17 +20,12 @@ const docsJSONPath = 'docs-json';
 
 /** Whether `schema` is already the `{ data }` wrapper, so wrapping twice does nothing. */
 function isWrapped(schema: SchemaObject | { $ref: string }): boolean {
-    return (
-        !('$ref' in schema) &&
-        schema.type === 'object' &&
-        schema.required?.includes('data') === true &&
-        Object.keys(schema.properties ?? {}).join() === 'data'
-    );
+    return !('$ref' in schema) && schema.type === 'object' && Object.keys(schema.properties ?? {}).join() === 'data';
 }
 
-/** Wraps the JSON body of every success response of `operation` in `{ data }`. A success response that documents no
- * body is given one with `data` of any shape, because the response still carries `{ data }`. Responses without a body
- * by design (204) and every error response are left as they are. */
+/** Wraps the JSON body of every success response of `operation` in `{ data }`, with `data` required. A success
+ * response that documents no body gets an optional `data` of any shape: a route that returns nothing sends `{}`.
+ * Responses without a body by design (204) and every error response are left as they are. */
 function wrapOperation(operation: OperationObject): void {
     Object.entries(operation.responses).forEach(([status, response]) => {
         if (!/^2\d\d$/.test(status) || status === '204' || !response || '$ref' in response) {
@@ -47,7 +42,9 @@ function wrapOperation(operation: OperationObject): void {
             ...response.content,
             [jsonMediaType]: {
                 ...response.content?.[jsonMediaType],
-                schema: { properties: { data: schema ?? {} }, required: ['data'], type: 'object' }
+                schema: schema
+                    ? { properties: { data: schema }, required: ['data'], type: 'object' }
+                    : { properties: { data: {} }, type: 'object' }
             }
         };
     });

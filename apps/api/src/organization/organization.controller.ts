@@ -13,6 +13,7 @@ import {
     UseInterceptors
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBody, ApiConsumes, ApiCookieAuth, ApiOkResponse, ApiTags, SchemaObject } from '@nestjs/swagger';
 
 // Shared Modules
 import { organizationManagerRoles } from '@mayday-command/utils/constants/roles.constants';
@@ -29,7 +30,21 @@ import RequiresRole from 'src/utils/decorators/RequiresRole.decorator';
 import JWTAccessTokenGuard from 'src/utils/guards/JWTAccessTokenGuard.guard';
 import RolesGuard from 'src/utils/guards/RolesGuard.guard';
 
+/** The fields of a member that the member list returns. */
+const memberSchema: SchemaObject = {
+    properties: {
+        email: { format: 'email', type: 'string' },
+        firstName: { type: 'string' },
+        id: { format: 'uuid', type: 'string' },
+        lastName: { type: 'string' },
+        role: { enum: Object.values(AccountRole), nullable: true, type: 'string' }
+    },
+    required: ['email', 'firstName', 'id', 'lastName', 'role'],
+    type: 'object'
+};
+
 /** Route /organization */
+@ApiTags('Organization')
 @UseInterceptors(ClassSerializerInterceptor)
 @Controller('organization')
 export default class OrganizationController {
@@ -37,6 +52,7 @@ export default class OrganizationController {
 
     /** `POST /organization`: creates an organization. Any signed-in account; a platform admin or agent doesn't join
      * it, and anyone else joins it, becoming organization:admin if they have no role yet. */
+    @ApiCookieAuth()
     @UseGuards(JWTAccessTokenGuard)
     @Post()
     organizationCreateOne(@Body() data: OrganizationCreateDTO, @GetAccountData('account') creator: Account) {
@@ -45,6 +61,7 @@ export default class OrganizationController {
 
     /** `DELETE /organization/:organizationID`: deactivates the organization. organization:admin of it, or a platform
      * admin or agent. */
+    @ApiCookieAuth()
     @UseGuards(JWTAccessTokenGuard, RolesGuard)
     @RequiresRole(organizationManagerRoles, 'organizationID')
     @Delete(':organizationID')
@@ -54,6 +71,7 @@ export default class OrganizationController {
 
     /** `GET /organization`: every active organization for a platform admin or agent; anyone else sees only the ones
      * they belong to. */
+    @ApiCookieAuth()
     @UseGuards(JWTAccessTokenGuard)
     @Get()
     organizationReadAll(@GetAccountData('account') account: Account) {
@@ -62,6 +80,8 @@ export default class OrganizationController {
 
     /** `GET /organization/:organizationID/member`: the organization's members and their roles. organization:admin of
      * it, or a platform admin or agent. */
+    @ApiCookieAuth()
+    @ApiOkResponse({ description: 'The members, ordered by name.', schema: { items: memberSchema, type: 'array' } })
     @UseGuards(JWTAccessTokenGuard, RolesGuard)
     @RequiresRole(organizationManagerRoles, 'organizationID')
     @Get(':organizationID/member')
@@ -71,6 +91,7 @@ export default class OrganizationController {
 
     /** `GET /organization/:organizationID`: one organization. Any role, but an organization role must belong to it;
      * platform roles reach every one. */
+    @ApiCookieAuth()
     @UseGuards(JWTAccessTokenGuard, RolesGuard)
     @RequiresRole(Object.values(AccountRole), 'organizationID')
     @Get(':organizationID')
@@ -81,6 +102,8 @@ export default class OrganizationController {
     /** `DELETE /organization/:organizationID/member/:accountID`: removes a member, including an organization admin
      * removing themselves, but never the organization's last admin. organization:admin of it, or a platform admin or
      * agent. */
+    @ApiCookieAuth()
+    @ApiOkResponse({ description: 'The member is removed.' })
     @UseGuards(JWTAccessTokenGuard, RolesGuard)
     @RequiresRole(organizationManagerRoles, 'organizationID')
     @Delete(':organizationID/member/:accountID')
@@ -90,6 +113,7 @@ export default class OrganizationController {
 
     /** `PATCH /organization/:organizationID`: updates the organization's name. organization:admin of it, or a platform
      * admin or agent. */
+    @ApiCookieAuth()
     @UseGuards(JWTAccessTokenGuard, RolesGuard)
     @RequiresRole(organizationManagerRoles, 'organizationID')
     @Patch(':organizationID')
@@ -100,6 +124,21 @@ export default class OrganizationController {
     /** `POST /organization/:organizationID/logo`: uploads the organization's logo, as the `file` field, replacing any
      * earlier one. PNG, JPEG or WebP up to 2 MB; the size cap applies while the upload is still arriving, so a larger
      * file is refused before it's held in memory. organization:admin of it, or a platform admin or agent. */
+    @ApiBody({
+        schema: {
+            properties: {
+                file: {
+                    description: `The logo: ${AssetsService.logoRules.allowedContentTypes.join(', ')}, up to ${AssetsService.logoRules.maxBytes / (1024 * 1024)} MB.`,
+                    format: 'binary',
+                    type: 'string'
+                }
+            },
+            required: ['file'],
+            type: 'object'
+        }
+    })
+    @ApiConsumes('multipart/form-data')
+    @ApiCookieAuth()
     @UseGuards(JWTAccessTokenGuard, RolesGuard)
     @RequiresRole(organizationManagerRoles, 'organizationID')
     @Post(':organizationID/logo')
