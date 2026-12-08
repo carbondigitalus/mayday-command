@@ -7,6 +7,7 @@ import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 
 // Custom Modules
+import configureDocs from './app.docs';
 import AppModule from './app.module';
 import configureApp from './app.setup';
 
@@ -34,6 +35,10 @@ async function bootstrap() {
     });
     // validation, url prefix, response wrapper and cookie parsing
     configureApp(app);
+    /** The docs are served only by `start:dev` and `start:debug`, which set `NODE_ENV` to development. */
+    if (process.env.NODE_ENV === 'development') {
+        configureDocs(app);
+    }
     // listen on express app port
     await app.listen(process.env.PORT || 3000);
 }
