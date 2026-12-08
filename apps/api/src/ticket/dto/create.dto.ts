@@ -1,4 +1,5 @@
 // NPM Modules
+import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsEnum, IsNotEmpty, IsOptional, IsString, IsUUID } from 'class-validator';
 
 // Shared Modules
@@ -51,6 +52,12 @@ export default class TicketCreateDTO {
 
     /** Staff only: tags to start the ticket with, as a repeated `tagIDList` form field. Form data sends a single value
      * as text and several as a list, so both are accepted. */
+    @ApiPropertyOptional({
+        oneOf: [
+            { format: 'uuid', type: 'string' },
+            { items: { format: 'uuid', type: 'string' }, type: 'array' }
+        ]
+    })
     @IsOptional()
     @IsUUID('all', { each: true })
     tagIDList?: string | string[];
