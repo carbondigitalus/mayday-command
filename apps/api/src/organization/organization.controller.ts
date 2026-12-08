@@ -13,7 +13,7 @@ import {
     UseInterceptors
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiBody, ApiConsumes, ApiCookieAuth, ApiOkResponse, ApiTags, SchemaObject } from '@nestjs/swagger';
+import { ApiBody, ApiConsumes, ApiCookieAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 
 // Shared Modules
 import { organizationManagerRoles } from '@mayday-command/utils/constants/roles.constants';
@@ -25,23 +25,11 @@ import OrganizationCreateDTO from './dto/create.dto';
 import OrganizationUpdateDTO from './dto/update.dto';
 import AssetsService from 'src/assets/assets.service';
 import Account from 'src/database/account.entity';
+import memberSchema from 'src/utils/constants/member-schema';
 import GetAccountData from 'src/utils/decorators/GetAccountData.decorator';
 import RequiresRole from 'src/utils/decorators/RequiresRole.decorator';
 import JWTAccessTokenGuard from 'src/utils/guards/JWTAccessTokenGuard.guard';
 import RolesGuard from 'src/utils/guards/RolesGuard.guard';
-
-/** The fields of a member that the member list returns. */
-const memberSchema: SchemaObject = {
-    properties: {
-        email: { format: 'email', type: 'string' },
-        firstName: { type: 'string' },
-        id: { format: 'uuid', type: 'string' },
-        lastName: { type: 'string' },
-        role: { enum: Object.values(AccountRole), nullable: true, type: 'string' }
-    },
-    required: ['email', 'firstName', 'id', 'lastName', 'role'],
-    type: 'object'
-};
 
 /** Route /organization */
 @ApiTags('Organization')
