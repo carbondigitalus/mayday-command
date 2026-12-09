@@ -2,6 +2,7 @@
 import { getQueueToken } from '@nestjs/bullmq';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
+import { ThrottlerStorage } from '@nestjs/throttler';
 import { Queue } from 'bullmq';
 import { DataSource } from 'typeorm';
 
@@ -23,10 +24,20 @@ export interface IntegrationApp {
     client: () => Client;
     /** Every email the API sends, as received by a real mail server. */
     mailbox: Mailbox;
+    /** Drops every table and makes them again, so the next test starts on a new install with no accounts. */
+    reset: () => Promise<void>;
 }
 
+/** A rate limiter that counts nothing. The suites make far more sign-in, registration and code requests than the
+ * per-IP limit allows, from the one address they all share, and being blocked for 15 minutes would fail them for a
+ * reason that has nothing to do with what they test. The limiter has its own tests in `tests/e2e`. */
+const unlimitedThrottling: ThrottlerStorage = {
+    increment: async () => ({ isBlocked: false, timeToBlockExpire: 0, timeToExpire: 0, totalHits: 1 })
+};
+
 /** Starts the API for one suite. Its tables are dropped and made again, so the suite begins on a new install with no
- * accounts. The real email queue and worker run, and the email goes to a mail server of the suite's own.
+ * accounts. The real email queue and worker run, and the email goes to a mail server of the suite's own. Rate limiting
+ * is off.
  * @throws Error when the database, queue prefix or bucket isn't a test one. */
 export default async function createIntegrationApp(): Promise<IntegrationApp> {
     assertTestEnvironment();
@@ -35,7 +46,10 @@ export default async function createIntegrationApp(): Promise<IntegrationApp> {
 
     Object.assign(process.env, { EMAIL_PORT: String(mailbox.port) });
 
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+        .overrideProvider(ThrottlerStorage)
+        .useValue(unlimitedThrottling)
+        .compile();
     const app = moduleRef.createNestApplication<NestExpressApplication>({ logger: false });
 
     configureApp(app);
@@ -50,6 +64,7 @@ export default async function createIntegrationApp(): Promise<IntegrationApp> {
             await app.close();
             await mailbox.close();
         },
-        mailbox
+        mailbox,
+        reset: () => app.get(DataSource).synchronize(true)
     };
 }
