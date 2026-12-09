@@ -44,6 +44,25 @@
         "test:e2e": {
             "dependsOn": ["^build"]
         },
+        "test:integration": {
+            "dependsOn": ["^build"],
+            "passThroughEnv": [
+                "DB_HOST",
+                "DB_PASSWORD",
+                "DB_PORT",
+                "DB_QUEUE_HOST",
+                "DB_QUEUE_PASSWORD",
+                "DB_QUEUE_PORT",
+                "DB_QUEUE_PREFIX",
+                "DB_TABLE",
+                "DB_USERNAME",
+                "STORAGE_ACCESS_KEY_ID",
+                "STORAGE_BUCKET",
+                "STORAGE_ENDPOINT",
+                "STORAGE_REGION",
+                "STORAGE_SECRET_ACCESS_KEY"
+            ]
+        },
         "typecheck": {
             "dependsOn": ["^build"]
         }
