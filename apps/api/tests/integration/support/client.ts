@@ -17,9 +17,9 @@ export default class Client {
         return !!this.cookie;
     }
 
-    /** `DELETE path`. */
-    delete(path: string): Promise<Response> {
-        return this.send('delete', path);
+    /** `DELETE path`, with a JSON `body` when the route takes one. */
+    delete(path: string, body?: object): Promise<Response> {
+        return this.send('delete', path, body);
     }
 
     /** `GET path`. */
@@ -35,6 +35,26 @@ export default class Client {
     /** `POST path` with a JSON `body`. */
     post(path: string, body?: object): Promise<Response> {
         return this.send('post', path, body);
+    }
+
+    /** `POST path` as a form with one file, the way a browser uploads. */
+    async upload(
+        path: string,
+        field: string,
+        file: Buffer,
+        options: { contentType: string; filename: string }
+    ): Promise<Response> {
+        const call = request(this.server).post(path).attach(field, file, options);
+
+        if (this.cookie) {
+            call.set('Cookie', this.cookie);
+        }
+
+        const response = await call;
+
+        this.remember(response);
+
+        return response;
     }
 
     /** Sends the request with the session cookie, then keeps or drops the cookie as the response says. */
