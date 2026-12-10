@@ -84,9 +84,33 @@ jobs:
               uses: ./.github/actions/restore-dependencies
             - name: Unit tests
               run: npm run test:unit
+    test-e2e:
+        name: E2E Tests
+        needs: test-unit
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        steps:
+            - name: Check out the code
+              uses: actions/checkout@v7
+            - name: Restore dependencies
+              uses: ./.github/actions/restore-dependencies
+            - name: E2E tests
+              run: npm run test:e2e
+    test-integration:
+        name: Integration Tests
+        needs: test-e2e
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        steps:
+            - name: Check out the code
+              uses: actions/checkout@v7
+            - name: Restore dependencies
+              uses: ./.github/actions/restore-dependencies
+            - name: Integration tests
+              run: npm run test:integration
     build:
         name: Build
-        needs: test-unit
+        needs: test-integration
         runs-on: ubuntu-latest
         timeout-minutes: 20
         steps:
