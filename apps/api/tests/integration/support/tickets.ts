@@ -1,5 +1,14 @@
+// NPM Modules
+import { getRepositoryToken } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+
 // Custom Modules
+import { IntegrationApp } from './app';
 import Client from './client';
+import Ticket from 'src/database/ticket.entity';
+
+/** One day, in milliseconds. */
+const dayMS = 24 * 60 * 60 * 1000;
 
 /** Creates a ticket through the API as `client`, which has to be signed in as staff or a member of the organization.
  * @returns The new ticket's ID.
@@ -24,4 +33,11 @@ export async function readTicket(client: Client, ticketID: string) {
     }
 
     return response.body.data;
+}
+
+/** Makes the ticket look as if it entered its current status `days` days ago, which is what the timer sweep reads. */
+export async function backdateStatus(harness: IntegrationApp, ticketID: string, days: number): Promise<void> {
+    await harness.app
+        .get<Repository<Ticket>>(getRepositoryToken(Ticket))
+        .update(ticketID, { statusChangedOn: new Date(Date.now() - days * dayMS) });
 }

@@ -235,8 +235,9 @@ function handleConnection(socket: Socket, keep: (email: Email) => void): void {
     socket.write('220 localhost ESMTP\r\n');
 }
 
-/** Starts a mail server on a free local port. Point the app's `EMAIL_PORT` at `port` before it starts. */
-export async function startMailbox(): Promise<Mailbox> {
+/** Starts a mail server on `listenPort`, or on a free local port when none is given. Point the app's `EMAIL_PORT` at
+ * `port` before it starts. */
+export async function startMailbox(listenPort = 0): Promise<Mailbox> {
     const emails: Email[] = [];
     const returned = new Set<Email>();
     const sockets = new Set<Socket>();
@@ -247,7 +248,7 @@ export async function startMailbox(): Promise<Mailbox> {
     });
 
     await new Promise<void>((resolve) => {
-        server.listen(0, '127.0.0.1', resolve);
+        server.listen(listenPort, '127.0.0.1', resolve);
     });
 
     const address: AddressInfo | string | null = server.address();

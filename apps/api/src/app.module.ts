@@ -32,7 +32,11 @@ import TicketModule from './ticket/ticket.module';
 import JWTExceptionFilter from './utils/filters/JWTException.filter';
 import TooManyRequestsFilter from './utils/filters/TooManyRequests.filter';
 import TypeORMExceptionFilter from './utils/filters/TypeORMException.filter';
+import serializeSchemaLoading from './utils/helpers/serializeSchemaLoading';
 import VerificationModule from './verification/verification.module';
+
+/** Applied before the database connects, since `synchronize` reads the schema as soon as it does. */
+serializeSchemaLoading();
 
 @Module({
     imports: [

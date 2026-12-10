@@ -376,7 +376,13 @@ describe('updating and reading a ticket', () => {
         const times = staff.eventList.map(({ createdOn }: { createdOn: string }) => Date.parse(createdOn));
 
         expect(times).toEqual([...times].sort((a, b) => a - b));
-        expect(staff.eventList[0].type).toBe(TicketEventType.Created);
+
+        /** The ticket's first events are saved together and share one timestamp, so their order isn't fixed. */
+        const earliest = staff.eventList.filter(
+            ({ createdOn }: { createdOn: string }) => Date.parse(createdOn) === times[0]
+        );
+
+        expect(eventTypesOf({ eventList: earliest })).toContain(TicketEventType.Created);
         expect(eventsOf(staff, TicketEventType.TagAdded)).toHaveLength(1);
         expect(eventsOf(staff, TicketEventType.AccountChanged)[0]).toMatchObject({
             actor: { id: adminAccount.id },

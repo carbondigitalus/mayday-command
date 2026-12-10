@@ -24,7 +24,7 @@ export interface IntegrationApp {
     client: () => Client;
     /** Every email the API sends, as received by a real mail server. */
     mailbox: Mailbox;
-    /** Drops every table and makes them again, so the next test starts on a new install with no accounts. */
+    /** Empties every table, so the next test starts on a new install with no accounts. */
     reset: () => Promise<void>;
 }
 
@@ -34,6 +34,14 @@ export interface IntegrationApp {
 const unlimitedThrottling: ThrottlerStorage = {
     increment: async () => ({ isBlocked: false, timeToBlockExpire: 0, timeToExpire: 0, totalHits: 1 })
 };
+
+/** Deletes every row and keeps the tables, which is far quicker than making them again for each test. One statement
+ * names them all, so the foreign keys between them don't matter. */
+async function emptyTables(dataSource: DataSource): Promise<void> {
+    const tables = dataSource.entityMetadatas.map(({ tablePath }) => dataSource.driver.escape(tablePath)).join(', ');
+
+    await dataSource.query(`TRUNCATE TABLE ${tables} RESTART IDENTITY CASCADE`);
+}
 
 /** Starts the API for one suite. Its tables are dropped and made again, so the suite begins on a new install with no
  * accounts. The real email queue and worker run, and the email goes to a mail server of the suite's own. Rate limiting
@@ -65,6 +73,6 @@ export default async function createIntegrationApp(): Promise<IntegrationApp> {
             await mailbox.close();
         },
         mailbox,
-        reset: () => app.get(DataSource).synchronize(true)
+        reset: () => emptyTables(app.get(DataSource))
     };
 }

@@ -1,6 +1,7 @@
 {
     "globalSetup": "<rootDir>/integration/support/global-setup.ts",
     "globalTeardown": "<rootDir>/integration/support/global-teardown.ts",
+    "maxWorkers": 4,
     "moduleFileExtensions": ["js", "json", "ts"],
     "moduleNameMapper": {
         "^src/(.*)$": "<rootDir>/../src/$1",

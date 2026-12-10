@@ -8,13 +8,14 @@ import { CreateBucketCommand, S3Client } from '@aws-sdk/client-s3';
 import { Client } from 'pg';
 
 // Custom Modules
-import { applyEnvironment, assertTestEnvironment } from './environment';
+import { applyEnvironment, assertTestEnvironment, workerEnvironment } from './environment';
 
 const execFileAsync = promisify(execFile);
 
 /** The Docker Compose project the tests' services run in. It differs from the development stack's project, so the two
- * never share containers or data, and removing this one never touches the other. */
-const composeProject = 'mayday-command-integration';
+ * never share containers or data, and removing this one never touches the other. The portal's integration tests name
+ * a project of their own in `INTEGRATION_COMPOSE_PROJECT`, so each run removes only what it started. */
+const composeProject = () => process.env.INTEGRATION_COMPOSE_PROJECT ?? 'mayday-command-integration';
 
 /** The repository's own Compose file, the same one `npm run docker:up` uses. */
 const composeFile = join(__dirname, '..', '..', '..', '..', '..', 'docker-compose.yaml');
@@ -34,7 +35,7 @@ function describe(error: unknown): string {
  * @throws Error when Docker isn't installed or running, or the command fails. */
 async function compose(...args: string[]): Promise<void> {
     try {
-        await execFileAsync('docker', ['compose', '-f', composeFile, '-p', composeProject, ...args], {
+        await execFileAsync('docker', ['compose', '-f', composeFile, '-p', composeProject(), ...args], {
             env: process.env,
             maxBuffer: 10 * 1024 * 1024
         });
@@ -94,18 +95,25 @@ async function withAdminConnection(work: (client: Client) => Promise<void>): Pro
 }
 
 /** Checks the settings, starts PostgreSQL, Redis and storage with Docker and waits until they're ready, then makes
- * the test database and bucket. Every table is created later, when the app connects (the API's `synchronize`
- * setting). If anything fails, the services are removed again, so a failed start leaves nothing running. */
-export async function createServices(): Promise<void> {
+ * the test database and bucket, or one of each for every one of `workerCount` Jest workers. Every table is created
+ * later, when the app connects (the API's `synchronize` setting). If anything fails, the services are removed again,
+ * so a failed start leaves nothing running. */
+export async function createServices(workerCount = 0): Promise<void> {
     applyEnvironment();
     assertTestEnvironment();
+
+    const names = workerCount
+        ? Array.from({ length: workerCount }, (_, index) => workerEnvironment(index + 1))
+        : [{ DB_TABLE: process.env.DB_TABLE, STORAGE_BUCKET: process.env.STORAGE_BUCKET }];
 
     await compose('up', '-d', '--wait', '--wait-timeout', '120', 'postgres', 'redis', 'rustfs');
 
     try {
         await withAdminConnection(async (client) => {
-            await client.query(`DROP DATABASE IF EXISTS "${process.env.DB_TABLE}" WITH (FORCE)`);
-            await client.query(`CREATE DATABASE "${process.env.DB_TABLE}"`);
+            for (const { DB_TABLE } of names) {
+                await client.query(`DROP DATABASE IF EXISTS "${DB_TABLE}" WITH (FORCE)`);
+                await client.query(`CREATE DATABASE "${DB_TABLE}"`);
+            }
         });
 
         const storage = new S3Client({
@@ -118,18 +126,16 @@ export async function createServices(): Promise<void> {
             region: process.env.STORAGE_REGION
         });
 
+        /** Makes the bucket, which may be left from a run that was cut short. */
+        const createBucket = (bucket: string) =>
+            storage.send(new CreateBucketCommand({ Bucket: bucket })).catch((error: Error) => {
+                if (error.name !== 'BucketAlreadyOwnedByYou') {
+                    throw error;
+                }
+            });
+
         await reach('storage', process.env.STORAGE_ENDPOINT, () =>
-            untilReady(
-                () =>
-                    storage
-                        .send(new CreateBucketCommand({ Bucket: process.env.STORAGE_BUCKET }))
-                        .catch((error: Error) => {
-                            if (error.name !== 'BucketAlreadyOwnedByYou') {
-                                throw error;
-                            }
-                        }),
-                30
-            )
+            untilReady(() => Promise.all(names.map(({ STORAGE_BUCKET }) => createBucket(STORAGE_BUCKET))), 30)
         ).finally(() => storage.destroy());
     } catch (error) {
         await destroyServices().catch(() => undefined);

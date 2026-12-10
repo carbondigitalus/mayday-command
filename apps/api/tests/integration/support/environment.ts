@@ -41,6 +41,16 @@ const defaults: Record<string, string> = {
     STORAGE_SECRET_ACCESS_KEY: 'rustfsadmin'
 };
 
+/** The names one Jest worker keeps to itself, so suites running side by side never empty each other's database, queue
+ * or bucket. The worker's number goes in front of the test ending: `mayday_test` becomes `mayday_2_test`. */
+export function workerEnvironment(workerID: number | string) {
+    return {
+        DB_QUEUE_PREFIX: process.env.DB_QUEUE_PREFIX.replace(/-test$/, `-${workerID}-test`),
+        DB_TABLE: process.env.DB_TABLE.replace(/_test$/, `_${workerID}_test`),
+        STORAGE_BUCKET: process.env.STORAGE_BUCKET.replace(/-test$/, `-${workerID}-test`)
+    };
+}
+
 /** Fills in every setting the shell hasn't set. A value the shell does set wins, such as a different port when the
  * default one is taken; {@link assertTestEnvironment} still has to approve the names. */
 export function applyEnvironment(): void {

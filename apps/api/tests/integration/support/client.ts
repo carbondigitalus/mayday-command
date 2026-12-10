@@ -37,6 +37,30 @@ export default class Client {
         return this.send('post', path, body);
     }
 
+    /** `POST path` as a multipart form with text `fields` and any number of `files`, all sent in the form field
+     * `field`, the way the portal sends a ticket reply. */
+    async submit(
+        path: string,
+        fields: Record<string, string>,
+        field: string,
+        files: { content: Buffer; contentType: string; filename: string }[] = []
+    ): Promise<Response> {
+        const call = request(this.server).post(path);
+
+        if (this.cookie) {
+            call.set('Cookie', this.cookie);
+        }
+
+        Object.entries(fields).forEach(([name, value]) => call.field(name, value));
+        files.forEach(({ content, contentType, filename }) => call.attach(field, content, { contentType, filename }));
+
+        const response = await call;
+
+        this.remember(response);
+
+        return response;
+    }
+
     /** `POST path` as a form with one file, the way a browser uploads. */
     async upload(
         path: string,
