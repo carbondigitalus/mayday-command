@@ -2,6 +2,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import axios from 'axios';
 import * as React from 'react';
+import Router from 'next/router';
 
 // Custom Modules
 import InvitationAcceptPage from '../../../../src/pages/invitation/accept';
@@ -25,6 +26,8 @@ jest.mock('../../../../src/components/templates/public.template', () => {
     };
 });
 
+jest.mock('next/router', () => ({ push: jest.fn() }));
+
 jest.mock('@heroui/react', () => ({
     Alert: ({ title, description }: any) => (
         <div role='alert'>
@@ -44,7 +47,7 @@ const invitationPreview = {
     inviterFirstName: 'John',
     inviterLastName: 'Doe',
     organizationName: 'Acme Org',
-    roleLabel: 'Organization Editor'
+    role: 'organization:member'
 };
 
 describe('InvitationAcceptPage', () => {
@@ -84,16 +87,17 @@ describe('InvitationAcceptPage', () => {
 
             expect(mockedAxios).toHaveBeenCalledWith(
                 expect.objectContaining({
-                    method: 'get',
-                    url: 'https://api.veterandb.com/invitation/preview/signed-token'
+                    method: 'post',
+                    url: 'https://api.veterandb.com/invitation/preview',
+                    data: { invitationToken: 'signed-token' }
                 })
             );
-            expect(screen.getByText('John Doe invited you to join Acme Org as Organization Editor.')).toBeTruthy();
+            expect(screen.getByText('John Doe invited you to join Acme Org as Organization Member.')).toBeTruthy();
             expect(screen.getByRole('button', { name: 'Accept' })).toBeTruthy();
             expect(screen.getByRole('button', { name: 'Reject' })).toBeTruthy();
         });
 
-        it('falls back to "VeteranDB" when the invitation is module-wide', async () => {
+        it('falls back to "Mayday Command" when the invitation is for no organization', async () => {
             window.history.pushState({}, '', '/invitation/accept?token=signed-token');
             mockedAxios.mockResolvedValue({
                 data: { data: { ...invitationPreview, organizationName: undefined } }
@@ -103,7 +107,9 @@ describe('InvitationAcceptPage', () => {
                 render(<InvitationAcceptPage />);
             });
 
-            expect(screen.getByText('John Doe invited you to join VeteranDB as Organization Editor.')).toBeTruthy();
+            expect(
+                screen.getByText('John Doe invited you to join Mayday Command as Organization Member.')
+            ).toBeTruthy();
         });
 
         it('shows the API error message when the preview fails', async () => {
@@ -157,10 +163,9 @@ describe('InvitationAcceptPage', () => {
     });
 
     describe('handleDecline', () => {
-        it('declines the invitation and redirects to the public site', async () => {
+        it('declines the invitation and redirects to login', async () => {
             window.history.pushState({}, '', '/invitation/accept?token=signed-token');
             mockedAxios.mockResolvedValue({ data: { data: invitationPreview } });
-            const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
 
             await act(async () => {
                 render(<InvitationAcceptPage />);
@@ -176,15 +181,10 @@ describe('InvitationAcceptPage', () => {
                 expect.objectContaining({
                     method: 'post',
                     url: 'https://api.veterandb.com/invitation/decline',
-                    data: { token: 'signed-token' }
+                    data: { invitationToken: 'signed-token' }
                 })
             );
-            // jsdom cannot perform a real navigation - location.assign(...) logs a
-            // "Not implemented: navigation" console.error, asserted on here as
-            // confirmation the redirect was attempted.
-            expect(consoleErrorSpy).toHaveBeenCalled();
-
-            consoleErrorSpy.mockRestore();
+            expect(Router.push).toHaveBeenCalledWith('/login');
         });
     });
 });

@@ -113,7 +113,7 @@ export default class HomePage extends React.Component<Record<string, never>, Pag
         return await axios({
             method: 'post',
             url: `${process.env.NEXT_PUBLIC_API_URL}/invitation/accept`,
-            data: { token: invitationToken },
+            data: { invitationToken },
             withCredentials: true
         }).catch((error) => {
             console.log('HomePage-acceptInvitation: Error Received\n', error);

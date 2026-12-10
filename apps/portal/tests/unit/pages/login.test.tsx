@@ -207,7 +207,7 @@ describe('HomePage', () => {
                 expect.objectContaining({
                     method: 'post',
                     url: 'https://api.veterandb.com/invitation/accept',
-                    data: { token: 'abc123' },
+                    data: { invitationToken: 'abc123' },
                     withCredentials: true
                 })
             );
@@ -320,7 +320,7 @@ describe('HomePage', () => {
                 expect.objectContaining({
                     method: 'post',
                     url: 'https://api.veterandb.com/invitation/accept',
-                    data: { token: 'inv-123' },
+                    data: { invitationToken: 'inv-123' },
                     withCredentials: true
                 })
             );
