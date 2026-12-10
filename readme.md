@@ -42,7 +42,7 @@ PostgreSQL holds the data, Redis runs the email queue, and S3-compatible storage
 
 ## Local development
 
-`npm run docker:up` starts PostgreSQL, Redis, and S3-compatible storage locally, and `npm run docker:down` stops them. `npm run start:dev` runs the apps, and `npm run preflight` runs the formatting, lint, type, and test checks. The [contributing guide](.github/contributing.md) covers setup in full.
+`npm run docker:up` starts PostgreSQL, Redis, and S3-compatible storage locally, and `npm run docker:down` stops them. `npm run start:dev` runs the apps, and `npm run preflight` runs the formatting, lint, type, and test checks. Its integration tests start their own PostgreSQL, Redis, and storage with Docker, so Docker has to be running; they don't touch the development containers or their data. `npm run test:integration` runs only those. The [contributing guide](.github/contributing.md) covers setup in full.
 
 The API's routes are documented in [apps/api/docs/openapi.json](apps/api/docs/openapi.json), an OpenAPI file that any Swagger viewer can open. While `npm run start:dev` is running, the API also serves it as Swagger UI at `/docs`, and as the raw file at `/docs-json`. These two routes exist only in development. To try a request there, sign in first with `POST /account/login`, since the session is a cookie. After changing a route, run `npm run docs:generate` in `apps/api` and commit the updated file. The unit tests fail while it's out of date.
 

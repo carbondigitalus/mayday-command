@@ -45,6 +45,7 @@
             "dependsOn": ["^build"]
         },
         "test:integration": {
+            "cache": false,
             "dependsOn": ["^build"],
             "passThroughEnv": [
                 "DB_HOST",

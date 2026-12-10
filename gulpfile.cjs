@@ -10,8 +10,8 @@ const gulp = require('gulp');
 const workspaces = [
     { checks: ['typecheck', 'build'], name: 'jest-config' },
     { checks: ['typecheck', 'test:unit', 'build'], name: 'utils' },
-    { checks: ['format', 'lint', 'typecheck', 'test:unit', 'test:e2e', 'build'], name: 'api' },
-    { checks: ['format', 'lint', 'typecheck', 'test:unit', 'test:e2e', 'build'], name: 'portal' },
+    { checks: ['format', 'lint', 'typecheck', 'test:unit', 'test:e2e', 'test:integration', 'build'], name: 'api' },
+    { checks: ['format', 'lint', 'typecheck', 'test:unit', 'test:e2e', 'test:integration', 'build'], name: 'portal' },
     { checks: ['lint', 'typecheck', 'build'], name: 'web' }
 ];
 

@@ -20,6 +20,7 @@ Search existing issues (open and closed) before opening a new one.
 - Node.js, at the version in [`.nvmrc`](../.nvmrc) (run `nvm use` if you use nvm)
 - npm 11
 - PostgreSQL
+- Docker, installed and running. The integration tests in pre-flight start their own PostgreSQL, Redis, and S3-compatible storage with it.
 - Google Chrome. The portal's browser tests run it headless as part of pre-flight, whichever browser you use day to day.
 
 ### Install
@@ -82,6 +83,12 @@ npx gulp portal:lint         # one check
 Run `npm run preflight` once more in full before you open the pull request.
 
 The workspaces and their checks are listed in [`gulpfile.cjs`](../gulpfile.cjs). If you add, remove or rename a workspace's check, update that list.
+
+The `test:integration` checks run the real API against PostgreSQL, Redis, and storage in Docker, and the portal's also run the real portal in Chrome. Each run starts its own containers, on their own ports, and removes them afterward, so it never touches your development data. Run them alone with:
+
+```sh
+npm run test:integration
+```
 
 Add or update tests for the behavior you change.
 

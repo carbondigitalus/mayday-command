@@ -3,6 +3,7 @@ dist
 build
 .next
 .next-e2e
+.next-integration
 .docusaurus
 node_modules
 *.tsbuildinfo

@@ -68,8 +68,8 @@ It runs `gulpfile.cjs`, which goes through the workspaces one at a time, package
 | --- | --- | --- |
 | 1 | `jest-config` | `typecheck`, `build` |
 | 2 | `utils` | `typecheck`, `test:unit`, `build` |
-| 3 | `api` | `format`, `lint`, `typecheck`, `test:unit`, `test:e2e`, `build` |
-| 4 | `portal` | `format`, `lint`, `typecheck`, `test:unit`, `test:e2e`, `build` |
+| 3 | `api` | `format`, `lint`, `typecheck`, `test:unit`, `test:e2e`, `test:integration`, `build` |
+| 4 | `portal` | `format`, `lint`, `typecheck`, `test:unit`, `test:e2e`, `test:integration`, `build` |
 | 5 | `web` | `lint`, `typecheck`, `build` |
 
 `gulpfile.cjs` is the source of truth. When a workspace gains, loses, or renames one of these scripts, or a workspace is added or removed, update the list in `gulpfile.cjs` and this table in the same change.
@@ -80,6 +80,6 @@ Rules:
 - **When told to run pre-flight, run all of it.** Every work item gets the full run, including small ones, config edits, and documentation.
 - **Use `npm run preflight`.** Don't replace it with a single workspace's task (such as `npx gulp pre-flight:portal` or `npx gulp portal:lint`), app-level scripts, `npx tsc`, `npx eslint`, `npx prettier --check`, or any other partial check. A partial check is never a substitute for pre-flight.
 - **Stop at the first failure and report it.** The run stops there on its own. Once the cause is fixed, run `npm run preflight` again from the start.
-- **A check that can't run is a failure.** For example, a missing script, a missing dependency, or a missing env variable. Report it; don't skip it or call it passed.
+- **A check that can't run is a failure.** For example, a missing script, a missing dependency, a missing env variable, or Docker not running for `test:integration`. Report it; don't skip it or call it passed.
 - **Report every result.** For each task, such as `api:lint`, say whether it passed or failed, and give the relevant output for any failure. If `format` changed any files, list them.
 - **The work isn't verified until pre-flight passes.** Don't describe a work item as finished, working, or verified until every task passes. If pre-flight hasn't run yet, say so. If it stopped early, say which task failed and why.
