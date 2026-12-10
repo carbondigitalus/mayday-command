@@ -1,9 +1,13 @@
 // NPM Modules
 import { Alert, Button } from '@heroui/react';
 import Head from 'next/head';
+import Router from 'next/router';
 import { generateNextSeo } from 'next-seo/pages';
 import axios from 'axios';
 import * as React from 'react';
+
+// Shared Modules
+import { accountRoleDetails } from '@mayday-command/utils/constants/roles.constants';
 
 // Custom Modules
 import PublicTemplate from 'components/templates/public.template';
@@ -19,7 +23,7 @@ interface PageState {
 }
 
 /**
- * The invitation-accept page (sso.veterandb.com/invitation/accept).
+ * The invitation-accept page (`/invitation/accept`), which the link in an invitation email opens.
  *
  * Shows who sent the invite and what it grants, then lets the invitee
  * accept or decline it. Accepting hands off to Register (carrying the
@@ -68,8 +72,9 @@ export default class InvitationAcceptPage extends React.Component<Record<string,
         }
 
         return await axios({
-            method: 'get',
-            url: `${process.env.NEXT_PUBLIC_API_URL}/invitation/preview/${this.state.token}`
+            method: 'post',
+            url: `${process.env.NEXT_PUBLIC_API_URL}/invitation/preview`,
+            data: { invitationToken: this.state.token }
         })
             .then((res) => {
                 this.setState({ invitation: res.data.data, showSpinner: false });
@@ -100,7 +105,7 @@ export default class InvitationAcceptPage extends React.Component<Record<string,
     }
 
     /**
-     * Declines the invitation, then returns the invitee to the public site.
+     * Declines the invitation, then sends the invitee to the login page.
      */
     private handleDecline() {
         this.setState({ isProcessing: true });
@@ -108,9 +113,9 @@ export default class InvitationAcceptPage extends React.Component<Record<string,
         axios({
             method: 'post',
             url: `${process.env.NEXT_PUBLIC_API_URL}/invitation/decline`,
-            data: { token: this.state.token }
+            data: { invitationToken: this.state.token }
         }).finally(() => {
-            window.location.assign('https://veterandb.com');
+            Router.push('/login');
         });
     }
 
@@ -119,9 +124,9 @@ export default class InvitationAcceptPage extends React.Component<Record<string,
             <>
                 <Head>
                     {generateNextSeo({
-                        title: 'Accept Invitation | Veteran Database',
-                        canonical: 'https://sso.veterandb.com/invitation/accept',
-                        openGraph: { url: 'https://sso.veterandb.com/invitation/accept' }
+                        title: 'Accept Invitation | Mayday Command',
+                        canonical: 'https://maydaycommand.com/invitation/accept',
+                        openGraph: { url: 'https://maydaycommand.com/invitation/accept' }
                     })}
                 </Head>
                 <PublicTemplate>
@@ -138,24 +143,24 @@ export default class InvitationAcceptPage extends React.Component<Record<string,
                     )}
                     {!this.state.showSpinner && this.state.invitation && (
                         <div className='px-1 text-center sm:px-5'>
-                            <h1 className='font-black font-quatro leading-none mb-3 text-3xl text-sandLight uppercase sm:text-5xl'>
+                            <h1 className='font-black leading-none mb-3 text-3xl text-white uppercase sm:text-5xl'>
                                 You&apos;re Invited
                             </h1>
-                            <p className='mb-6 text-sandLight'>
+                            <p className='mb-6 text-white'>
                                 {this.state.invitation.inviterFirstName} {this.state.invitation.inviterLastName} invited
-                                you to join {this.state.invitation.organizationName ?? 'VeteranDB'} as{' '}
-                                {this.state.invitation.roleLabel}.
+                                you to join {this.state.invitation.organizationName ?? 'Mayday Command'} as{' '}
+                                {accountRoleDetails[this.state.invitation.role].label}.
                             </p>
                             <div className='flex flex-col gap-4 justify-center sm:flex-row'>
                                 <Button
-                                    className='bg-sandLight font-bold p-6 text-greenDarkest text-lg uppercase w-full sm:w-auto'
+                                    className='bg-safetyYellow font-bold p-6 text-black text-lg uppercase w-full sm:w-auto'
                                     isDisabled={this.state.isProcessing}
                                     onPress={this.handleAccept}
                                 >
                                     Accept
                                 </Button>
                                 <Button
-                                    className='border-sandLight text-sandLight p-6 text-lg uppercase w-full sm:w-auto'
+                                    className='border-white p-6 text-lg text-white uppercase w-full sm:w-auto'
                                     isDisabled={this.state.isProcessing}
                                     variant='bordered'
                                     onPress={this.handleDecline}

@@ -1,0 +1,361 @@
+// NPM Modules
+import { getRepositoryToken } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+
+// Shared Modules
+import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
+import InvitationStatus from '@mayday-command/utils/enums/InvitationStatus.enum';
+
+// Custom Modules
+import { giveRole, setupAdminAccount, signedInCustomer } from './support/accounts';
+import createIntegrationApp, { IntegrationApp } from './support/app';
+import Client from './support/client';
+import { addMember, createOrganization, invite } from './support/organizations';
+import Invitation from 'src/database/invitation.entity';
+
+/** An ID no invitation has. */
+const unknownID = '00000000-0000-4000-8000-000000000000';
+
+describe('invitations', () => {
+    let harness: IntegrationApp;
+
+    beforeAll(async () => {
+        harness = await createIntegrationApp();
+    });
+
+    /** Every test starts on a new install, so none depends on what another did. */
+    beforeEach(async () => {
+        await harness.reset();
+    });
+
+    afterAll(async () => {
+        await harness.close();
+    });
+
+    /** The invitations table, for a test that has to change what the API doesn't expose, such as an expiry. */
+    function invitations(): Repository<Invitation> {
+        return harness.app.get<Repository<Invitation>>(getRepositoryToken(Invitation));
+    }
+
+    /** The install, its admin, and an organization whose founder is its admin. */
+    async function scene() {
+        const { client: admin } = await setupAdminAccount(harness, 'root@example.com');
+        const owner = await signedInCustomer(harness, 'owner@example.com');
+        const organizationID = await createOrganization(owner.client, 'Acme');
+
+        return { admin, organizationID, owner, path: `/invitation/organization/${organizationID}` };
+    }
+
+    /** What `client`'s own account looks like: its role and the organizations it belongs to. */
+    async function whoAmI(client: Client) {
+        return (await client.post('/account')).body.data;
+    }
+
+    it('G1. lets an organization admin invite by email, with the token in the email and not the response', async () => {
+        const { owner, path } = await scene();
+        const response = await owner.client.post(path, {
+            invitedEmail: 'New.Person@Example.com',
+            role: AccountRole.OrganizationMember
+        });
+
+        expect(response.status).toBe(201);
+        expect(response.body.data.invitation).toMatchObject({
+            invitedEmail: 'new.person@example.com',
+            role: AccountRole.OrganizationMember,
+            status: InvitationStatus.Pending
+        });
+
+        const message = await harness.mailbox.waitFor({
+            subject: /^You've been invited/,
+            to: 'new.person@example.com'
+        });
+
+        expect(message.text).toContain('Acme');
+        expect(message.html).toMatch(/\/invitation\/accept\?token=/);
+        expect(Object.keys(response.body.data)).toEqual(['invitation']);
+    });
+
+    it('G2. refuses invitations that could do nothing, or that offer the wrong kind of role', async () => {
+        const { admin, organizationID, owner, path } = await scene();
+        const member = await signedInCustomer(harness, 'member@example.com');
+
+        await addMember(harness, member.account.id, organizationID, AccountRole.OrganizationMember);
+
+        const existing = await owner.client.post(path, {
+            invitedEmail: member.account.email,
+            role: AccountRole.OrganizationMember
+        });
+
+        expect(existing.status).toBe(409);
+        expect(existing.body.message).toBe('That person is already a member of this organization.');
+
+        const staff = await signedInCustomer(harness, 'staff@example.com');
+
+        await giveRole(admin, staff.account.id, AccountRole.PlatformAgent);
+
+        const hasRole = await admin.post('/invitation', {
+            invitedEmail: staff.account.email,
+            role: AccountRole.PlatformAgent
+        });
+
+        expect(hasRole.status).toBe(409);
+        expect(hasRole.body.message).toBe(
+            'That account already has a role. Change it from the account admin tools instead.'
+        );
+
+        const wrongForOrganization = await owner.client.post(path, {
+            invitedEmail: 'x@example.com',
+            role: AccountRole.PlatformAgent
+        });
+
+        expect(wrongForOrganization.status).toBe(400);
+        expect(wrongForOrganization.body.message).toBe('An organization invitation must offer an organization role.');
+
+        const wrongForPlatform = await admin.post('/invitation', {
+            invitedEmail: 'x@example.com',
+            role: AccountRole.OrganizationMember
+        });
+
+        expect(wrongForPlatform.status).toBe(400);
+        expect(wrongForPlatform.body.message).toBe('A platform invitation must offer a platform role.');
+    });
+
+    it('G3. replaces an earlier pending invitation when the same person is invited again', async () => {
+        const { owner, path } = await scene();
+        const first = await invite(harness, owner.client, path, 'again@example.com', AccountRole.OrganizationMember);
+        const second = await invite(harness, owner.client, path, 'again@example.com', AccountRole.OrganizationMember);
+
+        expect(second.id).not.toBe(first.id);
+
+        const pending = await owner.client.get(path);
+
+        expect(pending.body.data.map(({ id }: { id: string }) => id)).toEqual([second.id]);
+
+        const stale = await harness.client().post('/invitation/preview', { invitationToken: first.token });
+
+        expect(stale.status).toBe(403);
+        expect(stale.body.message).toBe('This invitation is no longer valid.');
+        expect((await harness.client().post('/invitation/preview', { invitationToken: second.token })).status).toBe(
+            201
+        );
+    });
+
+    it('G4. shows an invitation’s details to anyone holding its token, and refuses a token that is not one', async () => {
+        const { owner, path } = await scene();
+        const sent = await invite(harness, owner.client, path, 'preview@example.com', AccountRole.OrganizationMember);
+        const preview = await harness.client().post('/invitation/preview', { invitationToken: sent.token });
+
+        expect(preview.status).toBe(201);
+        expect(preview.body.data).toEqual({
+            invitedEmail: 'preview@example.com',
+            inviterFirstName: 'Test',
+            inviterLastName: 'Person',
+            organizationName: 'Acme',
+            role: AccountRole.OrganizationMember
+        });
+
+        const garbage = await harness.client().post('/invitation/preview', { invitationToken: 'not-a-token' });
+
+        expect(garbage.status).toBe(403);
+        expect(garbage.body.message).toBe('Invalid token.');
+    });
+
+    it('G5. lets a new person register, verify and accept by token, and take the invited role and organization', async () => {
+        const { owner, organizationID, path } = await scene();
+        const sent = await invite(harness, owner.client, path, 'newcomer@example.com', AccountRole.OrganizationMember);
+        const newcomer = await signedInCustomer(harness, 'newcomer@example.com');
+        const accepted = await newcomer.client.post('/invitation/accept', { invitationToken: sent.token });
+
+        expect(accepted.status).toBe(201);
+        expect(accepted.body.data).toEqual({ status: InvitationStatus.Accepted });
+
+        const self = await whoAmI(newcomer.client);
+
+        expect(self.role).toBe(AccountRole.OrganizationMember);
+        expect(self.organizationList.map(({ id }: { id: string }) => id)).toEqual([organizationID]);
+        expect((await owner.client.get(path)).body.data).toEqual([]);
+    });
+
+    it('G6. lists a person’s own invitations, and accepting one by ID adds the organization but not a new role', async () => {
+        const { admin, organizationID, owner, path } = await scene();
+        const existing = await signedInCustomer(harness, 'existing@example.com');
+
+        await giveRole(admin, existing.account.id, AccountRole.OrganizationMember);
+
+        const sent = await invite(harness, owner.client, path, existing.account.email, AccountRole.OrganizationAdmin);
+        const mine = await existing.client.get('/invitation/account');
+
+        expect(mine.status).toBe(200);
+        expect(mine.body.data).toEqual([
+            {
+                createdOn: expect.any(String),
+                expiresAt: expect.any(String),
+                id: sent.id,
+                invitedBy: { firstName: 'Test', id: expect.any(String), lastName: 'Person' },
+                invitedEmail: existing.account.email,
+                organization: { id: organizationID, name: 'Acme' },
+                role: AccountRole.OrganizationAdmin,
+                status: InvitationStatus.Pending
+            }
+        ]);
+
+        const accepted = await existing.client.post(`/invitation/${sent.id}/accept`);
+
+        expect(accepted.status).toBe(201);
+        expect(accepted.body.data).toEqual({ status: InvitationStatus.Accepted });
+
+        const self = await whoAmI(existing.client);
+
+        expect(self.role).toBe(AccountRole.OrganizationMember);
+        expect(self.organizationList.map(({ id }: { id: string }) => id)).toEqual([organizationID]);
+    });
+
+    it('G7. refuses to accept an invitation that was sent to someone else, and leaves it pending', async () => {
+        const { owner, path } = await scene();
+        const sent = await invite(harness, owner.client, path, 'intended@example.com', AccountRole.OrganizationMember);
+        const other = await signedInCustomer(harness, 'other@example.com');
+        const byToken = await other.client.post('/invitation/accept', { invitationToken: sent.token });
+        const byID = await other.client.post(`/invitation/${sent.id}/accept`);
+
+        expect(byToken.status).toBe(403);
+        expect(byToken.body.message).toBe('This invitation was sent to a different email address.');
+        expect(byID.status).toBe(403);
+        expect((await whoAmI(other.client)).organizationList).toEqual([]);
+        expect((await owner.client.get(path)).body.data.map(({ id }: { id: string }) => id)).toEqual([sent.id]);
+    });
+
+    it('G8. lets the invitee decline by token or by ID, but no one else by ID, and closes the invitation', async () => {
+        const { owner, path } = await scene();
+        const byToken = await invite(harness, owner.client, path, 'token@example.com', AccountRole.OrganizationMember);
+        const declined = await harness.client().post('/invitation/decline', { invitationToken: byToken.token });
+
+        expect(declined.status).toBe(201);
+        expect(declined.body.data).toEqual({ status: InvitationStatus.Declined });
+
+        const invitee = await signedInCustomer(harness, 'byid@example.com');
+        const stranger = await signedInCustomer(harness, 'stranger@example.com');
+        const byID = await invite(harness, owner.client, path, invitee.account.email, AccountRole.OrganizationMember);
+        const refused = await stranger.client.post(`/invitation/${byID.id}/decline`);
+
+        expect(refused.status).toBe(403);
+        expect(refused.body.message).toBe('This invitation was sent to a different email address.');
+        expect((await invitee.client.post(`/invitation/${byID.id}/decline`)).body.data).toEqual({
+            status: InvitationStatus.Declined
+        });
+
+        const afterwards = await invitee.client.post('/invitation/accept', { invitationToken: byID.token });
+
+        expect(afterwards.status).toBe(403);
+        expect(afterwards.body.message).toBe('This invitation is no longer valid.');
+    });
+
+    it('G9. refuses an invitation that has expired, and leaves it out of both pending lists', async () => {
+        const { owner, path } = await scene();
+        const invitee = await signedInCustomer(harness, 'late@example.com');
+        const sent = await invite(harness, owner.client, path, invitee.account.email, AccountRole.OrganizationMember);
+
+        await invitations().update({ id: sent.id }, { expiresAt: new Date(0) });
+
+        expect((await owner.client.get(path)).body.data).toEqual([]);
+        expect((await invitee.client.get('/invitation/account')).body.data).toEqual([]);
+
+        const byID = await invitee.client.post(`/invitation/${sent.id}/accept`);
+
+        expect(byID.status).toBe(403);
+        expect(byID.body.message).toBe('This invitation has expired. Please request a new one.');
+
+        const byToken = await invitee.client.post('/invitation/accept', { invitationToken: sent.token });
+
+        expect(byToken.status).toBe(403);
+        expect(byToken.body.message).toBe('This invitation is no longer valid.');
+        expect((await invitations().findOneByOrFail({ id: sent.id })).status).toBe(InvitationStatus.Expired);
+    });
+
+    it('G10. lets only the organization’s admin or staff revoke an invitation', async () => {
+        const { admin, organizationID, owner, path } = await scene();
+        const member = await signedInCustomer(harness, 'member@example.com');
+        const rival = await signedInCustomer(harness, 'rival@example.com');
+
+        await addMember(harness, member.account.id, organizationID, AccountRole.OrganizationMember);
+        await createOrganization(rival.client, 'Rival');
+
+        const first = await invite(harness, owner.client, path, 'first@example.com', AccountRole.OrganizationMember);
+        const second = await invite(harness, owner.client, path, 'second@example.com', AccountRole.OrganizationMember);
+
+        for (const client of [member.client, rival.client]) {
+            const refused = await client.post(`/invitation/${first.id}/revoke`);
+
+            expect(refused.status).toBe(403);
+            expect(refused.body.message).toBe('You do not have permission to revoke this invitation.');
+        }
+
+        const byAdmin = await owner.client.post(`/invitation/${first.id}/revoke`);
+
+        expect(byAdmin.status).toBe(201);
+        expect(byAdmin.body.data).toEqual({ status: InvitationStatus.Revoked });
+        expect((await admin.post(`/invitation/${second.id}/revoke`)).body.data).toEqual({
+            status: InvitationStatus.Revoked
+        });
+        expect((await admin.post(`/invitation/${first.id}/revoke`)).status).toBe(403);
+        expect((await admin.post(`/invitation/${unknownID}/revoke`)).status).toBe(404);
+        expect((await harness.client().post('/invitation/preview', { invitationToken: first.token })).status).toBe(403);
+    });
+
+    it('G11. lets an admin invite a person to a platform role, which they take with no organization', async () => {
+        const { admin, owner } = await scene();
+        const refused = await owner.client.post('/invitation', {
+            invitedEmail: 'agent@example.com',
+            role: AccountRole.PlatformAgent
+        });
+
+        expect(refused.status).toBe(403);
+
+        const sent = await invite(harness, admin, '/invitation', 'agent@example.com', AccountRole.PlatformAgent);
+        const agent = await signedInCustomer(harness, 'agent@example.com');
+        const accepted = await agent.client.post('/invitation/accept', { invitationToken: sent.token });
+
+        expect(accepted.status).toBe(201);
+        expect(await whoAmI(agent.client)).toMatchObject({ organizationList: [], role: AccountRole.PlatformAgent });
+    });
+
+    it('G12. lists only pending, unexpired invitations, for the organization and for the person', async () => {
+        const { owner, path } = await scene();
+        const other = await signedInCustomer(harness, 'second-owner@example.com');
+        const otherID = await createOrganization(other.client, 'Other');
+        const third = await signedInCustomer(harness, 'third-owner@example.com');
+        const thirdID = await createOrganization(third.client, 'Third');
+        const invitee = await signedInCustomer(harness, 'multi@example.com');
+        const kept = await invite(harness, owner.client, path, invitee.account.email, AccountRole.OrganizationMember);
+        const declined = await invite(
+            harness,
+            other.client,
+            `/invitation/organization/${otherID}`,
+            invitee.account.email,
+            AccountRole.OrganizationMember
+        );
+        const expired = await invite(
+            harness,
+            third.client,
+            `/invitation/organization/${thirdID}`,
+            invitee.account.email,
+            AccountRole.OrganizationMember
+        );
+        const revoked = await invite(
+            harness,
+            owner.client,
+            path,
+            'revoked@example.com',
+            AccountRole.OrganizationMember
+        );
+
+        await invitee.client.post(`/invitation/${declined.id}/decline`);
+        await invitations().update({ id: expired.id }, { expiresAt: new Date(0) });
+        await owner.client.post(`/invitation/${revoked.id}/revoke`);
+
+        const own = (await invitee.client.get('/invitation/account')).body.data;
+        const roster = (await owner.client.get(path)).body.data;
+
+        expect(own.map(({ id }: { id: string }) => id)).toEqual([kept.id]);
+        expect(roster.map(({ id }: { id: string }) => id)).toEqual([kept.id]);
+    });
+});
