@@ -1,16 +1,13 @@
 /* Tailwind Config */
-/* Custom Fonts - Must Be Loaded Before Tailwind */
-@import url('https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700;800&display=swap');
-
 @import 'tailwindcss';
 
 @theme {
     /* Brand Colors: black and white come from Tailwind */
     --color-safetyYellow: #ffcc00;
 
-    /* Custom Fonts */
-    --font-opensans: 'Open Sans', sans-serif;
-    --font-quatro: 'quatro', 'Open Sans', sans-serif;
+    /* Custom Fonts - pages/_app.tsx loads Open Sans and sets --font-opensans to the family it serves */
+    --font-opensans: sans-serif;
+    --font-quatro: 'quatro', var(--font-opensans);
     --font-display: var(--font-opensans);
 }
 
