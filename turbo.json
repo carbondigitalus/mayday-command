@@ -1,6 +1,6 @@
 {
     "$schema": "https://turborepo.dev/schema.json",
-    "globalDependencies": ["**/.env.*"],
+    "globalDependencies": ["**/.env.*", "gulpfile.cjs"],
     "tasks": {
         "start:dev": {
             "cache": false,
@@ -17,7 +17,7 @@
         },
         "@mayday-command/portal#build": {
             "dependsOn": ["^build"],
-            "env": ["NODE_ENV", "PORT", "NEXT_PUBLIC_API_URL", "NEXT_PUBLIC_PORTAL_URL"],
+            "env": ["NODE_ENV", "PORT", "NEXT_PUBLIC_API_URL", "NEXT_PUBLIC_PORTAL_URL", "NEXT_PUBLIC_STORAGE_URL"],
             "outputs": [".next/**", "!.next/cache/**"]
         },
         "@mayday-command/web#build": {
