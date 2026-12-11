@@ -11,6 +11,7 @@
         "build:web:staging": "npx turbo run build:staging --filter=@mayday-command/web",
         "docker:down": "docker compose down",
         "docker:up": "docker compose up -d",
+        "env:check": "gulp env:check",
         "format": "turbo format",
         "lint": "turbo lint",
         "preflight": "gulp pre-flight",
@@ -29,7 +30,6 @@
         "turbo": "2.11.14"
     },
     "dependencies": {
-        "@payloadcms/ui": "3.94.2",
         "next": "16.4.6"
     },
     "allowScripts": {
@@ -43,6 +43,9 @@
         "unrs-resolver": true
     },
     "overrides": {
+        "@nestjs/cli": {
+            "minimatch": "11.0.12"
+        },
         "react": "19.2.9",
         "react-dom": "19.2.9"
     },

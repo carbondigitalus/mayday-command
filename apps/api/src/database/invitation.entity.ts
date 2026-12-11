@@ -20,7 +20,8 @@ import Account from './account.entity';
 import Organization from './organization.entity';
 
 /** An offer of a role, optionally into an organization, sent to an email address that may not have an Account yet.
- * Accepting it adds the account to the organization, and gives it the role only if it has none. */
+ * Accepting an organization invitation joins that organization with the role; accepting a platform one gives the
+ * account the role only if it has none. */
 @Entity()
 export default class Invitation {
     /** Primary key. */

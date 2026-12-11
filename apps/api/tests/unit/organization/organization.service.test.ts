@@ -12,6 +12,7 @@ import OrganizationUpdateDTO from 'src/organization/dto/update.dto';
 import AccountService from 'src/account/account.service';
 import AssetsService from 'src/assets/assets.service';
 import Account from 'src/database/account.entity';
+import Membership from 'src/database/membership.entity';
 import Organization from 'src/database/organization.entity';
 import LoggerService from 'src/logger/logger.service';
 
@@ -25,10 +26,9 @@ describe('OrganizationService', () => {
         preload: jest.Mock;
         manager: { transaction: jest.Mock };
     };
-    let accountRepository: { find: jest.Mock };
+    let membershipRepository: { find: jest.Mock };
     /** The transaction's entity manager, which removeMember uses for its locked check-and-remove. */
-    let manager: { count: jest.Mock; createQueryBuilder: jest.Mock; findOne: jest.Mock };
-    let relation: { of: jest.Mock; remove: jest.Mock };
+    let manager: { count: jest.Mock; delete: jest.Mock; findOne: jest.Mock; update: jest.Mock };
     let accountService: { assignRole: jest.Mock };
     let assetsService: { delete: jest.Mock; upload: jest.Mock };
     let logger: { debug: jest.Mock; warn: jest.Mock };
@@ -46,12 +46,11 @@ describe('OrganizationService', () => {
                 transaction: jest.fn((work: (transactionManager: typeof manager) => Promise<unknown>) => work(manager))
             }
         };
-        accountRepository = { find: jest.fn() };
-        relation = { of: jest.fn(), remove: jest.fn() };
-        relation.of.mockReturnValue(relation);
+        membershipRepository = { find: jest.fn() };
         manager = {
             count: jest.fn().mockResolvedValue(2),
-            createQueryBuilder: jest.fn().mockReturnValue({ relation: jest.fn().mockReturnValue(relation) }),
+            delete: jest.fn(),
+            update: jest.fn(),
             findOne: jest.fn()
         };
         accountService = { assignRole: jest.fn() };
@@ -65,7 +64,7 @@ describe('OrganizationService', () => {
                     provide: getRepositoryToken(Organization),
                     useValue: organizationRepository
                 },
-                { provide: getRepositoryToken(Account), useValue: accountRepository },
+                { provide: getRepositoryToken(Membership), useValue: membershipRepository },
                 { provide: AccountService, useValue: accountService },
                 { provide: AssetsService, useValue: assetsService },
                 { provide: LoggerService, useValue: logger }
@@ -106,18 +105,76 @@ describe('OrganizationService', () => {
     });
 
     describe('readMembers', () => {
-        it("returns the organization's members with only the fields a member list needs", async () => {
-            const memberList = [{ id: 'acc-1', role: AccountRole.OrganizationAdmin }];
-            accountRepository.find.mockResolvedValue(memberList);
+        it('returns each member with the role they hold in this organization', async () => {
+            const account = { email: 'ada@example.com', firstName: 'Ada', id: 'acc-1', lastName: 'Admin' };
+            membershipRepository.find.mockResolvedValue([
+                { account, id: 'mem-1', role: AccountRole.OrganizationAdmin }
+            ]);
 
             const result = await service.readMembers('org-1');
 
-            expect(accountRepository.find).toHaveBeenCalledWith({
-                where: { organizationList: { id: 'org-1' } },
-                select: { id: true, email: true, firstName: true, lastName: true, role: true },
-                order: { lastName: 'ASC', firstName: 'ASC' }
+            expect(membershipRepository.find).toHaveBeenCalledWith({
+                order: { account: { lastName: 'ASC', firstName: 'ASC' } },
+                relations: { account: true },
+                select: { account: { email: true, firstName: true, id: true, lastName: true }, id: true, role: true },
+                where: { organization: { id: 'org-1' } }
             });
-            expect(result).toBe(memberList);
+            expect(result).toEqual([{ ...account, role: AccountRole.OrganizationAdmin }]);
+        });
+    });
+
+    describe('changeMemberRole', () => {
+        /** Hands the transaction an organization, then a membership holding `role`. */
+        const memberWith = (role: AccountRole) =>
+            manager.findOne.mockResolvedValueOnce({ id: 'org-1' }).mockResolvedValueOnce({ id: 'mem-1', role });
+
+        it('locks the organization, then promotes the member', async () => {
+            memberWith(AccountRole.OrganizationMember);
+
+            const result = await service.changeMemberRole('org-1', 'acc-1', AccountRole.OrganizationAdmin);
+
+            expect(manager.findOne).toHaveBeenNthCalledWith(1, Organization, {
+                where: { id: 'org-1' },
+                lock: { mode: 'pessimistic_write' }
+            });
+            expect(manager.count).not.toHaveBeenCalled();
+            expect(manager.update).toHaveBeenCalledWith(Membership, 'mem-1', { role: AccountRole.OrganizationAdmin });
+            expect(result).toEqual({ id: 'acc-1', role: AccountRole.OrganizationAdmin });
+        });
+
+        it('demotes an admin when another admin remains', async () => {
+            memberWith(AccountRole.OrganizationAdmin);
+
+            await service.changeMemberRole('org-1', 'acc-1', AccountRole.OrganizationMember);
+
+            expect(manager.update).toHaveBeenCalledWith(Membership, 'mem-1', { role: AccountRole.OrganizationMember });
+        });
+
+        it("refuses to demote the organization's last admin", async () => {
+            memberWith(AccountRole.OrganizationAdmin);
+            manager.count.mockResolvedValue(1);
+
+            await expect(service.changeMemberRole('org-1', 'acc-1', AccountRole.OrganizationMember)).rejects.toThrow(
+                new ForbiddenException('An organization must keep at least one admin.')
+            );
+            expect(manager.update).not.toHaveBeenCalled();
+        });
+
+        it('writes nothing when the member already has the role, even the last admin', async () => {
+            memberWith(AccountRole.OrganizationAdmin);
+            manager.count.mockResolvedValue(1);
+
+            await service.changeMemberRole('org-1', 'acc-1', AccountRole.OrganizationAdmin);
+
+            expect(manager.update).not.toHaveBeenCalled();
+        });
+
+        it('returns 404 for an account that is not a member', async () => {
+            manager.findOne.mockResolvedValueOnce({ id: 'org-1' }).mockResolvedValueOnce(null);
+
+            await expect(service.changeMemberRole('org-1', 'acc-9', AccountRole.OrganizationAdmin)).rejects.toThrow(
+                NotFoundException
+            );
         });
     });
 
@@ -127,7 +184,7 @@ describe('OrganizationService', () => {
         it('locks the organization, then removes the membership', async () => {
             manager.findOne
                 .mockResolvedValueOnce(organization)
-                .mockResolvedValueOnce({ id: 'acc-2', role: AccountRole.OrganizationMember });
+                .mockResolvedValueOnce({ id: 'mem-2', role: AccountRole.OrganizationMember });
 
             const result = await service.removeMember('org-1', 'acc-2');
 
@@ -135,34 +192,36 @@ describe('OrganizationService', () => {
                 where: { id: 'org-1' },
                 lock: { mode: 'pessimistic_write' }
             });
-            expect(relation.of).toHaveBeenCalledWith('acc-2');
-            expect(relation.remove).toHaveBeenCalledWith('org-1');
+            expect(manager.findOne).toHaveBeenNthCalledWith(2, Membership, {
+                where: { account: { id: 'acc-2' }, organization: { id: 'org-1' } }
+            });
+            expect(manager.delete).toHaveBeenCalledWith(Membership, 'mem-2');
             expect(result).toEqual({ status: 'success' });
         });
 
         it('lets an organization admin go when another admin remains, including removing themselves', async () => {
             manager.findOne
                 .mockResolvedValueOnce(organization)
-                .mockResolvedValueOnce({ id: 'acc-1', role: AccountRole.OrganizationAdmin });
+                .mockResolvedValueOnce({ id: 'mem-1', role: AccountRole.OrganizationAdmin });
 
             await service.removeMember('org-1', 'acc-1');
 
-            expect(manager.count).toHaveBeenCalledWith(Account, {
-                where: { role: AccountRole.OrganizationAdmin, organizationList: { id: 'org-1' } }
+            expect(manager.count).toHaveBeenCalledWith(Membership, {
+                where: { organization: { id: 'org-1' }, role: AccountRole.OrganizationAdmin }
             });
-            expect(relation.remove).toHaveBeenCalledWith('org-1');
+            expect(manager.delete).toHaveBeenCalledWith(Membership, 'mem-1');
         });
 
         it("refuses to remove the organization's last admin", async () => {
             manager.findOne
                 .mockResolvedValueOnce(organization)
-                .mockResolvedValueOnce({ id: 'acc-1', role: AccountRole.OrganizationAdmin });
+                .mockResolvedValueOnce({ id: 'mem-1', role: AccountRole.OrganizationAdmin });
             manager.count.mockResolvedValue(1);
 
             await expect(service.removeMember('org-1', 'acc-1')).rejects.toThrow(
                 new ForbiddenException('An organization must keep at least one admin.')
             );
-            expect(relation.remove).not.toHaveBeenCalled();
+            expect(manager.delete).not.toHaveBeenCalled();
         });
 
         it('returns 404 for an account that is not a member', async () => {
@@ -208,7 +267,7 @@ describe('OrganizationService', () => {
 
                 expect(organizationRepository.find).toHaveBeenCalledWith({
                     relations: { logo: true },
-                    where: { isActive: true, accountList: { id: 'acc-1' } }
+                    where: { isActive: true, membershipList: { account: { id: 'acc-1' } } }
                 });
             }
         );

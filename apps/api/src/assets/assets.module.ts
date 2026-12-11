@@ -8,6 +8,7 @@ import AssetsService from './assets.service';
 import StorageService from './storage.service';
 import Account from 'src/database/account.entity';
 import Asset from 'src/database/asset.entity';
+import Membership from 'src/database/membership.entity';
 import Organization from 'src/database/organization.entity';
 import TicketMessage from 'src/database/ticket-message.entity';
 
@@ -16,7 +17,7 @@ import TicketMessage from 'src/database/ticket-message.entity';
 @Module({
     controllers: [AssetsController],
     exports: [AssetsService, StorageService, TypeOrmModule],
-    imports: [TypeOrmModule.forFeature([Account, Asset, Organization, TicketMessage])],
+    imports: [TypeOrmModule.forFeature([Account, Asset, Membership, Organization, TicketMessage])],
     providers: [AssetsService, StorageService]
 })
 export default class AssetsModule {}

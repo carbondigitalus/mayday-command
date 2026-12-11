@@ -12,11 +12,14 @@ import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
 import { getAPIErrorMessage } from 'utils/helpers/api-error-message';
 import AccountContext from 'utils/context/account.context';
 
-/** The account whose role is changed. */
+/** The select's key for having no platform role. */
+const noRoleKey = 'none';
+
+/** The account whose platform role is changed. */
 interface FormProps {
     accountID: string;
-    /** Called once the API has saved the new role. */
-    onRoleChange: (role: AccountRole) => void;
+    /** Called once the API has saved the new role, with `null` when it was removed. */
+    onRoleChange: (role: AccountRole | null) => void;
     role?: AccountRole | null;
 }
 
@@ -28,8 +31,9 @@ interface FormState {
     selectedRole: AccountRole | null;
 }
 
-/** Lets a platform admin change an account's role, confirming first when the account would stop being platform staff.
- * Reads the signed-in account from context, so changing your own role reloads the page to recheck access. */
+/** Lets a platform admin set or remove an account's platform role, confirming before removing it. Organization roles
+ * are changed per organization, not here. Reads the signed-in account from context, so changing your own role reloads
+ * the page to recheck access. */
 export default class AccountRoleForm extends React.Component<FormProps, FormState> {
     static contextType = AccountContext;
     declare context: React.ContextType<typeof AccountContext>;
@@ -50,8 +54,7 @@ export default class AccountRoleForm extends React.Component<FormProps, FormStat
     private handleSaveClick() {
         const { selectedRole } = this.state;
         const { role } = this.props;
-        const isLeavingStaff =
-            !!role && platformRoles.includes(role) && !!selectedRole && !platformRoles.includes(selectedRole);
+        const isLeavingStaff = !!role && !selectedRole;
 
         if (isLeavingStaff) {
             this.setState({ errorMessage: '', isConfirming: true });
@@ -63,10 +66,6 @@ export default class AccountRoleForm extends React.Component<FormProps, FormStat
 
     private async submitAPICall() {
         const { selectedRole } = this.state;
-        if (!selectedRole) {
-            return;
-        }
-
         this.setState({ errorMessage: '', isSaving: true });
 
         return await axios({
@@ -115,30 +114,36 @@ export default class AccountRoleForm extends React.Component<FormProps, FormStat
                 <div className='flex gap-4 items-end'>
                     <Select
                         className='max-w-xs'
-                        description={selectedRole ? accountRoleDetails[selectedRole].description : undefined}
+                        description={
+                            selectedRole
+                                ? accountRoleDetails[selectedRole].description
+                                : 'Customers get their roles from their organizations.'
+                        }
                         isDisabled={isConfirming || isSaving}
-                        label='Change role'
+                        label='Change platform role'
                         labelPlacement='outside'
                         onSelectionChange={(keys) => {
                             const key = keys === 'all' ? undefined : Array.from(keys)[0];
-                            const role = Object.values(AccountRole).find((value) => value === key);
+                            const role = platformRoles.find((value) => value === key);
 
-                            /** Choosing the selected role again clears the selection; keep it instead. */
-                            if (role) {
-                                this.setState({ selectedRole: role });
+                            /** Choosing the selected option again clears the selection; keep it instead. */
+                            if (role || key === noRoleKey) {
+                                this.setState({ selectedRole: role ?? null });
                             }
                         }}
-                        placeholder='No role'
-                        selectedKeys={selectedRole ? [selectedRole] : []}
+                        selectedKeys={[selectedRole ?? noRoleKey]}
                     >
-                        {Object.values(AccountRole).map((role) => (
-                            <SelectItem key={role}>{accountRoleDetails[role].label}</SelectItem>
-                        ))}
+                        {[
+                            <SelectItem key={noRoleKey}>No platform role</SelectItem>,
+                            ...platformRoles.map((role) => (
+                                <SelectItem key={role}>{accountRoleDetails[role].label}</SelectItem>
+                            ))
+                        ]}
                     </Select>
                     {!isConfirming && (
                         <Button
                             className='bg-safetyYellow font-bold text-black uppercase'
-                            isDisabled={!selectedRole || selectedRole === this.props.role}
+                            isDisabled={selectedRole === (this.props.role ?? null)}
                             isLoading={isSaving}
                             onPress={this.handleSaveClick}
                         >

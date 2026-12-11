@@ -16,7 +16,7 @@ export type OnboardingStepID = 'email' | 'organization';
 /** Everything a step needs to decide whether it applies and is satisfied. */
 export interface OnboardingState {
     account: AccountDTO;
-    /** True when the account holds an active role on at least one Organization. */
+    /** True when the account belongs to at least one Organization. */
     hasOrganization: boolean;
     isOnDashboard: boolean;
     /** True when the user explicitly asked to add an Organization (the

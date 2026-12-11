@@ -12,36 +12,29 @@ describe('canViewTicket', () => {
     it.each([AccountRole.PlatformAdmin, AccountRole.PlatformAgent])(
         'lets a %s see any ticket, member or not',
         (role) => {
-            expect(canViewTicket(ticket, { id: 'staff-1', role } as Account, false)).toBe(true);
+            expect(canViewTicket(ticket, { id: 'staff-1', role } as Account, undefined)).toBe(true);
         }
     );
 
     it('lets an organization admin see every ticket in their organization', () => {
-        const admin = { id: 'admin-1', role: AccountRole.OrganizationAdmin } as Account;
+        const admin = { id: 'admin-1', role: null } as Account;
 
-        expect(canViewTicket(ticket, admin, true)).toBe(true);
+        expect(canViewTicket(ticket, admin, AccountRole.OrganizationAdmin)).toBe(true);
     });
 
     it('lets an organization member see a ticket they requested', () => {
-        const requester = { id: 'requester-1', role: AccountRole.OrganizationMember } as Account;
+        const requester = { id: 'requester-1', role: null } as Account;
 
-        expect(canViewTicket(ticket, requester, true)).toBe(true);
+        expect(canViewTicket(ticket, requester, AccountRole.OrganizationMember)).toBe(true);
     });
 
     it("refuses an organization member someone else's ticket", () => {
-        const member = { id: 'member-2', role: AccountRole.OrganizationMember } as Account;
+        const member = { id: 'member-2', role: null } as Account;
 
-        expect(canViewTicket(ticket, member, true)).toBe(false);
+        expect(canViewTicket(ticket, member, AccountRole.OrganizationMember)).toBe(false);
     });
 
-    it.each([AccountRole.OrganizationAdmin, AccountRole.OrganizationMember])(
-        "refuses a %s who no longer belongs to the ticket's organization, even their own ticket",
-        (role) => {
-            expect(canViewTicket(ticket, { id: 'requester-1', role } as Account, false)).toBe(false);
-        }
-    );
-
-    it('refuses an account with no role', () => {
-        expect(canViewTicket(ticket, { id: 'requester-1', role: null } as Account, true)).toBe(false);
+    it("refuses an account that doesn't belong to the ticket's organization, even its own ticket", () => {
+        expect(canViewTicket(ticket, { id: 'requester-1', role: null } as Account, undefined)).toBe(false);
     });
 });

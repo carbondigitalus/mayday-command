@@ -143,7 +143,7 @@ describe('AdminAccountsPage', () => {
                 '/admin/accounts/account-2'
             ]);
             expect(screen.getByText('Platform Admin')).toBeTruthy();
-            expect(screen.getByText('No role')).toBeTruthy();
+            expect(screen.getByText('No platform role')).toBeTruthy();
             expect(screen.getAllByTestId('chip').map((chip) => chip.textContent)).toEqual(['Active', 'Deactivated']);
             expect(screen.queryByRole('button', { name: 'Next' })).toBeNull();
         });

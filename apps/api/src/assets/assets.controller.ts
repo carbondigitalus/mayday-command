@@ -17,7 +17,8 @@ export default class AssetsController {
 
     /** `GET /asset/:assetID`: redirects to a short-lived signed link for the file, when the signed-in account may see
      * it; otherwise 404. Works as an `<img>` or download URL. The redirect is marked not to be cached, since the signed
-     * link it points to expires in minutes. */
+     * link it points to expires in minutes. The portal, on another origin, embeds this route in `<img>`, so it opts out of
+     * the app-wide `same-origin` resource policy. */
     @ApiCookieAuth()
     @ApiNotFoundResponse({ description: 'The asset does not exist, or the account may not see it.' })
     @ApiResponse({
@@ -41,6 +42,7 @@ export default class AssetsController {
         const url = await this.assetsService.getDownloadURL(assetID, account);
 
         res.setHeader('Cache-Control', 'private, no-store');
+        res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
         res.redirect(302, url);
     }
 }

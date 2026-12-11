@@ -1,10 +1,11 @@
 // NPM Modules
 import { Alert, Button, Form, Input, Select, SelectItem } from '@heroui/react';
 import axios from 'axios';
+import Router from 'next/router';
 import * as React from 'react';
 
 // Shared Modules
-import { accountRoleDetails } from '@mayday-command/utils/constants/roles.constants';
+import { accountRoleDetails, organizationRoles } from '@mayday-command/utils/constants/roles.constants';
 import AccountDTO from '@mayday-command/utils/dtos/Account.dto';
 import InvitationDTO from '@mayday-command/utils/dtos/Invitation.dto';
 import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
@@ -14,11 +15,14 @@ import {
 } from '@mayday-command/utils/schema/OrganizationMembers.schema';
 import { flattenZodError } from '@mayday-command/utils/schema/shared/ZodErrorFormatter';
 
-/** The roles someone can be invited to in an organization. */
-const organizationRoles: AccountRole[] = [AccountRole.OrganizationAdmin, AccountRole.OrganizationMember];
+// Custom Modules
+import MemberRoleButton from './member-role.molecule';
+import AccountContext from 'utils/context/account.context';
 
 /** The organization whose members are managed. */
 interface PageProps {
+    /** Shows the lists without the invite form or the promote, demote, remove and cancel buttons. */
+    isReadOnly?: boolean;
     organizationID: string;
 }
 
@@ -34,13 +38,18 @@ interface PageState {
     isInviting: boolean;
     isLoading: boolean;
     isLoadingInvitations: boolean;
+    /** Each member, with the role they hold in this organization. */
     memberList: AccountDTO[];
     removingID: string | null;
 }
 
-/** Lists `organizationID`'s members, lets an organization admin remove one, invite someone as an organization admin
- * or member, and cancel the resulting pending invitations. */
+/** Lists `organizationID`'s members, lets an organization admin promote, demote or remove one, invite someone as an
+ * organization admin or member, and cancel the resulting pending invitations. Reads the signed-in account from context,
+ * so demoting yourself reloads the page to recheck access. */
 export default class OrganizationMembersForm extends React.Component<PageProps, PageState> {
+    static contextType = AccountContext;
+    declare context: React.ContextType<typeof AccountContext>;
+
     constructor(props: PageProps) {
         super(props);
 
@@ -115,6 +124,19 @@ export default class OrganizationMembersForm extends React.Component<PageProps, 
                 });
                 console.log('Error Received:\n', error);
             });
+    }
+
+    /** Shows a member's new role. Your own change reloads the page, since it changes what you may see. */
+    private handleRoleChange(accountID: string, role: AccountRole) {
+        if (this.context?.id === accountID) {
+            Router.reload();
+            return;
+        }
+
+        this.setState((prevState) => ({
+            isError: false,
+            memberList: prevState.memberList.map((member) => (member.id === accountID ? { ...member, role } : member))
+        }));
     }
 
     /** Removes the member with `accountID` from the organization, and drops them from the list. The API refuses to
@@ -204,77 +226,81 @@ export default class OrganizationMembersForm extends React.Component<PageProps, 
                     />
                 )}
 
-                <h3 className='font-bold mb-3 text-greenDarkest text-lg'>Invite Member</h3>
+                {!this.props.isReadOnly && (
+                    <>
+                        <h3 className='font-bold mb-3 text-greenDarkest text-lg'>Invite Member</h3>
 
-                {this.state.isInvitationError && (
-                    <Alert
-                        color='danger'
-                        variant='faded'
-                        title='Error Received'
-                        description={this.state.invitationErrorMessage}
-                        role='alert'
-                        aria-live='assertive'
-                        className='mb-4'
-                    />
+                        {this.state.isInvitationError && (
+                            <Alert
+                                color='danger'
+                                variant='faded'
+                                title='Error Received'
+                                description={this.state.invitationErrorMessage}
+                                role='alert'
+                                aria-live='assertive'
+                                className='mb-4'
+                            />
+                        )}
+
+                        <Form
+                            className='flex gap-4 items-end mb-8'
+                            onSubmit={(event) => {
+                                event.preventDefault();
+                                const rawFormData = new FormData(event.currentTarget);
+                                const result = organizationMembersSchema.safeParse({
+                                    invitedEmail: String(rawFormData.get('invitedEmail') ?? ''),
+                                    role: String(rawFormData.get('role') ?? '')
+                                });
+
+                                if (!result.success) {
+                                    this.setState({ fieldErrors: flattenZodError(result.error) });
+                                    return;
+                                }
+
+                                this.setState({ fieldErrors: {} });
+                                this.handleInviteSubmit(result.data);
+                            }}
+                        >
+                            <Input
+                                isRequired
+                                classNames={{
+                                    label: 'font-bold text-greenDarkest! text-md',
+                                    inputWrapper: ['pl-6! py-6!']
+                                }}
+                                errorMessage={this.state.fieldErrors.invitedEmail}
+                                isInvalid={Boolean(this.state.fieldErrors.invitedEmail)}
+                                label='Email'
+                                labelPlacement='outside'
+                                name='invitedEmail'
+                                placeholder='Enter their email'
+                                type='email'
+                            />
+                            <Select
+                                isRequired
+                                classNames={{
+                                    label: 'font-bold text-greenDarkest! text-md'
+                                }}
+                                errorMessage={this.state.fieldErrors.role}
+                                isInvalid={Boolean(this.state.fieldErrors.role)}
+                                label='Role'
+                                labelPlacement='outside'
+                                name='role'
+                                placeholder='Select a role'
+                            >
+                                {organizationRoles.map((role) => (
+                                    <SelectItem key={role}>{accountRoleDetails[role].label}</SelectItem>
+                                ))}
+                            </Select>
+                            <Button
+                                className='bg-greenDarkest font-bold p-6 text-sandLight text-lg uppercase'
+                                isLoading={this.state.isInviting}
+                                type='submit'
+                            >
+                                Send Invite
+                            </Button>
+                        </Form>
+                    </>
                 )}
-
-                <Form
-                    className='flex gap-4 items-end mb-8'
-                    onSubmit={(event) => {
-                        event.preventDefault();
-                        const rawFormData = new FormData(event.currentTarget);
-                        const result = organizationMembersSchema.safeParse({
-                            invitedEmail: String(rawFormData.get('invitedEmail') ?? ''),
-                            role: String(rawFormData.get('role') ?? '')
-                        });
-
-                        if (!result.success) {
-                            this.setState({ fieldErrors: flattenZodError(result.error) });
-                            return;
-                        }
-
-                        this.setState({ fieldErrors: {} });
-                        this.handleInviteSubmit(result.data);
-                    }}
-                >
-                    <Input
-                        isRequired
-                        classNames={{
-                            label: 'font-bold text-greenDarkest! text-md',
-                            inputWrapper: ['pl-6! py-6!']
-                        }}
-                        errorMessage={this.state.fieldErrors.invitedEmail}
-                        isInvalid={Boolean(this.state.fieldErrors.invitedEmail)}
-                        label='Email'
-                        labelPlacement='outside'
-                        name='invitedEmail'
-                        placeholder='Enter their email'
-                        type='email'
-                    />
-                    <Select
-                        isRequired
-                        classNames={{
-                            label: 'font-bold text-greenDarkest! text-md'
-                        }}
-                        errorMessage={this.state.fieldErrors.role}
-                        isInvalid={Boolean(this.state.fieldErrors.role)}
-                        label='Role'
-                        labelPlacement='outside'
-                        name='role'
-                        placeholder='Select a role'
-                    >
-                        {organizationRoles.map((role) => (
-                            <SelectItem key={role}>{accountRoleDetails[role].label}</SelectItem>
-                        ))}
-                    </Select>
-                    <Button
-                        className='bg-greenDarkest font-bold p-6 text-sandLight text-lg uppercase'
-                        isLoading={this.state.isInviting}
-                        type='submit'
-                    >
-                        Send Invite
-                    </Button>
-                </Form>
 
                 <h3 className='font-bold mb-3 text-greenDarkest text-lg'>Members</h3>
 
@@ -298,13 +324,28 @@ export default class OrganizationMembersForm extends React.Component<PageProps, 
                                         {member.role ? accountRoleDetails[member.role].label : ''}
                                     </p>
                                 </div>
-                                <Button
-                                    className='bg-red-600 hover:bg-red-700 font-bold shrink-0 text-white uppercase'
-                                    isLoading={this.state.removingID === member.id}
-                                    onPress={() => this.handleRemoveClick(member.id)}
-                                >
-                                    Remove
-                                </Button>
+                                {!this.props.isReadOnly && (
+                                    <div className='flex gap-2 shrink-0'>
+                                        {member.role && (
+                                            <MemberRoleButton
+                                                accountID={member.id}
+                                                onError={(errorMessage) =>
+                                                    this.setState({ errorMessage, isError: true })
+                                                }
+                                                onRoleChange={(role) => this.handleRoleChange(member.id, role)}
+                                                organizationID={this.props.organizationID}
+                                                role={member.role}
+                                            />
+                                        )}
+                                        <Button
+                                            className='bg-red-600 hover:bg-red-700 font-bold shrink-0 text-white uppercase'
+                                            isLoading={this.state.removingID === member.id}
+                                            onPress={() => this.handleRemoveClick(member.id)}
+                                        >
+                                            Remove
+                                        </Button>
+                                    </div>
+                                )}
                             </div>
                         ))}
                     </div>
@@ -331,13 +372,15 @@ export default class OrganizationMembersForm extends React.Component<PageProps, 
                                         {invitation.role ? accountRoleDetails[invitation.role].label : ''}
                                     </p>
                                 </div>
-                                <Button
-                                    className='bg-red-600 hover:bg-red-700 font-bold shrink-0 text-white uppercase'
-                                    isLoading={this.state.cancelingID === invitation.id}
-                                    onPress={() => this.handleCancelInvitationClick(invitation.id)}
-                                >
-                                    Cancel
-                                </Button>
+                                {!this.props.isReadOnly && (
+                                    <Button
+                                        className='bg-red-600 hover:bg-red-700 font-bold shrink-0 text-white uppercase'
+                                        isLoading={this.state.cancelingID === invitation.id}
+                                        onPress={() => this.handleCancelInvitationClick(invitation.id)}
+                                    >
+                                        Cancel
+                                    </Button>
+                                )}
                             </div>
                         ))}
                     </div>

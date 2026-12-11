@@ -138,7 +138,7 @@ export interface RecordedRequest {
  * - `PATCH /ticket/:id`                changes the status, priority, type, department, assignee or tags, recording an
  *                                      event for each
  */
-export function startStubAPI(): Promise<Server> {
+export function startStubAPI(port: number = stubAPIPort, portalURL: string = appURL): Promise<Server> {
     const requests: RecordedRequest[] = [];
     const state: StubState = {
         adminExists: true,
@@ -150,11 +150,11 @@ export function startStubAPI(): Promise<Server> {
     };
 
     const server = createServer((req, res) => {
-        void handle(req, res, requests, state);
+        void handle(req, res, requests, state, portalURL);
     });
 
     return new Promise((resolve) => {
-        server.listen(stubAPIPort, () => resolve(server));
+        server.listen(port, () => resolve(server));
     });
 }
 
@@ -204,6 +204,13 @@ function send(res: ServerResponse, status: number, body: unknown, headers: Recor
     res.end(JSON.stringify(body));
 }
 
+/** The uploaded logo of the signed-in account's organization, one pixel of PNG. */
+const logoID = 'logo-1';
+const logoImage = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWpWqwAAAABJRU5ErkJggg==',
+    'base64'
+);
+
 /** The account `POST /account/` returns: email verified and in one organization, so no onboarding step
  * covers the dashboard. */
 const signedInAccount = {
@@ -211,7 +218,12 @@ const signedInAccount = {
     firstName: 'Jane',
     id: 'account-1',
     lastName: 'Doe',
-    organizationList: [{ id: 'organization-1', name: 'Example Organization' }],
+    membershipList: [
+        {
+            organization: { id: 'organization-1', logo: { id: 'logo-1' }, name: 'Example Organization' },
+            role: 'organization:member'
+        }
+    ],
     verifications: { email: { provider: 'otp', status: 'verified', verifiedOn: null } }
 };
 
@@ -222,7 +234,7 @@ const listedAccount = {
     id: 'account-9',
     isActive: true,
     lastName: 'Listed',
-    organizationList: []
+    membershipList: []
 };
 
 /** The statuses of a finished ticket, which the `active` status filter leaves out. */
@@ -310,11 +322,17 @@ function changeTicket(ticket: StubTicket, body: Record<string, unknown>, state: 
     ticket.updatedOn = now;
 }
 
-async function handle(req: IncomingMessage, res: ServerResponse, requests: RecordedRequest[], state: StubState) {
+async function handle(
+    req: IncomingMessage,
+    res: ServerResponse,
+    requests: RecordedRequest[],
+    state: StubState,
+    portalURL: string
+) {
     const path = (req.url ?? '/').split('?')[0].replace(/\/+$/, '') || '/';
 
     // the portal runs on another origin, so every API call is cross-origin and carries credentials
-    res.setHeader('Access-Control-Allow-Origin', appURL);
+    res.setHeader('Access-Control-Allow-Origin', portalURL);
     res.setHeader('Access-Control-Allow-Credentials', 'true');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
     res.setHeader('Access-Control-Allow-Methods', 'DELETE,GET,PATCH,POST,OPTIONS');
@@ -347,6 +365,19 @@ async function handle(req: IncomingMessage, res: ServerResponse, requests: Recor
     const tag = state.tags.find((candidate) => `/tag/${String(candidate.id)}` === path);
 
     if (req.method === 'GET') {
+        /** As the API does, send the browser on to storage, here the same stub by its other host name. */
+        if (path === `/asset/${logoID}`) {
+            res.writeHead(302, { Location: `http://127.0.0.1:${req.socket.localPort}/__storage/logo.png` });
+            res.end();
+            return;
+        }
+
+        if (path === '/__storage/logo.png') {
+            res.writeHead(200, { 'Content-Type': 'image/png' });
+            res.end(logoImage);
+            return;
+        }
+
         if (path === '/tag') {
             return send(res, 200, { data: state.tags });
         }

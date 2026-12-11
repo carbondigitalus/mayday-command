@@ -16,6 +16,7 @@ import {
 import { PortalTemplate } from 'components/templates';
 import AccountContext from 'utils/context/account.context';
 import { hasRoleForOrganization } from 'utils/access/hasRoleForOrganization';
+import { isReadOnlyOrganization } from 'utils/access/isReadOnlyOrganization';
 import { getOrganizationLogoURL } from 'utils/organization/getOrganizationLogoURL';
 import OrganizationDTO from '@mayday-command/utils/dtos/Organization.dto';
 import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
@@ -33,7 +34,8 @@ interface PageState {
 
 /** Detail page for a single Organization. Fetched client-side (not
  * `getStaticProps`, unlike Business/Directory/NonProfit/Podcast) since this
- * data is auth-scoped and can't be resolved at build time. */
+ * data is auth-scoped and can't be resolved at build time. A deactivated organization is shown without the controls
+ * that would change it, except to platform staff. */
 class OrganizationSinglePage extends React.Component<PageProps, PageState> {
     static contextType = AccountContext;
 
@@ -125,8 +127,23 @@ class OrganizationSinglePage extends React.Component<PageProps, PageState> {
                                 organization.id
                             );
 
+                            const isReadOnly = isReadOnlyOrganization(context, organization);
+                            const canEdit = isOrgAdmin && !isReadOnly;
+
                             return (
                                 <div id='organization-page' className='bg-greenDarkest m-20 p-10 rounded-2xl w-8/12'>
+                                    {organization.isActive === false && (
+                                        <Alert
+                                            className='mb-6'
+                                            color='warning'
+                                            title={
+                                                isReadOnly
+                                                    ? 'This organization is deactivated, so it is read only.'
+                                                    : 'This organization is deactivated.'
+                                            }
+                                            variant='faded'
+                                        />
+                                    )}
                                     <Tabs
                                         aria-label='Options'
                                         isVertical={true}
@@ -140,7 +157,7 @@ class OrganizationSinglePage extends React.Component<PageProps, PageState> {
                                                         Organization Details
                                                     </h3>
                                                     <OrganizationDetailsForm
-                                                        isEditable={isOrgAdmin}
+                                                        isEditable={canEdit}
                                                         organization={organization}
                                                         onFormResponseReceived={this.handleFormResponseReceived}
                                                         onFormSubmit={this.handleFormSubmit}
@@ -152,7 +169,7 @@ class OrganizationSinglePage extends React.Component<PageProps, PageState> {
                                             <Card className='w-full'>
                                                 <CardBody className='p-10'>
                                                     <h3 className='font-bold mb-5 text-2xl text-greenDarkest'>Logo</h3>
-                                                    {isOrgAdmin && (
+                                                    {canEdit && (
                                                         <OrganizationLogoForm
                                                             organization={organization}
                                                             onFormResponseReceived={this.handleFormResponseReceived}
@@ -178,7 +195,10 @@ class OrganizationSinglePage extends React.Component<PageProps, PageState> {
                                                         Members
                                                     </h3>
                                                     {isOrgAdmin ? (
-                                                        <OrganizationMembersForm organizationID={organization.id} />
+                                                        <OrganizationMembersForm
+                                                            isReadOnly={isReadOnly}
+                                                            organizationID={organization.id}
+                                                        />
                                                     ) : (
                                                         <p>Only an organization admin can view members.</p>
                                                     )}
@@ -191,7 +211,7 @@ class OrganizationSinglePage extends React.Component<PageProps, PageState> {
                                                     <h3 className='font-bold mb-5 text-2xl text-greenDarkest'>
                                                         Delete
                                                     </h3>
-                                                    {isOrgAdmin ? (
+                                                    {isOrgAdmin && organization.isActive !== false ? (
                                                         <>
                                                             <p className='mb-6'>
                                                                 Are you sure you want to delete this organization? If
@@ -205,7 +225,11 @@ class OrganizationSinglePage extends React.Component<PageProps, PageState> {
                                                             />
                                                         </>
                                                     ) : (
-                                                        <p>Only an organization admin can delete this organization.</p>
+                                                        <p>
+                                                            {organization.isActive === false
+                                                                ? 'This organization is already deactivated.'
+                                                                : 'Only an organization admin can delete this organization.'}
+                                                        </p>
                                                     )}
                                                 </CardBody>
                                             </Card>

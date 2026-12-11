@@ -30,9 +30,9 @@ describe('hasAnyRole', () => {
     });
 
     it('is false when it holds none of them, or no role at all', () => {
-        const member = Object.assign(new AccountDTO(), { id: 'acc-1', role: AccountRole.OrganizationMember });
+        const customer = Object.assign(new AccountDTO(), { id: 'acc-1', role: null });
 
-        expect(hasAnyRole(member, staffAccessRoles)).toBe(false);
+        expect(hasAnyRole(customer, staffAccessRoles)).toBe(false);
         expect(hasAnyRole(undefined, staffAccessRoles)).toBe(false);
     });
 });

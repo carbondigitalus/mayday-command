@@ -171,16 +171,19 @@ describe('invitations', () => {
 
         const self = await whoAmI(newcomer.client);
 
-        expect(self.role).toBe(AccountRole.OrganizationMember);
-        expect(self.organizationList.map(({ id }: { id: string }) => id)).toEqual([organizationID]);
+        expect(self.role).toBeNull();
+        expect(self.membershipList).toMatchObject([
+            { organization: { id: organizationID }, role: AccountRole.OrganizationMember }
+        ]);
         expect((await owner.client.get(path)).body.data).toEqual([]);
     });
 
-    it('G6. lists a person’s own invitations, and accepting one by ID adds the organization but not a new role', async () => {
+    it('G6. lists a person’s own invitations, and accepting one by ID joins the organization with the offered role', async () => {
         const { admin, organizationID, owner, path } = await scene();
         const existing = await signedInCustomer(harness, 'existing@example.com');
+        const elsewhere = await createOrganization(admin, 'Elsewhere');
 
-        await giveRole(admin, existing.account.id, AccountRole.OrganizationMember);
+        await addMember(harness, existing.account.id, elsewhere, AccountRole.OrganizationMember);
 
         const sent = await invite(harness, owner.client, path, existing.account.email, AccountRole.OrganizationAdmin);
         const mine = await existing.client.get('/invitation/account');
@@ -206,8 +209,15 @@ describe('invitations', () => {
 
         const self = await whoAmI(existing.client);
 
-        expect(self.role).toBe(AccountRole.OrganizationMember);
-        expect(self.organizationList.map(({ id }: { id: string }) => id)).toEqual([organizationID]);
+        expect(self.role).toBeNull();
+        expect(
+            Object.fromEntries(
+                self.membershipList.map(({ organization, role }: { organization: { id: string }; role: string }) => [
+                    organization.id,
+                    role
+                ])
+            )
+        ).toEqual({ [elsewhere]: AccountRole.OrganizationMember, [organizationID]: AccountRole.OrganizationAdmin });
     });
 
     it('G7. refuses to accept an invitation that was sent to someone else, and leaves it pending', async () => {
@@ -220,7 +230,7 @@ describe('invitations', () => {
         expect(byToken.status).toBe(403);
         expect(byToken.body.message).toBe('This invitation was sent to a different email address.');
         expect(byID.status).toBe(403);
-        expect((await whoAmI(other.client)).organizationList).toEqual([]);
+        expect((await whoAmI(other.client)).membershipList).toEqual([]);
         expect((await owner.client.get(path)).body.data.map(({ id }: { id: string }) => id)).toEqual([sent.id]);
     });
 
@@ -315,7 +325,7 @@ describe('invitations', () => {
         const accepted = await agent.client.post('/invitation/accept', { invitationToken: sent.token });
 
         expect(accepted.status).toBe(201);
-        expect(await whoAmI(agent.client)).toMatchObject({ organizationList: [], role: AccountRole.PlatformAgent });
+        expect(await whoAmI(agent.client)).toMatchObject({ membershipList: [], role: AccountRole.PlatformAgent });
     });
 
     it('G12. lists only pending, unexpired invitations, for the organization and for the person', async () => {

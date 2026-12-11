@@ -28,6 +28,7 @@ describe('OrganizationController', () => {
             uploadLogo: jest.fn(),
             delete: jest.fn(),
             readMembers: jest.fn(),
+            changeMemberRole: jest.fn(),
             removeMember: jest.fn()
         };
 
@@ -150,6 +151,31 @@ describe('OrganizationController', () => {
                 resourceParam: 'organizationID'
             })
         );
+    });
+
+    it("organizationChangeMemberRole is open to the organization's admins and platform admins, not agents", () => {
+        expect(
+            Reflect.getMetadata(requiresRoleKey, OrganizationController.prototype.organizationChangeMemberRole)
+        ).toEqual({
+            role: [AccountRole.OrganizationAdmin, AccountRole.PlatformAdmin],
+            resourceParam: 'organizationID'
+        });
+    });
+
+    it("organizationChangeMemberRole hands the service the member's new role", () => {
+        const changed = { id: 'acc-2', role: AccountRole.OrganizationAdmin };
+        (organizationService.changeMemberRole as jest.Mock).mockReturnValue(changed);
+
+        const result = controller.organizationChangeMemberRole('org-1', 'acc-2', {
+            role: AccountRole.OrganizationAdmin
+        });
+
+        expect(organizationService.changeMemberRole).toHaveBeenCalledWith(
+            'org-1',
+            'acc-2',
+            AccountRole.OrganizationAdmin
+        );
+        expect(result).toBe(changed);
     });
 
     it('organizationReadMembers and organizationRemoveMember delegate to the service', () => {

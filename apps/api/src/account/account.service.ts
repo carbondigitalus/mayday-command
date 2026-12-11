@@ -26,6 +26,7 @@ import AccountUpdateDTO from './dto/update.dto';
 import AuthService from 'src/auth/auth.service';
 import Account from 'src/database/account.entity';
 import Department from 'src/database/department.entity';
+import Membership from 'src/database/membership.entity';
 import TicketEvent from 'src/database/ticket-event.entity';
 import Ticket from 'src/database/ticket.entity';
 import EmailService from 'src/email/email.service';
@@ -56,6 +57,8 @@ export default class AccountService {
     constructor(
         @InjectRepository(Account)
         private accountRepository: Repository<Account>,
+        @InjectRepository(Membership)
+        private membershipRepository: Repository<Membership>,
         private authService: AuthService,
         private emailService: EmailService,
         private logger: LoggerService,
@@ -171,14 +174,14 @@ export default class AccountService {
         return { data, total, page, limit };
     }
 
-    /** Full account detail lookup by id, with its role and the organizations it belongs to, for the platform:admin
+    /** Full account detail lookup by id, with its platform role and its memberships, for the platform:admin
      * account-administration UI. */
     async adminFindOne(accountID: string) {
         const logContext = 'AccountService-adminFindOne';
 
         const account = await this.accountRepository.findOne({
             where: { id: accountID },
-            relations: { organizationList: true }
+            relations: { membershipList: { organization: true } }
         });
 
         if (!account) {
@@ -492,14 +495,14 @@ export default class AccountService {
         return this.completeLogin(account, res);
     }
 
-    /** Sets an account's role. platform:admin only, enforced by the controller. Since an account holds one role across
-     * all its organizations, only platform admins change it. The install must keep at least one platform:admin, so
-     * the last one can't be changed to another role; the platform admins are locked for the length of the check, so
-     * two admins changing each other at once can't leave none. A platform admin or agent given any other role is also
+    /** Sets an account's platform role, or removes it with `null`. platform:admin only, enforced by the controller.
+     * Organization roles are held per membership and aren't changed here. The install must keep at least one
+     * platform:admin, so the last one can't be changed; the platform admins are locked for the length of the check, so
+     * two admins changing each other at once can't leave none. A platform admin or agent whose role is removed is also
      * released from departments and tickets, by `actor`, in the same transaction.
      * @throws NotFoundException when the account doesn't exist.
      * @throws ForbiddenException when it would remove the install's last platform:admin. */
-    async changeRole(accountID: string, role: AccountRole, actor: Account) {
+    async changeRole(accountID: string, role: AccountRole | null, actor: Account) {
         const logContext = 'AccountService-changeRole';
 
         await this.accountRepository.manager.transaction(async (manager) => {
@@ -527,7 +530,7 @@ export default class AccountService {
 
             const wasPlatformStaff = !!account.role && platformRoles.includes(account.role);
 
-            if (wasPlatformStaff && !platformRoles.includes(role)) {
+            if (wasPlatformStaff && !role) {
                 await this.releaseFromPlatformWork(manager, accountID, actor);
             }
         });
@@ -694,7 +697,7 @@ export default class AccountService {
         }
     }
 
-    /** The account behind the session cookie, with the organizations it belongs to. The caller is whoever the cookie
+    /** The account behind the session cookie, with its memberships. The caller is whoever the cookie
      * says, never someone named in the request.
      * @throws ForbiddenException when the account no longer exists. */
     async get(requester: Account) {
@@ -702,7 +705,7 @@ export default class AccountService {
 
         const account = await this.accountRepository.findOne({
             where: { id: requester.id },
-            relations: { organizationList: true }
+            relations: { membershipList: { organization: true } }
         });
 
         if (!account) {
@@ -715,27 +718,27 @@ export default class AccountService {
         return account;
     }
 
-    /** Gives the account `role` only if it has none, so this never changes an existing role, and adds it to
-     * `organizationID` when one is given and it doesn't already belong. Used by invitation acceptance and organization
-     * creation. */
+    /** With an `organizationID`, joins the account to that organization with `role`, unless it already belongs, which
+     * leaves its role there alone. Without one, gives the account the platform `role` only if it has none. Used by
+     * invitation acceptance and organization creation. */
     async assignRole(accountID: string, role: AccountRole, organizationID?: string) {
         const logContext = 'AccountService-assignRole';
 
         if (organizationID) {
-            const isMember = await this.accountRepository.exists({
-                where: { id: accountID, organizationList: { id: organizationID } }
+            const isMember = await this.membershipRepository.exists({
+                where: { account: { id: accountID }, organization: { id: organizationID } }
             });
 
             if (!isMember) {
-                await this.accountRepository
-                    .createQueryBuilder()
-                    .relation(Account, 'organizationList')
-                    .of(accountID)
-                    .add(organizationID);
+                await this.membershipRepository.insert({
+                    account: { id: accountID },
+                    organization: { id: organizationID },
+                    role
+                });
             }
+        } else {
+            await this.accountRepository.update({ id: accountID, role: IsNull() }, { role });
         }
-
-        await this.accountRepository.update({ id: accountID, role: IsNull() }, { role });
 
         this.logger.debug(`Role and membership applied to account ${accountID}`, logContext);
     }

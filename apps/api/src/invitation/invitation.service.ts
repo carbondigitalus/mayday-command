@@ -20,9 +20,11 @@ import AccountService from 'src/account/account.service';
 import AuthService from 'src/auth/auth.service';
 import Account from 'src/database/account.entity';
 import Invitation from 'src/database/invitation.entity';
+import Membership from 'src/database/membership.entity';
 import Organization from 'src/database/organization.entity';
 import EmailService from 'src/email/email.service';
 import LoggerService from 'src/logger/logger.service';
+import deactivatedOrganizationMessage from 'src/utils/constants/deactivated-organization';
 import EmailJob from 'src/utils/enums/EmailJob.enum';
 
 /** How long a newly-created invitation stays redeemable. The one source for its lifetime: the stored `expiresAt` and
@@ -55,6 +57,8 @@ export default class InvitationService {
         private accountRepository: Repository<Account>,
         @InjectRepository(Organization)
         private organizationRepository: Repository<Organization>,
+        @InjectRepository(Membership)
+        private membershipRepository: Repository<Membership>,
         private accountService: AccountService,
         private authService: AuthService,
         private emailService: EmailService,
@@ -85,11 +89,11 @@ export default class InvitationService {
      * for a platform invitation, already has a role (accepting never changes an existing role; a platform admin
      * changes it instead). An email with no account yet always passes. */
     private async assertInviteNeeded(invitedEmail: string, logContext: string, organizationID?: string) {
-        const alreadyCovered = await this.accountRepository.exists({
-            where: organizationID
-                ? { email: invitedEmail, organizationList: { id: organizationID } }
-                : { email: invitedEmail, role: Not(IsNull()) }
-        });
+        const alreadyCovered = organizationID
+            ? await this.membershipRepository.exists({
+                  where: { account: { email: invitedEmail }, organization: { id: organizationID } }
+              })
+            : await this.accountRepository.exists({ where: { email: invitedEmail, role: Not(IsNull()) } });
 
         if (alreadyCovered) {
             this.logger.warn('Invitation creation refused: The invitee already has what it offers.', logContext);
@@ -157,6 +161,11 @@ export default class InvitationService {
     private async completeAcceptance(invitation: Invitation, accountID: string, logContext: string) {
         await this.assertInvitee(invitation, accountID, logContext);
 
+        if (invitation.organization && !invitation.organization.isActive) {
+            this.logger.warn(`Invitation ${invitation.id} not accepted: its organization is deactivated`, logContext);
+            throw new ForbiddenException(deactivatedOrganizationMessage);
+        }
+
         await this.accountService.assignRole(accountID, invitation.role, invitation.organization?.id);
 
         return this.setStatus(invitation, InvitationStatus.Accepted, logContext);
@@ -208,6 +217,11 @@ export default class InvitationService {
                     logContext
                 );
                 throw new NotFoundException('Organization not found.');
+            }
+
+            if (!foundOrganization.isActive) {
+                this.logger.warn(`Invitation creation refused: ${organizationID} is deactivated`, logContext);
+                throw new ForbiddenException(deactivatedOrganizationMessage);
             }
 
             organization = foundOrganization;
@@ -389,10 +403,13 @@ export default class InvitationService {
 
         const isPlatformRole = !!requestingAccount?.role && platformRoles.includes(requestingAccount.role);
         const isOrgAdmin =
-            requestingAccount?.role === AccountRole.OrganizationAdmin &&
             !!invitation.organization &&
-            (await this.accountRepository.exists({
-                where: { id: requestingAccountID, organizationList: { id: invitation.organization.id } }
+            (await this.membershipRepository.exists({
+                where: {
+                    account: { id: requestingAccountID },
+                    organization: { id: invitation.organization.id },
+                    role: AccountRole.OrganizationAdmin
+                }
             }));
 
         if (!isPlatformRole && !isOrgAdmin) {
@@ -401,6 +418,11 @@ export default class InvitationService {
                 logContext
             );
             throw new ForbiddenException('You do not have permission to revoke this invitation.');
+        }
+
+        if (!isPlatformRole && !invitation.organization?.isActive) {
+            this.logger.warn(`Revoke refused: the organization of ${invitationID} is deactivated`, logContext);
+            throw new ForbiddenException(deactivatedOrganizationMessage);
         }
 
         const updatedInvitation = await this.invitationRepository.preload({

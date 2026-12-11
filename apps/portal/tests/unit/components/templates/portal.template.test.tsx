@@ -102,8 +102,8 @@ const account: any = {
     firstName: 'Jane',
     lastName: 'Doe',
     email: 'jane@mayday-command.com',
-    organizationList: [{ id: 'org-1', name: 'Acme Org' }],
-    role: 'organization:admin'
+    membershipList: [{ organization: { id: 'org-1', name: 'Acme Org' }, role: 'organization:admin' }],
+    role: null
 };
 
 const accountWithNoAccess: any = {
@@ -112,7 +112,7 @@ const accountWithNoAccess: any = {
     firstName: 'Civ',
     lastName: 'Ilian',
     email: 'civ@mayday-command.com',
-    organizationList: [],
+    membershipList: [],
     role: null
 };
 
@@ -122,11 +122,11 @@ const accountWithTwoOrgs: any = {
     firstName: 'Two',
     lastName: 'Orgs',
     email: 'twoorgs@mayday-command.com',
-    organizationList: [
-        { id: 'org-1', name: 'Acme Org' },
-        { id: 'org-2', name: 'Beta Org' }
+    membershipList: [
+        { organization: { id: 'org-1', name: 'Acme Org' }, role: 'organization:admin' },
+        { organization: { id: 'org-2', name: 'Beta Org' }, role: 'organization:member' }
     ],
-    role: 'organization:admin'
+    role: null
 };
 
 const accountWithPlatformAdmin: any = {
@@ -135,7 +135,7 @@ const accountWithPlatformAdmin: any = {
     firstName: 'Plat',
     lastName: 'Admin',
     email: 'platadmin@mayday-command.com',
-    organizationList: [],
+    membershipList: [],
     role: 'platform:admin'
 };
 
@@ -145,7 +145,7 @@ const accountUnverifiedEmail: any = {
     lastName: 'Email',
     email: 'unverified-email@mayday-command.com',
     verifications: undefined,
-    organizationList: []
+    membershipList: []
 };
 
 const accountWithOnlyRevokedAccess: any = {
@@ -154,8 +154,8 @@ const accountWithOnlyRevokedAccess: any = {
     firstName: 'Rev',
     lastName: 'Oked',
     email: 'rev@mayday-command.com',
-    organizationList: [],
-    role: 'organization:admin'
+    membershipList: [],
+    role: null
 };
 
 // NOTE: this jsdom/jest-environment version marks `window.location` and

@@ -17,6 +17,8 @@ import TicketDetailsForm from 'components/molecules/forms/ticket/details.molecul
 import TicketReplyForm from 'components/molecules/forms/ticket/reply.molecule';
 import TicketAttachments from 'components/molecules/ticket-attachments.molecule';
 import URLTabs from 'components/molecules/url-tabs.molecule';
+import { isReadOnlyOrganization } from 'utils/access/isReadOnlyOrganization';
+import AccountContext from 'utils/context/account.context';
 import { getAPIErrorMessage } from 'utils/helpers/api-error-message';
 import { describeEvent, personName } from 'utils/helpers/ticket-events';
 import { formatSize, formatTime } from 'utils/helpers/ticket-format';
@@ -40,9 +42,13 @@ type TimelineEntry =
     | { event: TicketEventDTO; kind: 'event'; time: number }
     | { kind: 'message'; message: TicketMessageDTO; time: number };
 
-/** One ticket: its replies and changes in time order, a reply box, and a panel of its details. Must render inside the
- * portal template, which provides the account the reply box needs. */
+/** One ticket: its replies and changes in time order, a reply box, and a panel of its details. The reply box is left out
+ * for a locked ticket, and for a customer whose organization is deactivated. Must render inside the portal template,
+ * which provides the account. */
 export default class TicketView extends React.Component<ViewProps, ViewState> {
+    static contextType = AccountContext;
+    declare context: React.ContextType<typeof AccountContext>;
+
     constructor(props: ViewProps) {
         super(props);
 
@@ -159,6 +165,21 @@ export default class TicketView extends React.Component<ViewProps, ViewState> {
         );
     }
 
+    /** The reply box, or why there is none. */
+    private renderReply(ticket: TicketDTO) {
+        if (ticket.status === TicketStatus.Locked) {
+            return <p className='font-bold text-black'>This ticket is locked, so it can no longer be replied to.</p>;
+        }
+
+        if (isReadOnlyOrganization(this.context, ticket.organization)) {
+            return (
+                <p className='font-bold text-black'>This organization is deactivated, so this ticket is read only.</p>
+            );
+        }
+
+        return <TicketReplyForm onSent={this.onLoadTicket} ticketID={String(ticket.id)} />;
+    }
+
     render() {
         const { errorMessage, isLoading, ticket } = this.state;
 
@@ -200,13 +221,7 @@ export default class TicketView extends React.Component<ViewProps, ViewState> {
                                     <ol aria-label='Conversation' className='flex flex-col gap-4 mb-8'>
                                         {this.timeline.map((entry) => this.renderEntry(entry))}
                                     </ol>
-                                    {ticket.status === TicketStatus.Locked ? (
-                                        <p className='font-bold text-black'>
-                                            This ticket is locked, so it can no longer be replied to.
-                                        </p>
-                                    ) : (
-                                        <TicketReplyForm onSent={this.onLoadTicket} ticketID={String(ticket.id)} />
-                                    )}
+                                    {this.renderReply(ticket)}
                                 </section>
                                 <section aria-label='Attachments' hidden={!this.isAttachmentsTab}>
                                     <TicketAttachments messageList={ticket.messageList ?? []} />

@@ -19,6 +19,7 @@ describe('AssetsController', () => {
 
         expect(assetsService.getDownloadURL).toHaveBeenCalledWith('asset-1', account);
         expect(res.setHeader).toHaveBeenCalledWith('Cache-Control', 'private, no-store');
+        expect(res.setHeader).toHaveBeenCalledWith('Cross-Origin-Resource-Policy', 'cross-origin');
         expect(res.redirect).toHaveBeenCalledWith(302, 'https://signed.example/assets/abc');
     });
 });

@@ -23,7 +23,8 @@ type NotificationActor = Pick<Account, 'firstName' | 'id' | 'lastName' | 'role'>
 /** A ticket with the two people its emails go to loaded, as {@link NotifiableAccount}s. */
 type NotifiableTicket = Pick<Ticket, 'id' | 'number' | 'subject'> & {
     assignedAccount?: NotifiableAccount | null;
-    requester: NotifiableAccount;
+    /** Null when the requester may no longer see the ticket. */
+    requester: NotifiableAccount | null;
 };
 
 /** The emails about a ticket, all of which name it. */
@@ -35,7 +36,7 @@ const fullName = (person: Pick<Account, 'firstName' | 'lastName'>) => `${person.
 
 /** Decides who is emailed about what happens on a ticket, and queues those emails. Only the ticket's requester and its
  * assignee are ever emailed, never the person who made the change (except the receipt for a ticket they opened
- * themselves), and never a deactivated account. An internal note emails nobody. Each method runs after the change
+ * themselves), and never a deactivated account or a requester who can no longer see the ticket. An internal note emails nobody. Each method runs after the change
  * has been saved: a queue failure is logged and swallowed, since it must not undo or fail a change that already
  * happened. The ticket must be loaded with its requester and assignee, including their email and `isActive`. */
 @Injectable()
@@ -56,7 +57,7 @@ export default class TicketNotificationService {
     async created(ticket: NotifiableTicket, creator: NotificationActor) {
         const { requester } = ticket;
 
-        if (requester.isActive) {
+        if (requester?.isActive) {
             await this.queue(
                 EmailJob.TicketReceived,
                 {
@@ -89,7 +90,7 @@ export default class TicketNotificationService {
 
         const { requester } = ticket;
 
-        if (!requester.isActive || requester.id === author.id) {
+        if (!requester?.isActive || requester.id === author.id) {
             return;
         }
 
@@ -114,7 +115,7 @@ export default class TicketNotificationService {
 
         if (
             (status !== TicketStatus.Closed && status !== TicketStatus.Resolved) ||
-            !requester.isActive ||
+            !requester?.isActive ||
             requester.id === actor?.id
         ) {
             return;

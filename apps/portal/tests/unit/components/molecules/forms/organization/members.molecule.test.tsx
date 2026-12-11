@@ -1,10 +1,17 @@
 // NPM Modules
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import axios from 'axios';
+import Router from 'next/router';
 import * as React from 'react';
 
 // Custom Modules
 import OrganizationMembersForm from '@/components/molecules/forms/organization/members.molecule';
+import AccountContext from '@/utils/context/account.context';
+
+jest.mock('next/router', () => ({
+    __esModule: true,
+    default: { reload: jest.fn() }
+}));
 
 jest.mock('axios');
 const mockedAxios = axios as unknown as jest.Mock;
@@ -473,6 +480,81 @@ describe('OrganizationMembersForm', () => {
             });
 
             expect(screen.getByText('Unable to cancel that invitation.')).toBeTruthy();
+        });
+    });
+
+    describe('changing a role', () => {
+        async function renderForm(signedInID = 'acc-9') {
+            mockDefaultResponses();
+
+            await act(async () => {
+                render(
+                    <AccountContext.Provider value={{ email: '', id: signedInID, isActive: true, password: '' }}>
+                        <OrganizationMembersForm organizationID='org-1' />
+                    </AccountContext.Provider>
+                );
+            });
+        }
+
+        async function click(name: string) {
+            await act(async () => {
+                fireEvent.click(screen.getByRole('button', { name }));
+            });
+        }
+
+        it.each([
+            ['Make Admin', 'acc-1', 'organization:admin'],
+            ['Make Member', 'acc-2', 'organization:member']
+        ])('%s saves the new role and shows it', async (button, accountID, role) => {
+            await renderForm();
+
+            await click(button);
+
+            expect(mockedAxios).toHaveBeenLastCalledWith({
+                data: { role },
+                method: 'patch',
+                url: `${process.env.NEXT_PUBLIC_API_URL}/organization/org-1/member/${accountID}`,
+                withCredentials: true
+            });
+            expect(screen.queryByRole('button', { name: button })).toBeNull();
+            expect(Router.reload).not.toHaveBeenCalled();
+        });
+
+        it('reloads the page when you change your own role', async () => {
+            await renderForm('acc-2');
+
+            await click('Make Member');
+
+            expect(Router.reload).toHaveBeenCalled();
+        });
+
+        it("shows the API's refusal and keeps the role", async () => {
+            const log = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+            await renderForm();
+            mockedAxios.mockRejectedValueOnce({
+                response: { data: { message: 'The organization must keep at least one admin.' } }
+            });
+
+            await click('Make Member');
+
+            expect(screen.getByText('The organization must keep at least one admin.')).toBeTruthy();
+            expect(screen.getByRole('button', { name: 'Make Member' })).toBeTruthy();
+            log.mockRestore();
+        });
+    });
+
+    describe('read only', () => {
+        it('lists members and invitations with nothing to change them', async () => {
+            mockDefaultResponses();
+
+            await act(async () => {
+                render(<OrganizationMembersForm isReadOnly organizationID='org-1' />);
+            });
+
+            expect(screen.getByText('jane@mayday-command.com')).toBeTruthy();
+            expect(screen.getByText('pending1@mayday-command.com')).toBeTruthy();
+            expect(screen.queryByRole('form', { name: 'invite-form' })).toBeNull();
+            expect(screen.queryByRole('button')).toBeNull();
         });
     });
 });

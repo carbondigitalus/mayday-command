@@ -11,7 +11,7 @@ import {
 } from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Test, TestingModule } from '@nestjs/testing';
-import { In, LessThan, Not } from 'typeorm';
+import { Brackets, In, LessThan, Not } from 'typeorm';
 
 // Shared Modules
 import { activeStatusFilter, myDepartmentsFilter } from '@mayday-command/utils/constants/ticket.constants';
@@ -25,6 +25,7 @@ import TicketType from '@mayday-command/utils/enums/TicketType.enum';
 import AssetsService from 'src/assets/assets.service';
 import Account from 'src/database/account.entity';
 import Department from 'src/database/department.entity';
+import Membership from 'src/database/membership.entity';
 import Organization from 'src/database/organization.entity';
 import Tag from 'src/database/tag.entity';
 import TicketEvent from 'src/database/ticket-event.entity';
@@ -33,12 +34,14 @@ import Ticket from 'src/database/ticket.entity';
 import LoggerService from 'src/logger/logger.service';
 import TicketNotificationService from 'src/ticket/ticket-notification.service';
 import TicketService from 'src/ticket/ticket.service';
+import deactivatedOrganizationMessage from 'src/utils/constants/deactivated-organization';
 
 describe('TicketService', () => {
     let service: TicketService;
-    let accountRepository: { exists: jest.Mock; find: jest.Mock; findOne: jest.Mock };
+    let accountRepository: { find: jest.Mock; findOne: jest.Mock };
+    let membershipRepository: { find: jest.Mock; findOne: jest.Mock };
     let departmentRepository: { exists: jest.Mock; find: jest.Mock; findOne: jest.Mock };
-    let organizationRepository: { find: jest.Mock; findOne: jest.Mock };
+    let organizationRepository: { exists: jest.Mock; find: jest.Mock; findOne: jest.Mock };
     let tagRepository: { find: jest.Mock };
     let ticketRepository: {
         createQueryBuilder: jest.Mock;
@@ -67,9 +70,9 @@ describe('TicketService', () => {
 
     const agent = Object.assign(new Account(), { id: 'agent-1', role: AccountRole.PlatformAgent });
     const otherAgent = Object.assign(new Account(), { id: 'agent-2', role: AccountRole.PlatformAgent });
-    const customer = Object.assign(new Account(), { id: 'cust-1', role: AccountRole.OrganizationMember });
-    const otherCustomer = Object.assign(new Account(), { id: 'cust-2', role: AccountRole.OrganizationMember });
-    const organizationAdmin = Object.assign(new Account(), { id: 'oadmin-1', role: AccountRole.OrganizationAdmin });
+    const customer = Object.assign(new Account(), { id: 'cust-1', role: null });
+    const otherCustomer = Object.assign(new Account(), { id: 'cust-2', role: null });
+    const organizationAdmin = Object.assign(new Account(), { id: 'oadmin-1', role: null });
     const buildings = Object.assign(new Department(), { code: 'buildings', id: 'dept-1', isActive: true });
 
     /** A fresh copy of ticket 1, requested by `customer` in org-1, with `overrides` applied. */
@@ -131,9 +134,17 @@ describe('TicketService', () => {
             update: jest.fn()
         };
         accountRepository = {
-            exists: jest.fn().mockResolvedValue(true),
             find: jest.fn().mockResolvedValue([]),
             findOne: jest.fn()
+        };
+        /** Everyone but staff belongs to org-1: `organizationAdmin` as its admin, the rest as members. */
+        const membershipOf = (accountID: string) => ({
+            organization: { id: 'org-1' },
+            role: accountID === organizationAdmin.id ? AccountRole.OrganizationAdmin : AccountRole.OrganizationMember
+        });
+        membershipRepository = {
+            find: jest.fn(({ where }) => Promise.resolve([membershipOf(where.account.id)])),
+            findOne: jest.fn(({ where }) => Promise.resolve(membershipOf(where.account.id)))
         };
         departmentRepository = {
             exists: jest.fn().mockResolvedValue(true),
@@ -141,6 +152,7 @@ describe('TicketService', () => {
             findOne: jest.fn().mockResolvedValue(buildings)
         };
         organizationRepository = {
+            exists: jest.fn().mockResolvedValue(true),
             find: jest.fn().mockResolvedValue([{ id: 'org-1' }]),
             findOne: jest.fn().mockResolvedValue({ id: 'org-1' })
         };
@@ -172,6 +184,7 @@ describe('TicketService', () => {
                 TicketService,
                 { provide: getRepositoryToken(Account), useValue: accountRepository },
                 { provide: getRepositoryToken(Department), useValue: departmentRepository },
+                { provide: getRepositoryToken(Membership), useValue: membershipRepository },
                 { provide: getRepositoryToken(Organization), useValue: organizationRepository },
                 { provide: getRepositoryToken(Tag), useValue: tagRepository },
                 { provide: getRepositoryToken(Ticket), useValue: ticketRepository },
@@ -250,7 +263,7 @@ describe('TicketService', () => {
         });
 
         it('answers a customer outside the organization with the same 404 as a missing one', async () => {
-            accountRepository.exists.mockResolvedValue(false);
+            membershipRepository.findOne.mockResolvedValue(null);
 
             await expect(service.create(data, undefined, customer)).rejects.toThrow(
                 new NotFoundException('Organization not found.')
@@ -400,26 +413,54 @@ describe('TicketService', () => {
     });
 
     describe('readAll', () => {
+        /** The conditions inside the membership scope the list query was given. */
+        const scopeConditions = () => {
+            const [scope] = listBuilder.andWhere.mock.calls.find(([condition]) => condition instanceof Brackets);
+            const where = { orWhere: jest.fn() };
+
+            scope.whereFactory(where);
+
+            return where.orWhere.mock.calls;
+        };
+
         it('scopes an organization member to tickets they requested in their organizations', async () => {
             await service.readAll({}, customer);
 
-            expect(listBuilder.andWhere).toHaveBeenCalledWith('organization.id IN (:...organizationIDList)', {
-                organizationIDList: ['org-1']
-            });
-            expect(listBuilder.andWhere).toHaveBeenCalledWith('requester.id = :accountID', { accountID: 'cust-1' });
+            expect(scopeConditions()).toEqual([
+                [
+                    '(organization.id IN (:...joinedIDList) AND requester.id = :accountID)',
+                    { accountID: 'cust-1', joinedIDList: ['org-1'] }
+                ]
+            ]);
         });
 
         it('scopes an organization admin to every ticket in their organizations', async () => {
             await service.readAll({}, organizationAdmin);
 
-            expect(listBuilder.andWhere).toHaveBeenCalledWith('organization.id IN (:...organizationIDList)', {
-                organizationIDList: ['org-1']
-            });
-            expect(listBuilder.andWhere).not.toHaveBeenCalledWith('requester.id = :accountID', expect.anything());
+            expect(scopeConditions()).toEqual([
+                ['organization.id IN (:...managedIDList)', { managedIDList: ['org-1'] }]
+            ]);
+        });
+
+        it('scopes each organization by the role held there', async () => {
+            membershipRepository.find.mockResolvedValue([
+                { organization: { id: 'org-1' }, role: AccountRole.OrganizationAdmin },
+                { organization: { id: 'org-2' }, role: AccountRole.OrganizationMember }
+            ]);
+
+            await service.readAll({}, organizationAdmin);
+
+            expect(scopeConditions()).toEqual([
+                ['organization.id IN (:...managedIDList)', { managedIDList: ['org-1'] }],
+                [
+                    '(organization.id IN (:...joinedIDList) AND requester.id = :accountID)',
+                    { accountID: 'oadmin-1', joinedIDList: ['org-2'] }
+                ]
+            ]);
         });
 
         it('returns an empty page, without querying, for a customer in no organization', async () => {
-            organizationRepository.find.mockResolvedValue([]);
+            membershipRepository.find.mockResolvedValue([]);
 
             await expect(service.readAll({}, customer)).resolves.toEqual({ data: [], limit: 25, page: 1, total: 0 });
             expect(listBuilder.getManyAndCount).not.toHaveBeenCalled();
@@ -428,7 +469,7 @@ describe('TicketService', () => {
         it('does not scope platform staff', async () => {
             await service.readAll({}, agent);
 
-            expect(organizationRepository.find).not.toHaveBeenCalled();
+            expect(membershipRepository.find).not.toHaveBeenCalled();
             expect(listBuilder.andWhere).not.toHaveBeenCalled();
         });
 
@@ -688,7 +729,7 @@ describe('TicketService', () => {
                 await service.addMessage('ticket-1', { body: 'Any update?' }, undefined, agent);
 
                 expect(accountRepository.find).toHaveBeenCalledWith({
-                    select: { email: true, firstName: true, id: true, isActive: true, lastName: true },
+                    select: { email: true, firstName: true, id: true, isActive: true, lastName: true, role: true },
                     where: { id: In(['cust-1', 'agent-2']) }
                 });
                 expect(notifications.replied).toHaveBeenCalledWith(
@@ -755,6 +796,19 @@ describe('TicketService', () => {
                 expect(notifications.replied).not.toHaveBeenCalled();
             });
 
+            it('leaves the requester out once they have been removed from the organization', async () => {
+                ticketRepository.findOne.mockResolvedValueOnce(buildTicket({ assignedAccount: otherAgent }));
+                membershipRepository.findOne.mockResolvedValue(null);
+
+                await service.addMessage('ticket-1', { body: 'Any update?' }, undefined, agent);
+
+                expect(notifications.replied).toHaveBeenCalledWith(
+                    expect.objectContaining({ requester: null }),
+                    agent,
+                    false
+                );
+            });
+
             it('sends no email when the requester can no longer be found', async () => {
                 accountRepository.find.mockResolvedValue([]);
 
@@ -762,6 +816,16 @@ describe('TicketService', () => {
 
                 expect(notifications.replied).not.toHaveBeenCalled();
             });
+        });
+
+        it("refuses a customer's reply in a deactivated organization, and lets staff reply (403)", async () => {
+            organizationRepository.exists.mockResolvedValue(false);
+
+            await expect(service.addMessage('ticket-1', { body: 'Hello?' }, undefined, customer)).rejects.toThrow(
+                new ForbiddenException(deactivatedOrganizationMessage)
+            );
+            expect(manager.save).not.toHaveBeenCalled();
+            await expect(service.addMessage('ticket-1', { body: 'Noted.' }, undefined, agent)).resolves.toBeDefined();
         });
 
         it('refuses an internal note from a customer (403)', async () => {
@@ -794,6 +858,15 @@ describe('TicketService', () => {
     });
 
     describe('update', () => {
+        it("refuses a customer's change in a deactivated organization (403)", async () => {
+            organizationRepository.exists.mockResolvedValue(false);
+
+            await expect(service.update('ticket-1', { status: TicketStatus.Closed }, customer)).rejects.toThrow(
+                new ForbiddenException(deactivatedOrganizationMessage)
+            );
+            expect(manager.save).not.toHaveBeenCalled();
+        });
+
         it('lets a customer change the priority, and drops the staff-only fields they send', async () => {
             await service.update(
                 'ticket-1',
@@ -877,7 +950,7 @@ describe('TicketService', () => {
                 await service.update('ticket-1', { assignedAccountID: 'agent-2' }, agent);
 
                 expect(accountRepository.find).toHaveBeenCalledWith({
-                    select: { email: true, firstName: true, id: true, isActive: true, lastName: true },
+                    select: { email: true, firstName: true, id: true, isActive: true, lastName: true, role: true },
                     where: { id: In(['cust-1', 'agent-2']) }
                 });
                 expect(notifications.assigned).toHaveBeenCalledWith(
@@ -1171,24 +1244,46 @@ describe('TicketService', () => {
                 lastName: 'Customer'
             };
 
+            const organization = { id: 'org-1' };
+
+            it('says nothing to a requester who has since left the organization', async () => {
+                manager.find.mockResolvedValueOnce([{ id: 'ticket-1' }]).mockResolvedValue([]);
+                ticketRepository.find.mockResolvedValue([
+                    { id: 'ticket-1', number: 1, organization, requester: requesterAccount, subject: 'One' }
+                ]);
+                membershipRepository.findOne.mockResolvedValue(null);
+
+                await service.applyTimers();
+
+                expect(notifications.statusChanged).not.toHaveBeenCalled();
+            });
+
             it('tells the requester of each ticket the sweep closed, as a system change', async () => {
                 manager.find
                     .mockResolvedValueOnce([{ id: 'ticket-1' }])
                     .mockResolvedValueOnce([{ id: 'ticket-2' }])
                     .mockResolvedValueOnce([{ id: 'ticket-3' }]);
                 ticketRepository.find.mockResolvedValue([
-                    { id: 'ticket-1', number: 1, requester: requesterAccount, subject: 'One' },
-                    { id: 'ticket-2', number: 2, requester: requesterAccount, subject: 'Two' }
+                    { id: 'ticket-1', number: 1, organization, requester: requesterAccount, subject: 'One' },
+                    { id: 'ticket-2', number: 2, organization, requester: requesterAccount, subject: 'Two' }
                 ]);
 
                 await service.applyTimers();
 
                 expect(ticketRepository.find).toHaveBeenCalledWith({
-                    relations: { requester: true },
+                    relations: { organization: true, requester: true },
                     select: {
                         id: true,
                         number: true,
-                        requester: { email: true, firstName: true, id: true, isActive: true, lastName: true },
+                        organization: { id: true },
+                        requester: {
+                            email: true,
+                            firstName: true,
+                            id: true,
+                            isActive: true,
+                            lastName: true,
+                            role: true
+                        },
                         subject: true
                     },
                     where: { id: In(['ticket-1', 'ticket-2']) }

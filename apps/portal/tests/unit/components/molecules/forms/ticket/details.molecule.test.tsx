@@ -324,4 +324,26 @@ describe('TicketDetailsForm', () => {
             expect(screen.getByLabelText('Status')).toBeTruthy();
         });
     });
+
+    describe('in a deactivated organization', () => {
+        const organization = { id: 'o', isActive: false, name: 'Acme' };
+
+        it.each([TicketStatus.Open, TicketStatus.Resolved])(
+            'offers a customer nothing to change on a ticket that is %s',
+            (status) => {
+                renderPanel(customer, { organization, status });
+
+                expect(screen.queryByRole('button')).toBeNull();
+                expect(screen.queryByLabelText('Priority')).toBeNull();
+                expect(screen.getByText('Normal')).toBeTruthy();
+            }
+        );
+
+        it('still lets staff change it', () => {
+            renderPanel(agent, { organization });
+
+            expect(screen.getByLabelText('Status')).toBeTruthy();
+            expect(screen.getByLabelText('Priority')).toBeTruthy();
+        });
+    });
 });

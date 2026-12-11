@@ -28,12 +28,14 @@ import AssetsService from 'src/assets/assets.service';
 import Account from 'src/database/account.entity';
 import Asset from 'src/database/asset.entity';
 import Department from 'src/database/department.entity';
+import Membership from 'src/database/membership.entity';
 import Organization from 'src/database/organization.entity';
 import Tag from 'src/database/tag.entity';
 import TicketEvent from 'src/database/ticket-event.entity';
 import TicketMessage from 'src/database/ticket-message.entity';
 import Ticket from 'src/database/ticket.entity';
 import LoggerService from 'src/logger/logger.service';
+import deactivatedOrganizationMessage from 'src/utils/constants/deactivated-organization';
 import finishedTicketStatuses from 'src/utils/constants/ticket-status';
 import ticketTimers from 'src/utils/constants/ticket-timers';
 import canViewTicket from 'src/utils/helpers/canViewTicket';
@@ -57,7 +59,7 @@ const ticketDetailSelect: FindOptionsSelect<Ticket> = {
     createdOn: true,
     id: true,
     number: true,
-    organization: { id: true, name: true },
+    organization: { id: true, isActive: true, name: true },
     priority: true,
     requester: { ...accountSummarySelect, email: true },
     status: true,
@@ -94,6 +96,8 @@ export default class TicketService {
         private accountRepository: Repository<Account>,
         @InjectRepository(Department)
         private departmentRepository: Repository<Department>,
+        @InjectRepository(Membership)
+        private membershipRepository: Repository<Membership>,
         @InjectRepository(Organization)
         private organizationRepository: Repository<Organization>,
         @InjectRepository(Tag)
@@ -135,6 +139,10 @@ export default class TicketService {
         }
 
         const ticket = await this.findVisibleTicket(ticketID, author, logContext);
+
+        if (!isStaff) {
+            await this.assertWritable(ticket, author, logContext);
+        }
 
         if (ticket.status === TicketStatus.Locked) {
             this.logger.warn(`Reply refused for ${author.id}: ticket ${ticketID} is locked`, logContext);
@@ -278,7 +286,7 @@ export default class TicketService {
             where: { id: data.organizationID, isActive: true }
         });
 
-        if (!organization || (!isStaff && !(await this.isOrganizationMember(creator.id, organization.id)))) {
+        if (!organization || (!isStaff && !(await this.findMembership(creator.id, organization.id)))) {
             this.logger.warn(`Ticket creation failed: organization ${data.organizationID} not available`, logContext);
             throw new NotFoundException('Organization not found.');
         }
@@ -375,17 +383,37 @@ export default class TicketService {
             .take(limit);
 
         if (!isStaff) {
-            const organizationIDList = await this.memberOrganizationIDs(account.id);
+            const membershipList = await this.membershipRepository.find({
+                relations: { organization: true },
+                select: { id: true, organization: { id: true }, role: true },
+                where: { account: { id: account.id } }
+            });
 
-            if (!organizationIDList.length) {
+            if (!membershipList.length) {
                 return { data: [], limit, page, total: 0 };
             }
 
-            builder.andWhere('organization.id IN (:...organizationIDList)', { organizationIDList });
+            const managedIDList: string[] = [];
+            const joinedIDList: string[] = [];
 
-            if (account.role !== AccountRole.OrganizationAdmin) {
-                builder.andWhere('requester.id = :accountID', { accountID: account.id });
+            for (const { organization, role } of membershipList) {
+                (role === AccountRole.OrganizationAdmin ? managedIDList : joinedIDList).push(organization.id);
             }
+
+            builder.andWhere(
+                new Brackets((where) => {
+                    if (managedIDList.length) {
+                        where.orWhere('organization.id IN (:...managedIDList)', { managedIDList });
+                    }
+
+                    if (joinedIDList.length) {
+                        where.orWhere('(organization.id IN (:...joinedIDList) AND requester.id = :accountID)', {
+                            accountID: account.id,
+                            joinedIDList
+                        });
+                    }
+                })
+            );
         }
 
         if (query.status === activeStatusFilter) {
@@ -535,6 +563,10 @@ export default class TicketService {
         const ticket = await this.findVisibleTicket(ticketID, actor, logContext);
         const isStaff = this.isPlatformRole(actor);
 
+        if (!isStaff) {
+            await this.assertWritable(ticket, actor, logContext);
+        }
+
         const request = isStaff ? data : this.customerUpdateFields(ticket, data, actor, logContext);
         const changes = new TicketChanges(ticket, actor);
 
@@ -628,6 +660,25 @@ export default class TicketService {
         throw new BadRequestException("The assignee must belong to the ticket's department.");
     }
 
+    /** Refuses a customer's change to a ticket whose organization is deactivated. They can still read it.
+     * @throws ForbiddenException when the organization is deactivated. */
+    private async assertWritable(ticket: Ticket, account: Account, logContext: string) {
+        if (!(await this.organizationRepository.exists({ where: { id: ticket.organization.id, isActive: true } }))) {
+            this.logger.warn(`Change refused for ${account.id}: ticket ${ticket.id} is read only`, logContext);
+            throw new ForbiddenException(deactivatedOrganizationMessage);
+        }
+    }
+
+    /** Whether the ticket's requester may still see it, by the same rule as opening it (see {@link canViewTicket}). One
+     * removed from the organization may not, and is told nothing more about it. */
+    private async canStillView(ticket: Ticket, requester: Account) {
+        const membership = this.isPlatformRole(requester)
+            ? null
+            : await this.findMembership(requester.id, ticket.organization.id);
+
+        return canViewTicket(ticket, requester, membership?.role);
+    }
+
     /** The part of `data` a customer may apply: the priority, and the status only to close the ticket or reopen a
      * resolved or closed one. Every other field is dropped. Nothing changes on a locked ticket.
      * @throws ForbiddenException when the status is anything but close or reopen.
@@ -716,12 +767,21 @@ export default class TicketService {
         return account;
     }
 
+    /** The membership of the account with `accountID` in the organization with `organizationID`, or null when it
+     * doesn't belong. */
+    private findMembership(accountID: string, organizationID: string) {
+        return this.membershipRepository.findOne({
+            where: { account: { id: accountID }, organization: { id: organizationID } }
+        });
+    }
+
     /** `ticket` for the emails about it: its id, number and subject, with its requester and `assignee` loaded with the
      * email address, name and `isActive` the ticket views never select (they'd show a customer the assignee's
-     * address). Null when the requester can't be found, so there is nobody to email. */
+     * address). The requester is null when they can't see the ticket any more, so nothing is sent to them. Null
+     * altogether when the requester can't be found. `ticket.organization` must be loaded. */
     private async findNotifiableTicket(ticket: Ticket, assignee: Account | null) {
         const accountList = await this.accountRepository.find({
-            select: { email: true, firstName: true, id: true, isActive: true, lastName: true },
+            select: { email: true, firstName: true, id: true, isActive: true, lastName: true, role: true },
             where: { id: In([ticket.requester.id, ...(assignee ? [assignee.id] : [])]) }
         });
         const requester = accountList.find((account) => account.id === ticket.requester.id);
@@ -734,7 +794,7 @@ export default class TicketService {
             assignedAccount: accountList.find((account) => account.id === assignee?.id) ?? null,
             id: ticket.id,
             number: ticket.number,
-            requester,
+            requester: (await this.canStillView(ticket, requester)) ? requester : null,
             subject: ticket.subject
         };
     }
@@ -758,7 +818,7 @@ export default class TicketService {
 
         const requester = await this.accountRepository.findOne({
             select: { ...accountSummarySelect, email: true, isActive: true },
-            where: { id: requesterID, organizationList: { id: organizationID } }
+            where: { id: requesterID, membershipList: { organization: { id: organizationID } } }
         });
 
         if (!requester) {
@@ -804,11 +864,12 @@ export default class TicketService {
             where: { id: ticketID }
         });
 
-        const isOrganizationMember =
-            !!ticket &&
-            (this.isPlatformRole(account) || (await this.isOrganizationMember(account.id, ticket.organization.id)));
+        const membership =
+            !ticket || this.isPlatformRole(account)
+                ? null
+                : await this.findMembership(account.id, ticket.organization.id);
 
-        if (!ticket || !canViewTicket(ticket, account, isOrganizationMember)) {
+        if (!ticket || !canViewTicket(ticket, account, membership?.role)) {
             this.logger.warn(`Ticket ${ticketID} not shown to ${account.id}: missing or not allowed`, logContext);
             throw new NotFoundException('Ticket not found.');
         }
@@ -819,11 +880,6 @@ export default class TicketService {
     /** Whether the account with `accountID` belongs to the department with `departmentID`. */
     private isDepartmentMember(departmentID: string, accountID: string) {
         return this.departmentRepository.exists({ where: { id: departmentID, accountList: { id: accountID } } });
-    }
-
-    /** Whether the account with `accountID` belongs to the organization with `organizationID`. */
-    private isOrganizationMember(accountID: string, organizationID: string) {
-        return this.accountRepository.exists({ where: { id: accountID, organizationList: { id: organizationID } } });
     }
 
     /** Whether `account` is a platform admin or agent. */
@@ -881,17 +937,22 @@ export default class TicketService {
         }
 
         const ticketList = await this.ticketRepository.find({
-            relations: { requester: true },
+            relations: { organization: true, requester: true },
             select: {
                 id: true,
                 number: true,
-                requester: { email: true, firstName: true, id: true, isActive: true, lastName: true },
+                organization: { id: true },
+                requester: { email: true, firstName: true, id: true, isActive: true, lastName: true, role: true },
                 subject: true
             },
             where: { id: In(ticketIDList) }
         });
 
         for (const ticket of ticketList) {
+            if (!(await this.canStillView(ticket, ticket.requester))) {
+                continue;
+            }
+
             await this.ticketNotificationService.statusChanged(
                 {
                     assignedAccount: null,
@@ -944,16 +1005,6 @@ export default class TicketService {
     /** The tags currently on the ticket with `ticketID`. */
     private loadTags(ticketID: string) {
         return this.ticketRepository.createQueryBuilder().relation(Ticket, 'tagList').of(ticketID).loadMany<Tag>();
-    }
-
-    /** The IDs of every organization the account with `accountID` belongs to. */
-    private async memberOrganizationIDs(accountID: string) {
-        const organizationList = await this.organizationRepository.find({
-            select: { id: true },
-            where: { accountList: { id: accountID } }
-        });
-
-        return organizationList.map((organization) => organization.id);
     }
 
     /** Stores each file in `files` as a ticket attachment, uploaded by `uploadedBy`. If any one is refused, the ones

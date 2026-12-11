@@ -82,8 +82,17 @@ jest.mock('components/molecules/forms', () => ({
     OrganizationLogoForm: function MockOrganizationLogoForm() {
         return <div data-testid='organization-logo-form' />;
     },
-    OrganizationMembersForm: function MockOrganizationMembersForm(props: { organizationID: string }) {
-        return <div data-testid='organization-members-form' data-organization-id={props.organizationID} />;
+    OrganizationMembersForm: function MockOrganizationMembersForm(props: {
+        isReadOnly?: boolean;
+        organizationID: string;
+    }) {
+        return (
+            <div
+                data-testid='organization-members-form'
+                data-is-read-only={String(props.isReadOnly)}
+                data-organization-id={props.organizationID}
+            />
+        );
     }
 }));
 
@@ -92,13 +101,14 @@ const organization = { id: 'org-1', name: 'Acme Org' };
 const buildRouter = (id = 'org-1') => ({ query: { id } }) as any;
 
 const adminAccount = {
-    organizationList: [{ id: 'org-1' }],
-    role: 'organization:admin'
+    membershipList: [{ organization: { id: 'org-1' }, role: 'organization:admin' }]
 } as any;
 
 const nonAdminAccount = {
-    organizationList: [{ id: 'org-1' }],
-    role: 'organization:member'
+    membershipList: [
+        { organization: { id: 'org-1' }, role: 'organization:member' },
+        { organization: { id: 'org-2' }, role: 'organization:admin' }
+    ]
 } as any;
 
 describe('OrganizationSinglePage', () => {
@@ -271,6 +281,40 @@ describe('OrganizationSinglePage', () => {
             expect(screen.queryByTestId('organization-delete-form')).toBeNull();
             expect(screen.getByText('Only an organization admin can view members.')).toBeTruthy();
             expect(screen.getByText('Only an organization admin can delete this organization.')).toBeTruthy();
+        });
+    });
+
+    describe('a deactivated organization', () => {
+        async function renderAs(account: object) {
+            mockedAxios.mockResolvedValue({ data: { data: { ...organization, isActive: false } } });
+
+            await act(async () => {
+                render(
+                    <AccountContext.Provider value={account as any}>
+                        <OrganizationSinglePage router={buildRouter()} />
+                    </AccountContext.Provider>
+                );
+            });
+        }
+
+        it('is shown to its admin as read only', async () => {
+            await renderAs(adminAccount);
+
+            expect(screen.getByText('This organization is deactivated, so it is read only.')).toBeTruthy();
+            expect(screen.getByTestId('organization-details-form')).toHaveAttribute('data-is-editable', 'false');
+            expect(screen.queryByTestId('organization-logo-form')).toBeNull();
+            expect(screen.getByTestId('organization-members-form')).toHaveAttribute('data-is-read-only', 'true');
+            expect(screen.queryByTestId('organization-delete-form')).toBeNull();
+            expect(screen.getByText('This organization is already deactivated.')).toBeTruthy();
+        });
+
+        it('can still be edited by platform staff who are its admin', async () => {
+            await renderAs({ ...adminAccount, role: 'platform:admin' });
+
+            expect(screen.getByText('This organization is deactivated.')).toBeTruthy();
+            expect(screen.getByTestId('organization-details-form')).toHaveAttribute('data-is-editable', 'true');
+            expect(screen.getByTestId('organization-logo-form')).toBeTruthy();
+            expect(screen.queryByTestId('organization-delete-form')).toBeNull();
         });
     });
 

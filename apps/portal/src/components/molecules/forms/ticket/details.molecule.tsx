@@ -15,6 +15,7 @@ import TicketType from '@mayday-command/utils/enums/TicketType.enum';
 
 // Custom Modules
 import { hasAnyRole } from 'utils/access/hasRole';
+import { isReadOnlyOrganization } from 'utils/access/isReadOnlyOrganization';
 import AccountContext from 'utils/context/account.context';
 import { getAPIErrorMessage } from 'utils/helpers/api-error-message';
 import { personName } from 'utils/helpers/ticket-events';
@@ -51,7 +52,7 @@ function formatTime(value?: Date): string {
 
 /** The panel beside a ticket. It shows the ticket's details, and lets people change what their role may. Staff change
  * the status, priority, type, department, assignee and tags. A customer changes the priority, and closes or reopens
- * the ticket. Each choice is saved at once, one change at a time, and the updated ticket is passed to `onSaved`. Must
+ * the ticket, and nothing once their organization is deactivated. Each choice is saved at once, one change at a time, and the updated ticket is passed to `onSaved`. Must
  * render inside the portal template, which provides the account. */
 export default class TicketDetailsForm extends React.Component<DetailsProps, DetailsState> {
     static contextType = AccountContext;
@@ -229,8 +230,10 @@ export default class TicketDetailsForm extends React.Component<DetailsProps, Det
         const { ticket } = this.props;
         const { isStaff } = this;
         const isLocked = ticket.status === TicketStatus.Locked;
-        const canReopen = ticket.status === TicketStatus.Closed || ticket.status === TicketStatus.Resolved;
-        const canClose = !isLocked && ticket.status !== TicketStatus.Closed;
+        const isReadOnly = isReadOnlyOrganization(this.context, ticket.organization);
+        const canReopen =
+            !isReadOnly && (ticket.status === TicketStatus.Closed || ticket.status === TicketStatus.Resolved);
+        const canClose = !isReadOnly && !isLocked && ticket.status !== TicketStatus.Closed;
 
         return (
             <aside aria-label='Ticket details' className='border-2 border-greenDarkest/20 p-4 rounded-lg w-80'>
@@ -281,7 +284,7 @@ export default class TicketDetailsForm extends React.Component<DetailsProps, Det
                             )}
                         </>
                     )}
-                    {isStaff || !isLocked
+                    {isStaff || (!isLocked && !isReadOnly)
                         ? this.renderSelect(
                               'Priority',
                               'priority',

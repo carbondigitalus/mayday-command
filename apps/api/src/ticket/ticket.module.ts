@@ -9,6 +9,7 @@ import TicketService from './ticket.service';
 import AssetsModule from 'src/assets/assets.module';
 import Account from 'src/database/account.entity';
 import Department from 'src/database/department.entity';
+import Membership from 'src/database/membership.entity';
 import Organization from 'src/database/organization.entity';
 import Tag from 'src/database/tag.entity';
 import TicketEvent from 'src/database/ticket-event.entity';
@@ -24,7 +25,16 @@ import EmailModule from 'src/email/email.module';
     imports: [
         AssetsModule,
         EmailModule,
-        TypeOrmModule.forFeature([Account, Department, Organization, Tag, Ticket, TicketEvent, TicketMessage])
+        TypeOrmModule.forFeature([
+            Account,
+            Department,
+            Membership,
+            Organization,
+            Tag,
+            Ticket,
+            TicketEvent,
+            TicketMessage
+        ])
     ],
     providers: [TicketNotificationService, TicketService]
 })

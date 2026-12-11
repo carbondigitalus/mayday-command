@@ -17,13 +17,14 @@ import AssetsService from 'src/assets/assets.service';
 import StorageService from 'src/assets/storage.service';
 import Account from 'src/database/account.entity';
 import Asset from 'src/database/asset.entity';
+import Membership from 'src/database/membership.entity';
 import Organization from 'src/database/organization.entity';
 import TicketMessage from 'src/database/ticket-message.entity';
 import LoggerService from 'src/logger/logger.service';
 
 describe('AssetsService', () => {
     let service: AssetsService;
-    let accountRepository: { exists: jest.Mock };
+    let membershipRepository: { findOne: jest.Mock };
     let assetRepository: { create: jest.Mock; delete: jest.Mock; findOne: jest.Mock; save: jest.Mock };
     let organizationRepository: { findOne: jest.Mock };
     let storageService: { delete: jest.Mock; getSignedDownloadURL: jest.Mock; upload: jest.Mock };
@@ -46,7 +47,7 @@ describe('AssetsService', () => {
             findOne: jest.fn(),
             save: jest.fn((data: Partial<Asset>) => Promise.resolve({ id: 'asset-1', ...data }))
         };
-        accountRepository = { exists: jest.fn().mockResolvedValue(false) };
+        membershipRepository = { findOne: jest.fn().mockResolvedValue(null) };
         organizationRepository = { findOne: jest.fn().mockResolvedValue(null) };
         ticketMessageRepository = { findOne: jest.fn().mockResolvedValue(null) };
         storageService = {
@@ -58,7 +59,7 @@ describe('AssetsService', () => {
         const module: TestingModule = await Test.createTestingModule({
             providers: [
                 AssetsService,
-                { provide: getRepositoryToken(Account), useValue: accountRepository },
+                { provide: getRepositoryToken(Membership), useValue: membershipRepository },
                 { provide: getRepositoryToken(Asset), useValue: assetRepository },
                 { provide: getRepositoryToken(Organization), useValue: organizationRepository },
                 { provide: getRepositoryToken(TicketMessage), useValue: ticketMessageRepository },
@@ -203,7 +204,10 @@ describe('AssetsService', () => {
 
     describe('getDownloadURL', () => {
         const asset = { id: 'asset-1', fileName: 'logo.png', storageKey: 'assets/abc' } as Asset;
-        const member = { id: 'acc-1', role: AccountRole.OrganizationMember } as Account;
+        const member = { id: 'acc-1', role: null } as Account;
+
+        /** Makes the signed-in account a member of the organization with `role` there. */
+        const joinAs = (role: AccountRole) => membershipRepository.findOne.mockResolvedValue({ role });
 
         beforeEach(() => {
             assetRepository.findOne.mockResolvedValue(asset);
@@ -222,15 +226,15 @@ describe('AssetsService', () => {
 
         it('gives a member of the organization a signed link to its logo', async () => {
             organizationRepository.findOne.mockResolvedValue({ id: 'org-1' });
-            accountRepository.exists.mockResolvedValue(true);
+            joinAs(AccountRole.OrganizationMember);
 
             await expect(service.getDownloadURL('asset-1', member)).resolves.toBe('https://signed.example/assets/abc');
             expect(organizationRepository.findOne).toHaveBeenCalledWith({
                 select: { id: true },
                 where: { logo: { id: 'asset-1' } }
             });
-            expect(accountRepository.exists).toHaveBeenCalledWith({
-                where: { id: 'acc-1', organizationList: { id: 'org-1' } }
+            expect(membershipRepository.findOne).toHaveBeenCalledWith({
+                where: { account: { id: 'acc-1' }, organization: { id: 'org-1' } }
             });
         });
 
@@ -247,7 +251,7 @@ describe('AssetsService', () => {
             await expect(service.getDownloadURL('asset-1', member)).rejects.toThrow(NotFoundException);
         });
 
-        it('refuses an account with no role', async () => {
+        it('refuses an account in no organization', async () => {
             organizationRepository.findOne.mockResolvedValue({ id: 'org-1' });
 
             await expect(service.getDownloadURL('asset-1', { id: 'acc-9', role: null } as Account)).rejects.toThrow(
@@ -263,7 +267,7 @@ describe('AssetsService', () => {
 
             it('gives the requester a signed link to an attachment on their ticket', async () => {
                 ticketMessageRepository.findOne.mockResolvedValue(ticketMessage(false));
-                accountRepository.exists.mockResolvedValue(true);
+                joinAs(AccountRole.OrganizationMember);
 
                 await expect(service.getDownloadURL('asset-1', member)).resolves.toBe(
                     'https://signed.example/assets/abc'
@@ -272,15 +276,15 @@ describe('AssetsService', () => {
                     relations: { ticket: { organization: true, requester: true } },
                     where: { attachmentList: { id: 'asset-1' } }
                 });
-                expect(accountRepository.exists).toHaveBeenCalledWith({
-                    where: { id: 'acc-1', organizationList: { id: 'org-1' } }
+                expect(membershipRepository.findOne).toHaveBeenCalledWith({
+                    where: { account: { id: 'acc-1' }, organization: { id: 'org-1' } }
                 });
             });
 
             it("gives an organization admin a signed link to an attachment on any of the organization's tickets", async () => {
                 ticketMessageRepository.findOne.mockResolvedValue(ticketMessage(false));
-                accountRepository.exists.mockResolvedValue(true);
-                const admin = { id: 'admin-1', role: AccountRole.OrganizationAdmin } as Account;
+                joinAs(AccountRole.OrganizationAdmin);
+                const admin = { id: 'admin-1', role: null } as Account;
 
                 await expect(service.getDownloadURL('asset-1', admin)).resolves.toBe(
                     'https://signed.example/assets/abc'
@@ -289,8 +293,8 @@ describe('AssetsService', () => {
 
             it("refuses an organization member an attachment on someone else's ticket", async () => {
                 ticketMessageRepository.findOne.mockResolvedValue(ticketMessage(false));
-                accountRepository.exists.mockResolvedValue(true);
-                const otherMember = { id: 'acc-2', role: AccountRole.OrganizationMember } as Account;
+                joinAs(AccountRole.OrganizationMember);
+                const otherMember = { id: 'acc-2', role: null } as Account;
 
                 await expect(service.getDownloadURL('asset-1', otherMember)).rejects.toThrow(NotFoundException);
             });
@@ -303,8 +307,8 @@ describe('AssetsService', () => {
 
             it('refuses an attachment on an internal note to everyone but platform staff', async () => {
                 ticketMessageRepository.findOne.mockResolvedValue(ticketMessage(true));
-                accountRepository.exists.mockResolvedValue(true);
-                const admin = { id: 'admin-1', role: AccountRole.OrganizationAdmin } as Account;
+                joinAs(AccountRole.OrganizationAdmin);
+                const admin = { id: 'admin-1', role: null } as Account;
 
                 await expect(service.getDownloadURL('asset-1', admin)).rejects.toThrow(NotFoundException);
                 await expect(

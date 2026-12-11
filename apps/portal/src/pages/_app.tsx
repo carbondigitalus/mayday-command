@@ -2,6 +2,7 @@
 import React from 'react';
 import Head from 'next/head';
 import type { AppProps } from 'next/app';
+import { Open_Sans, Roboto } from 'next/font/google';
 import Router from 'next/router';
 import { HeroUIProvider } from '@heroui/react';
 
@@ -12,6 +13,10 @@ import 'assets/style.css';
 
 // Your existing spinner atom
 import Spinner from 'components/atoms/spinner.atom';
+
+/** The brand fonts, downloaded at build time and served by the portal itself, so the page asks no other site for them. */
+const openSans = Open_Sans({ subsets: ['latin'], weight: '400' });
+const roboto = Roboto({ subsets: ['latin'], weight: '400' });
 
 type State = {
     routeLoading: boolean;
@@ -60,6 +65,13 @@ export default class App extends React.Component<AppProps, State> {
 
         return (
             <HeroUIProvider>
+                {/** On `:root`, so that overlays rendered outside the page's tree get the fonts too. */}
+                <style>{`
+                    :root {
+                        --font-opensans: ${openSans.style.fontFamily}, sans-serif;
+                        --font-roboto: ${roboto.style.fontFamily}, sans-serif;
+                    }
+                `}</style>
                 <Head>{generateDefaultSeo(SEOConfig)}</Head>
 
                 {/* Spinner shown during initial load or route transitions */}

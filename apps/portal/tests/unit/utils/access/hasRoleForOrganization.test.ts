@@ -8,10 +8,13 @@ import { hasRoleForOrganization } from '@/utils/access/hasRoleForOrganization';
 
 describe('hasRoleForOrganization', () => {
     const acme = Object.assign(new OrganizationDTO(), { id: 'org-1', name: 'Acme' });
-    const admin = Object.assign(new AccountDTO(), {
+    const beta = Object.assign(new OrganizationDTO(), { id: 'org-2', name: 'Beta' });
+    const account = Object.assign(new AccountDTO(), {
         id: 'acc-1',
-        organizationList: [acme],
-        role: AccountRole.OrganizationAdmin
+        membershipList: [
+            { organization: acme, role: AccountRole.OrganizationAdmin },
+            { organization: beta, role: AccountRole.OrganizationMember }
+        ]
     });
 
     it('returns false when there is no account', () => {
@@ -19,25 +22,24 @@ describe('hasRoleForOrganization', () => {
     });
 
     it('returns false when no organization is given', () => {
-        expect(hasRoleForOrganization(admin, AccountRole.OrganizationAdmin, undefined)).toBe(false);
+        expect(hasRoleForOrganization(account, AccountRole.OrganizationAdmin, undefined)).toBe(false);
     });
 
-    it('returns true when the account has the role and belongs to the organization', () => {
-        expect(hasRoleForOrganization(admin, AccountRole.OrganizationAdmin, 'org-1')).toBe(true);
+    it('returns true for the role held in that organization', () => {
+        expect(hasRoleForOrganization(account, AccountRole.OrganizationAdmin, 'org-1')).toBe(true);
+        expect(hasRoleForOrganization(account, AccountRole.OrganizationMember, 'org-2')).toBe(true);
     });
 
-    it('returns false when the account belongs to a different organization', () => {
-        expect(hasRoleForOrganization(admin, AccountRole.OrganizationAdmin, 'org-2')).toBe(false);
+    it('does not carry a role from one organization into another', () => {
+        expect(hasRoleForOrganization(account, AccountRole.OrganizationAdmin, 'org-2')).toBe(false);
     });
 
-    it('returns false when the account belongs to the organization with a different role', () => {
-        const member = Object.assign(new AccountDTO(), { ...admin, role: AccountRole.OrganizationMember });
-
-        expect(hasRoleForOrganization(member, AccountRole.OrganizationAdmin, 'org-1')).toBe(false);
+    it('returns false for an organization the account does not belong to', () => {
+        expect(hasRoleForOrganization(account, AccountRole.OrganizationAdmin, 'org-3')).toBe(false);
     });
 
     it('returns false when the account belongs to no organizations', () => {
-        const unattached = Object.assign(new AccountDTO(), { id: 'acc-2', role: AccountRole.OrganizationAdmin });
+        const unattached = Object.assign(new AccountDTO(), { id: 'acc-2' });
 
         expect(hasRoleForOrganization(unattached, AccountRole.OrganizationAdmin, 'org-1')).toBe(false);
     });

@@ -64,13 +64,14 @@ npm run preflight
 
 It runs `gulpfile.cjs`, which goes through the workspaces one at a time, packages before the apps that depend on them, and runs each workspace's checks in order through Turborepo:
 
-| Order | Workspace | Checks, in order |
-| --- | --- | --- |
-| 1 | `jest-config` | `typecheck`, `build` |
-| 2 | `utils` | `typecheck`, `test:unit`, `build` |
-| 3 | `api` | `format`, `lint`, `typecheck`, `test:unit`, `test:e2e`, `test:integration`, `build` |
-| 4 | `portal` | `format`, `lint`, `typecheck`, `test:unit`, `test:e2e`, `test:integration`, `build` |
-| 5 | `web` | `lint`, `typecheck`, `build` |
+| Order | Workspace     | Checks, in order                                                                                   |
+| ----- | ------------- | -------------------------------------------------------------------------------------------------- |
+| 0     | root          | `env:check` (compares each app's code, `packages/typescript-config` types and `.env.example` file) |
+| 1     | `jest-config` | `typecheck`, `build`                                                                               |
+| 2     | `utils`       | `typecheck`, `test:unit`, `build`                                                                  |
+| 3     | `api`         | `format`, `lint`, `typecheck`, `test:unit`, `test:e2e`, `test:integration`, `build`                |
+| 4     | `portal`      | `format`, `lint`, `typecheck`, `test:unit`, `test:e2e`, `test:integration`, `build`                |
+| 5     | `web`         | `lint`, `typecheck`, `build`                                                                       |
 
 `gulpfile.cjs` is the source of truth. When a workspace gains, loses, or renames one of these scripts, or a workspace is added or removed, update the list in `gulpfile.cjs` and this table in the same change.
 

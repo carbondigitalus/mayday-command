@@ -57,7 +57,12 @@ async function renderAs(role?: AccountRole) {
                 firstName: 'Jane',
                 id: 'account-1',
                 lastName: 'Doe',
-                organizationList: [{ id: 'organization-1', name: 'Example Organization' }],
+                membershipList: [
+                    {
+                        organization: { id: 'organization-1', name: 'Example Organization' },
+                        role: AccountRole.OrganizationMember
+                    }
+                ],
                 role,
                 verifications: { email: { status: 'verified' } }
             }

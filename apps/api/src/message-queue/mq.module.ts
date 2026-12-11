@@ -9,6 +9,7 @@ import MessageQueueController from './mq.controller';
 import { emailQueueName, failedJobRetentionMS, getQueueRootOptions } from './mq.options';
 import MessageQueueService from './mq.service';
 import Account from 'src/database/account.entity';
+import Membership from 'src/database/membership.entity';
 
 /** The Redis-backed job queue, and the staff routes for it. It registers the email queue: each job is tried 3 times
  * with exponential backoff from 2 seconds, removed once it succeeds, and kept for {@link failedJobRetentionMS} if it
@@ -33,7 +34,7 @@ import Account from 'src/database/account.entity';
             },
             name: emailQueueName
         }),
-        TypeOrmModule.forFeature([Account])
+        TypeOrmModule.forFeature([Account, Membership])
     ],
     providers: [MessageQueueService]
 })

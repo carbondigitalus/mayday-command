@@ -43,6 +43,22 @@ jest.mock('../../../../../src/components/templates', () => ({
     AdminTemplate: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>
 }));
 
+jest.mock('../../../../../src/components/molecules/forms/organization/member-role.molecule', () => ({
+    __esModule: true,
+    default: ({
+        onError,
+        onRoleChange
+    }: {
+        onError: (errorMessage: string) => void;
+        onRoleChange: (role: string) => void;
+    }) => (
+        <>
+            <button onClick={() => onRoleChange('organization:admin')}>change member role</button>
+            <button onClick={() => onError('The last admin stays.')}>refuse member role</button>
+        </>
+    )
+}));
+
 jest.mock('../../../../../src/components/molecules/forms/account/role.molecule', () => ({
     __esModule: true,
     default: ({ onRoleChange }: { onRoleChange: (role: string) => void }) => (
@@ -56,7 +72,9 @@ const account = {
     id: 'account-1',
     isActive: true,
     lastName: 'Doe',
-    organizationList: [{ id: 'organization-1', name: 'Example Organization' }],
+    membershipList: [
+        { organization: { id: 'organization-1', name: 'Example Organization' }, role: AccountRole.OrganizationMember }
+    ],
     role: AccountRole.PlatformAdmin
 };
 
@@ -104,12 +122,12 @@ describe('AdminAccountDetailPage', () => {
 
         it('says when there is no role and no organization', async () => {
             mockAxios.mockResolvedValueOnce(
-                answer({ ...account, isActive: false, organizationList: undefined, role: undefined })
+                answer({ ...account, isActive: false, membershipList: undefined, role: undefined })
             );
 
             await renderPage();
 
-            expect(screen.getByText('No role')).toBeTruthy();
+            expect(screen.getByText('No platform role')).toBeTruthy();
             expect(screen.getByTestId('chip').textContent).toBe('Deactivated');
             expect(screen.getByText('This account does not belong to any organizations.')).toBeTruthy();
         });
@@ -152,7 +170,41 @@ describe('AdminAccountDetailPage', () => {
         expect(screen.getByText('Platform Agent')).toBeTruthy();
     });
 
+    describe('organization roles', () => {
+        it('shows the role held in each organization, and the new one once saved', async () => {
+            mockAxios.mockResolvedValueOnce(answer(account));
+            await renderPage();
+
+            expect(screen.getByText('Organization Member')).toBeTruthy();
+
+            await click('change member role');
+
+            expect(screen.getByText('Organization Admin')).toBeTruthy();
+            expect(screen.queryByText('Organization Member')).toBeNull();
+        });
+
+        it("shows the API's refusal", async () => {
+            mockAxios.mockResolvedValueOnce(answer(account));
+            await renderPage();
+
+            await click('refuse member role');
+
+            expect(screen.getByText('The last admin stays.')).toBeTruthy();
+        });
+    });
+
     describe('activating and deactivating', () => {
+        it('keeps the organizations, which the reply leaves out', async () => {
+            mockAxios.mockResolvedValueOnce(answer(account));
+            mockAxios.mockResolvedValueOnce(answer({ id: account.id, isActive: false }));
+            await renderPage();
+
+            await click('Deactivate');
+
+            expect(screen.getByText('Example Organization')).toBeTruthy();
+            expect(screen.getByRole('button', { name: 'Reactivate' })).toBeTruthy();
+        });
+
         it.each([
             ['Deactivate', true, 'deactivate', 'Reactivate'],
             ['Reactivate', false, 'activate', 'Deactivate']

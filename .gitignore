@@ -2,6 +2,7 @@
 dist
 build
 .next
+.next-csp
 .next-e2e
 .next-integration
 .docusaurus
@@ -45,6 +46,7 @@ coverage
 
 # Custom Sections
 .env*
+!.env.example
 
 # Cached Files
 .cache/

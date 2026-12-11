@@ -9,8 +9,21 @@ concurrency:
 permissions:
     contents: read
 jobs:
+    dependency-review:
+        name: Dependency Review
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        steps:
+            - name: Check out the code
+              uses: actions/checkout@v7
+            - name: Review dependency changes
+              uses: actions/dependency-review-action@v5
+              with:
+                  fail-on-severity: high
+                  fail-on-scopes: runtime, development
     setup:
         name: Setup
+        needs: dependency-review
         runs-on: ubuntu-latest
         timeout-minutes: 20
         steps:
@@ -32,9 +45,21 @@ jobs:
             - name: Install dependencies
               if: steps.dependencies.outputs.cache-hit != 'true'
               run: npm ci
+    env-check:
+        name: Environment Variables
+        needs: setup
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        steps:
+            - name: Check out the code
+              uses: actions/checkout@v7
+            - name: Restore dependencies
+              uses: ./.github/actions/restore-dependencies
+            - name: Check environment variables
+              run: npm run env:check
     format:
         name: Format
-        needs: setup
+        needs: env-check
         runs-on: ubuntu-latest
         timeout-minutes: 20
         steps:

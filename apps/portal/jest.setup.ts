@@ -3,10 +3,15 @@ import { TextDecoder, TextEncoder } from 'node:util';
 
 // NPM Modules
 import '@testing-library/jest-dom';
+import { configure } from '@testing-library/react';
 
 /** jsdom doesn't provide `TextEncoder` or `TextDecoder`, which some libraries under test expect on the global, so
  * Node's are installed in their place. */
 Object.assign(globalThis, { TextDecoder, TextEncoder });
+
+/** `waitFor` and `findBy` give up after one second by default, which a form can overrun while every workspace's tests
+ * run at once. Kept under Jest's five-second limit, so a real failure still reports what it was waiting for. */
+configure({ asyncUtilTimeout: 3000 });
 
 /** The components under test log routine lifecycle and debug messages through `console.log`, `warn` and `error`, and
  * jsdom reports "Not implemented: navigation" through `console.error` whenever a component calls

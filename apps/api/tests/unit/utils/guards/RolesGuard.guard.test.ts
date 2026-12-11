@@ -1,22 +1,24 @@
 // NPM Modules
 import { ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 
 // Shared Modules
 import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
 
 // Custom Modules
 import Account from 'src/database/account.entity';
+import Membership from 'src/database/membership.entity';
+import deactivatedOrganizationMessage from 'src/utils/constants/deactivated-organization';
 import RolesGuard from 'src/utils/guards/RolesGuard.guard';
 import RequiresRoleMetadata from 'src/utils/interfaces/RequiresRoleMetadata.interface';
 
 describe('RolesGuard', () => {
-    let accountRepository: { exists: jest.Mock };
+    let membershipRepository: { exists: jest.Mock };
     let reflector: { get: jest.Mock };
     let guard: RolesGuard;
 
-    const buildContext = (request: { account?: Partial<Account>; params?: Record<string, string> }) =>
+    const buildContext = (request: { account?: Partial<Account>; method?: string; params?: Record<string, string> }) =>
         ({
             getHandler: () => undefined,
             switchToHttp: () => ({ getRequest: () => request })
@@ -25,9 +27,12 @@ describe('RolesGuard', () => {
     const requireRole = (requirement: RequiresRoleMetadata | undefined) => reflector.get.mockReturnValue(requirement);
 
     beforeEach(() => {
-        accountRepository = { exists: jest.fn().mockResolvedValue(false) };
+        membershipRepository = { exists: jest.fn().mockResolvedValue(false) };
         reflector = { get: jest.fn() };
-        guard = new RolesGuard(reflector as unknown as Reflector, accountRepository as unknown as Repository<Account>);
+        guard = new RolesGuard(
+            reflector as unknown as Reflector,
+            membershipRepository as unknown as Repository<Membership>
+        );
     });
 
     it('lets a route with no requirement through', async () => {
@@ -68,7 +73,7 @@ describe('RolesGuard', () => {
         ).rejects.toThrow(ForbiddenException);
     });
 
-    it('refuses an account with no role', async () => {
+    it('refuses an account with no platform role and no membership', async () => {
         requireRole({ role: AccountRole.OrganizationMember });
 
         await expect(guard.canActivate(buildContext({ account: { id: 'acc-1', role: null } }))).rejects.toThrow(
@@ -76,39 +81,47 @@ describe('RolesGuard', () => {
         );
     });
 
+    it('lets a member of any organization through a route that names none', async () => {
+        requireRole({ role: Object.values(AccountRole) });
+        membershipRepository.exists.mockResolvedValue(true);
+
+        await expect(guard.canActivate(buildContext({ account: { id: 'acc-1', role: null } }))).resolves.toBe(true);
+        expect(membershipRepository.exists).toHaveBeenCalledWith({
+            where: {
+                account: { id: 'acc-1' },
+                role: In([AccountRole.OrganizationAdmin, AccountRole.OrganizationMember])
+            }
+        });
+    });
+
     describe('on a route for one organization', () => {
         const requirement = {
             resourceParam: 'organizationID',
             role: [AccountRole.OrganizationAdmin, AccountRole.PlatformAdmin]
         };
+        const customer = { id: 'acc-1', role: null };
 
-        it('lets an organization role through when the account belongs to that organization', async () => {
+        it('asks only for the role held in that organization', async () => {
             requireRole(requirement);
-            accountRepository.exists.mockResolvedValue(true);
+            membershipRepository.exists.mockResolvedValue(true);
 
             await expect(
-                guard.canActivate(
-                    buildContext({
-                        account: { id: 'acc-1', role: AccountRole.OrganizationAdmin },
-                        params: { organizationID: 'org-1' }
-                    })
-                )
+                guard.canActivate(buildContext({ account: customer, params: { organizationID: 'org-1' } }))
             ).resolves.toBe(true);
-            expect(accountRepository.exists).toHaveBeenCalledWith({
-                where: { id: 'acc-1', organizationList: { id: 'org-1' } }
+            expect(membershipRepository.exists).toHaveBeenCalledWith({
+                where: {
+                    account: { id: 'acc-1' },
+                    organization: { id: 'org-1' },
+                    role: In([AccountRole.OrganizationAdmin])
+                }
             });
         });
 
-        it("refuses an organization role when the account doesn't belong to that organization", async () => {
+        it('refuses an account without that role there, whatever it holds elsewhere', async () => {
             requireRole(requirement);
 
             await expect(
-                guard.canActivate(
-                    buildContext({
-                        account: { id: 'acc-1', role: AccountRole.OrganizationAdmin },
-                        params: { organizationID: 'org-2' }
-                    })
-                )
+                guard.canActivate(buildContext({ account: customer, params: { organizationID: 'org-2' } }))
             ).rejects.toThrow(ForbiddenException);
         });
 
@@ -123,16 +136,50 @@ describe('RolesGuard', () => {
                     })
                 )
             ).resolves.toBe(true);
-            expect(accountRepository.exists).not.toHaveBeenCalled();
+            expect(membershipRepository.exists).not.toHaveBeenCalled();
         });
 
-        it('refuses an organization role when the route has no organization ID', async () => {
+        it('refuses a customer when the route has no organization ID', async () => {
             requireRole(requirement);
 
+            await expect(guard.canActivate(buildContext({ account: customer }))).rejects.toThrow(ForbiddenException);
+            expect(membershipRepository.exists).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('a deactivated organization', () => {
+        const request = (method: string) => ({
+            account: { id: 'acc-1', role: null },
+            method,
+            params: { organizationID: 'org-1' }
+        });
+
+        beforeEach(() => {
+            requireRole({ role: AccountRole.OrganizationAdmin, resourceParam: 'organizationID' });
+            /** The account holds the role, but the organization isn't active. */
+            membershipRepository.exists.mockImplementation(({ where }) =>
+                Promise.resolve(where.organization.isActive !== true)
+            );
+        });
+
+        it('can still be read', async () => {
+            await expect(guard.canActivate(buildContext(request('GET')))).resolves.toBe(true);
+        });
+
+        it.each(['DELETE', 'PATCH', 'POST'])('refuses its own admin a %s', async (method) => {
+            await expect(guard.canActivate(buildContext(request(method)))).rejects.toThrow(
+                new ForbiddenException(deactivatedOrganizationMessage)
+            );
+        });
+
+        it('can still be changed by a platform admin', async () => {
+            requireRole({ role: AccountRole.PlatformAdmin, resourceParam: 'organizationID' });
+
             await expect(
-                guard.canActivate(buildContext({ account: { id: 'acc-1', role: AccountRole.OrganizationAdmin } }))
-            ).rejects.toThrow(ForbiddenException);
-            expect(accountRepository.exists).not.toHaveBeenCalled();
+                guard.canActivate(
+                    buildContext({ ...request('PATCH'), account: { id: 'acc-1', role: AccountRole.PlatformAdmin } })
+                )
+            ).resolves.toBe(true);
         });
     });
 });

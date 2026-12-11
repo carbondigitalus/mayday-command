@@ -13,9 +13,11 @@ import AccountService from 'src/account/account.service';
 import AuthService from 'src/auth/auth.service';
 import Account from 'src/database/account.entity';
 import Invitation from 'src/database/invitation.entity';
+import Membership from 'src/database/membership.entity';
 import Organization from 'src/database/organization.entity';
 import EmailService from 'src/email/email.service';
 import InvitationService from 'src/invitation/invitation.service';
+import deactivatedOrganizationMessage from 'src/utils/constants/deactivated-organization';
 import LoggerService from 'src/logger/logger.service';
 import EmailJob from 'src/utils/enums/EmailJob.enum';
 
@@ -31,6 +33,7 @@ describe('InvitationService', () => {
     };
     let accountRepository: { exists: jest.Mock; findOne: jest.Mock };
     let organizationRepository: { findOne: jest.Mock };
+    let membershipRepository: { exists: jest.Mock };
     let accountService: { assignRole: jest.Mock };
     let authService: {
         generateTokenInvitation: jest.Mock;
@@ -52,6 +55,7 @@ describe('InvitationService', () => {
         };
         accountRepository = { exists: jest.fn().mockResolvedValue(false), findOne: jest.fn() };
         organizationRepository = { findOne: jest.fn() };
+        membershipRepository = { exists: jest.fn().mockResolvedValue(false) };
         accountService = { assignRole: jest.fn() };
         authService = {
             generateTokenInvitation: jest.fn(),
@@ -75,6 +79,7 @@ describe('InvitationService', () => {
                     provide: getRepositoryToken(Organization),
                     useValue: organizationRepository
                 },
+                { provide: getRepositoryToken(Membership), useValue: membershipRepository },
                 { provide: AccountService, useValue: accountService },
                 { provide: AuthService, useValue: authService },
                 { provide: EmailService, useValue: emailService },
@@ -95,14 +100,14 @@ describe('InvitationService', () => {
 
         it('refuses to invite an existing member of the organization (409)', async () => {
             accountRepository.findOne.mockResolvedValue({ id: 'acc-1' });
-            organizationRepository.findOne.mockResolvedValue({ id: 'org-1' });
-            accountRepository.exists.mockResolvedValue(true);
+            organizationRepository.findOne.mockResolvedValue({ id: 'org-1', isActive: true });
+            membershipRepository.exists.mockResolvedValue(true);
 
             await expect(
                 service.create('acc-1', { invitedEmail: 'A@B.com', role: AccountRole.OrganizationMember }, 'org-1')
             ).rejects.toThrow(new ConflictException('That person is already a member of this organization.'));
-            expect(accountRepository.exists).toHaveBeenCalledWith({
-                where: { email: 'a@b.com', organizationList: { id: 'org-1' } }
+            expect(membershipRepository.exists).toHaveBeenCalledWith({
+                where: { account: { email: 'a@b.com' }, organization: { id: 'org-1' } }
             });
             expect(invitationRepository.save).not.toHaveBeenCalled();
         });
@@ -121,7 +126,7 @@ describe('InvitationService', () => {
 
         it('revokes a still-pending invitation for the same email and organization before sending a new one', async () => {
             accountRepository.findOne.mockResolvedValue({ id: 'acc-1' });
-            organizationRepository.findOne.mockResolvedValue({ id: 'org-1' });
+            organizationRepository.findOne.mockResolvedValue({ id: 'org-1', isActive: true });
             invitationRepository.find.mockResolvedValue([{ id: 'old-invite' }]);
 
             await service.create('acc-1', { invitedEmail: 'a@b.com', role: AccountRole.OrganizationMember }, 'org-1');
@@ -187,7 +192,7 @@ describe('InvitationService', () => {
         });
 
         it('creates an organization-scoped invitation when organizationID resolves', async () => {
-            const organization = { id: 'org-1' } as Organization;
+            const organization = { id: 'org-1', isActive: true } as Organization;
             accountRepository.findOne.mockResolvedValue({ id: 'acc-1' });
             organizationRepository.findOne.mockResolvedValue(organization);
             invitationRepository.create.mockReturnValue({
@@ -252,6 +257,46 @@ describe('InvitationService', () => {
         });
     });
 
+    describe('a deactivated organization', () => {
+        const closed = { id: 'org-1', isActive: false };
+        const refusal = new ForbiddenException(deactivatedOrganizationMessage);
+        const pending = {
+            expiresAt: new Date(Date.now() + 60_000),
+            id: 'invite-1',
+            invitedEmail: 'a@b.com',
+            organization: closed,
+            role: AccountRole.OrganizationMember,
+            status: InvitationStatus.Pending
+        };
+
+        it('gets no new invitations', async () => {
+            accountRepository.findOne.mockResolvedValue({ id: 'acc-1' });
+            organizationRepository.findOne.mockResolvedValue(closed);
+
+            await expect(
+                service.create('acc-1', { invitedEmail: 'a@b.com', role: AccountRole.OrganizationMember }, 'org-1')
+            ).rejects.toThrow(refusal);
+            expect(invitationRepository.save).not.toHaveBeenCalled();
+        });
+
+        it('can’t be joined', async () => {
+            invitationRepository.findOne.mockResolvedValue(pending);
+            accountRepository.findOne.mockResolvedValue({ email: 'a@b.com', id: 'acc-1' });
+
+            await expect(service.acceptInviteByID('invite-1', 'acc-1')).rejects.toThrow(refusal);
+            expect(accountService.assignRole).not.toHaveBeenCalled();
+        });
+
+        it('doesn’t let its admin revoke an invitation', async () => {
+            invitationRepository.findOne.mockResolvedValue(pending);
+            accountRepository.findOne.mockResolvedValue({ id: 'acc-1', role: null });
+            membershipRepository.exists.mockResolvedValue(true);
+
+            await expect(service.revoke('invite-1', 'acc-1')).rejects.toThrow(refusal);
+            expect(invitationRepository.save).not.toHaveBeenCalled();
+        });
+    });
+
     describe('accept', () => {
         const decodedToken = { sub: 'invite-1', email: 'a@b.com' };
 
@@ -306,7 +351,7 @@ describe('InvitationService', () => {
                 status: InvitationStatus.Pending,
                 invitedEmail: 'a@b.com',
                 role: AccountRole.OrganizationMember,
-                organization: { id: 'org-1' },
+                organization: { id: 'org-1', isActive: true },
                 invitedBy: { id: 'inviter-1' }
             });
             accountRepository.findOne.mockResolvedValue({
@@ -419,7 +464,7 @@ describe('InvitationService', () => {
                 status: InvitationStatus.Pending,
                 invitedEmail: 'a@b.com',
                 role: AccountRole.OrganizationMember,
-                organization: { id: 'org-1' },
+                organization: { id: 'org-1', isActive: true },
                 invitedBy: { id: 'inviter-1' }
             });
             invitationRepository.preload.mockResolvedValue({
@@ -490,8 +535,12 @@ describe('InvitationService', () => {
             accountRepository.findOne.mockResolvedValue({ id: 'acc-1', role: AccountRole.OrganizationAdmin });
 
             await expect(service.revoke('invite-1', 'acc-1')).rejects.toThrow(ForbiddenException);
-            expect(accountRepository.exists).toHaveBeenCalledWith({
-                where: { id: 'acc-1', organizationList: { id: 'org-1' } }
+            expect(membershipRepository.exists).toHaveBeenCalledWith({
+                where: {
+                    account: { id: 'acc-1' },
+                    organization: { id: 'org-1' },
+                    role: AccountRole.OrganizationAdmin
+                }
             });
         });
 
@@ -499,10 +548,10 @@ describe('InvitationService', () => {
             invitationRepository.findOne.mockResolvedValue({
                 id: 'invite-1',
                 status: InvitationStatus.Pending,
-                organization: { id: 'org-1' }
+                organization: { id: 'org-1', isActive: true }
             });
             accountRepository.findOne.mockResolvedValue({ id: 'acc-1', role: AccountRole.OrganizationAdmin });
-            accountRepository.exists.mockResolvedValue(true);
+            membershipRepository.exists.mockResolvedValue(true);
             invitationRepository.preload.mockResolvedValue({
                 id: 'invite-1',
                 status: InvitationStatus.Revoked
@@ -541,7 +590,7 @@ describe('InvitationService', () => {
 
                 const result = await service.revoke('invite-1', 'acc-1');
 
-                expect(accountRepository.exists).not.toHaveBeenCalled();
+                expect(membershipRepository.exists).not.toHaveBeenCalled();
                 expect(result).toEqual({ status: InvitationStatus.Revoked });
             }
         );
@@ -553,7 +602,7 @@ describe('InvitationService', () => {
             status: InvitationStatus.Pending,
             invitedEmail: 'a@b.com',
             expiresAt: new Date(Date.now() - 1000),
-            organization: { id: 'org-1' },
+            organization: { id: 'org-1', isActive: true },
             invitedBy: { id: 'inviter-1' }
         };
 
@@ -662,7 +711,7 @@ describe('InvitationService', () => {
                 status: InvitationStatus.Pending,
                 invitedEmail: 'a@b.com',
                 role: AccountRole.OrganizationMember,
-                organization: { id: 'org-1' },
+                organization: { id: 'org-1', isActive: true },
                 invitedBy: { id: 'inviter-1' }
             });
             accountRepository.findOne.mockResolvedValue({

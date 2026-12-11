@@ -5,18 +5,18 @@ import {
     CreateDateColumn,
     Entity,
     JoinColumn,
-    ManyToMany,
     ManyToOne,
+    OneToMany,
     PrimaryGeneratedColumn,
     UpdateDateColumn
 } from 'typeorm';
 import 'reflect-metadata';
 
 // Custom Modules
-import Account from './account.entity';
 import Asset from './asset.entity';
+import Membership from './membership.entity';
 
-/** A customer organization. Accounts belong to it through {@link Account.organizationList}. */
+/** A customer organization. Accounts belong to it through a {@link Membership}. */
 @Entity()
 export default class Organization {
     /** Primary key. */
@@ -52,7 +52,7 @@ export default class Organization {
     @UpdateDateColumn()
     updatedOn: Date;
 
-    /** Every {@link Account} that belongs to this organization. The join table is owned by `Account`. */
-    @ManyToMany(() => Account, (account) => account.organizationList)
-    accountList?: Account[];
+    /** Every membership of this organization. */
+    @OneToMany(() => Membership, (membership) => membership.organization)
+    membershipList?: Membership[];
 }

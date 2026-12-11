@@ -18,7 +18,7 @@ export default class Ticket {
     status?: TicketStatus;
     priority?: TicketPriority;
     type?: TicketType;
-    organization?: Pick<Organization, 'id' | 'name'>;
+    organization?: Pick<Organization, 'id' | 'isActive' | 'name'>;
     requester?: Pick<Account, 'email' | 'firstName' | 'id' | 'lastName'>;
     createdBy?: Pick<Account, 'firstName' | 'id' | 'lastName'>;
     assignedDepartment?: Pick<Department, 'code' | 'id' | 'isActive' | 'name'> | null;

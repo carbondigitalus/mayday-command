@@ -6,7 +6,7 @@
     "scripts": {
         "build": "next build",
         "build:staging": "NODE_ENV=production dotenv -e .env.staging -- next build",
-        "postbuild": "next-sitemap --config sitemap.config.ts",
+        "postbuild": "gulp --gulpfile ../../gulpfile.cjs web:inline-scripts && next-sitemap --config sitemap.config.ts",
         "lint": "eslint src --fix",
         "start:dev": "NODE_ENV=development next dev --port 3010",
         "start:prod": "NODE_ENV=production next start",

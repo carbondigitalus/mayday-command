@@ -1,20 +1,26 @@
+/** Production allows only the app's own script files. `next dev` also needs inline scripts and `eval`, for hot reloading
+ * and React's error details. */
+const scriptSources = process.env.NODE_ENV === 'development' ? "'self' 'unsafe-eval' 'unsafe-inline'" : "'self'";
+
 const contentSecurityPolicy = [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline'",
+    `script-src ${scriptSources}`,
     "img-src 'self' data:",
     "connect-src 'self'",
     "style-src 'self' 'unsafe-inline'",
     "frame-ancestors 'self'",
     "object-src 'none'",
     "base-uri 'self'",
-    "form-action 'self'",
-    'upgrade-insecure-requests'
+    "form-action 'self'"
 ].join('; ');
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
     /** Stops `next dev` from writing an `AGENTS.md` into the app whenever it detects an AI agent. */
     agentRules: false,
+    /** Gives each page its own Turbopack runtime file, so no page carries an inline script and `script-src` can be
+     * `'self'`. Next plans to remove this setting. */
+    experimental: { turbopackSharedRuntime: false },
     reactStrictMode: true,
     async headers() {
         return [
@@ -22,7 +28,7 @@ const nextConfig = {
                 source: '/:path*',
                 headers: [
                     {
-                        key: 'Content-Security-Policy-Report-Only',
+                        key: 'Content-Security-Policy',
                         value: contentSecurityPolicy
                     },
                     {

@@ -4,5 +4,5 @@ import OrganizationDTO from '@mayday-command/utils/dtos/Organization.dto';
 
 /** Every organization `account` belongs to, whatever its role. Empty for no account, or one with no memberships. */
 export function getAccessibleOrganizations(account: AccountDTO | null | undefined): OrganizationDTO[] {
-    return account?.organizationList ?? [];
+    return (account?.membershipList ?? []).flatMap(({ organization }) => (organization ? [organization] : []));
 }
