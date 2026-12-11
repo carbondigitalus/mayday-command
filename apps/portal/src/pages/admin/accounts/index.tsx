@@ -166,7 +166,9 @@ export default class AdminAccountsPage extends React.Component<Record<string, ne
                                             </p>
                                             <p className='text-sm text-white'>{account.email}</p>
                                             <p className='text-sm text-white'>
-                                                {account.role ? accountRoleDetails[account.role].label : 'No role'}
+                                                {account.role
+                                                    ? accountRoleDetails[account.role].label
+                                                    : 'No platform role'}
                                             </p>
                                         </div>
                                         <Chip color={account.isActive ? 'success' : 'danger'} variant='solid'>

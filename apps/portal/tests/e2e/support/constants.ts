@@ -14,6 +14,16 @@ export const verifyEmailURL = `${appURL}/verify/email`;
 export const ticketsURL = `${appURL}/ticket`;
 export const stubAPIURL = `http://localhost:${stubAPIPort}`;
 
+/** The CSP spec's own portal, a production build, and its own stub, so it shares no state with the other specs. */
+export const cspAppPort = 3173;
+export const cspStubAPIPort = 3174;
+
+export const cspAppURL = `http://localhost:${cspAppPort}`;
+export const cspStubAPIURL = `http://localhost:${cspStubAPIPort}`;
+
+/** The stub's file storage as the browser reaches it. Another origin than the stub API, as real storage is. */
+export const cspStorageURL = `http://127.0.0.1:${cspStubAPIPort}`;
+
 /** The dashboard, where a successful login lands. */
 export const dashboardURL = `${appURL}/`;
 

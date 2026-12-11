@@ -2,16 +2,18 @@
 import AccountDTO from '@mayday-command/utils/dtos/Account.dto';
 import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
 
-/** Whether `account` holds `role` and belongs to the organization with `organizationID`. Unlike {@link hasRole},
- * membership in a different organization doesn't count. */
+/** Whether `account` holds the organization role `role` in the organization with `organizationID`. A role held in
+ * another organization doesn't count. */
 export function hasRoleForOrganization(
     account: AccountDTO | null | undefined,
     role: AccountRole,
     organizationID: string | null | undefined
 ): boolean {
-    if (!organizationID || account?.role !== role) {
+    if (!organizationID) {
         return false;
     }
 
-    return (account.organizationList ?? []).some((organization) => organization.id === organizationID);
+    return (account?.membershipList ?? []).some(
+        (membership) => membership.organization?.id === organizationID && membership.role === role
+    );
 }

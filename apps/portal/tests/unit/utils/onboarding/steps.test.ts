@@ -14,12 +14,12 @@ const emailVerified = {
 
 const acme = Object.assign(new OrganizationDTO(), { id: 'org-1', name: 'Acme Org' });
 
-/** An organization member with a verified email and no organization yet, with `overrides` applied. */
+/** A customer with a verified email and no organization yet, with `overrides` applied. */
 const buildAccount = (overrides: Partial<AccountDTO> = {}) =>
     Object.assign(new AccountDTO(), {
         id: '1',
-        organizationList: [],
-        role: AccountRole.OrganizationMember,
+        membershipList: [],
+        role: null,
         verifications: emailVerified,
         ...overrides
     });
@@ -39,7 +39,9 @@ describe('onboardingSteps', () => {
 
 describe('getOnboardingState', () => {
     it('reports organization membership and staff status from the account', () => {
-        const orgState = stateFor(buildAccount({ organizationList: [acme] }));
+        const orgState = stateFor(
+            buildAccount({ membershipList: [{ organization: acme, role: AccountRole.OrganizationMember }] })
+        );
         const staffState = stateFor(buildAccount({ role: AccountRole.PlatformAdmin }));
         const bareState = stateFor(buildAccount());
 
@@ -73,11 +75,19 @@ describe('getActiveStep', () => {
     });
 
     it('does not prompt an account that already has an organization', () => {
-        expect(getActiveStep(stateFor(buildAccount({ organizationList: [acme] })))).toBeNull();
+        expect(
+            getActiveStep(
+                stateFor(
+                    buildAccount({ membershipList: [{ organization: acme, role: AccountRole.OrganizationMember }] })
+                )
+            )
+        ).toBeNull();
     });
 
     it('opens the organization step on request even for an account that already has one, on any page', () => {
-        const account = buildAccount({ organizationList: [acme] });
+        const account = buildAccount({
+            membershipList: [{ organization: acme, role: AccountRole.OrganizationMember }]
+        });
 
         const step = getActiveStep(stateFor(account, { isOnDashboard: false, isOrganizationRequested: true }));
 
@@ -97,7 +107,9 @@ describe('getApplicableSteps', () => {
     });
 
     it('omits the organization step when it is not needed', () => {
-        const account = buildAccount({ organizationList: [acme] });
+        const account = buildAccount({
+            membershipList: [{ organization: acme, role: AccountRole.OrganizationMember }]
+        });
 
         expect(getApplicableSteps(stateFor(account)).map((step) => step.id)).toEqual(['email']);
     });

@@ -63,7 +63,7 @@ jest.mock('@heroui/react', () => ({
             <option value='every'>Every</option>
             <option value='platform:admin'>Platform Admin</option>
             <option value='platform:agent'>Platform Agent</option>
-            <option value='organization:member'>Organization Member</option>
+            <option value='none'>No platform role</option>
             {children}
         </select>
     ),
@@ -82,7 +82,7 @@ function renderForm(role: AccountRole | null = AccountRole.PlatformAgent, accoun
 }
 
 function choose(value: string) {
-    fireEvent.change(screen.getByLabelText('Change role'), { target: { value } });
+    fireEvent.change(screen.getByLabelText('Change platform role'), { target: { value } });
 }
 
 async function click(name: string) {
@@ -144,7 +144,7 @@ describe('AccountRoleForm', () => {
 
     it('asks before taking someone out of the platform staff', async () => {
         renderForm();
-        choose(AccountRole.OrganizationMember);
+        choose('none');
 
         await click('Save Role');
 
@@ -153,13 +153,14 @@ describe('AccountRoleForm', () => {
 
         await click('Yes, Change Role');
 
-        expect(onRoleChange).toHaveBeenCalledWith(AccountRole.OrganizationMember);
+        expect(mockAxios).toHaveBeenCalledWith(expect.objectContaining({ data: { role: null } }));
+        expect(onRoleChange).toHaveBeenCalledWith(null);
         expect(screen.queryByText(/removed from every department/)).toBeNull();
     });
 
     it('puts the role back when the change is cancelled', async () => {
         renderForm();
-        choose(AccountRole.OrganizationMember);
+        choose('none');
         await click('Save Role');
 
         await click('Cancel');

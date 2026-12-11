@@ -2,17 +2,24 @@
  * which load through the API's `/asset/:assetID` links. */
 const apiURL = process.env.NEXT_PUBLIC_API_URL ?? '';
 
+/** Where the browser reaches file storage, the same address as the API's `STORAGE_ENDPOINT` unless that one is private
+ * to the server. The API's `/asset/:assetID` links redirect there, so `img-src` has to allow it too. */
+const storageURL = process.env.NEXT_PUBLIC_STORAGE_URL ?? '';
+
+/** Production allows only the app's own script files. `next dev` also needs inline scripts and `eval`, for hot reloading
+ * and React's error details. */
+const scriptSources = process.env.NODE_ENV === 'development' ? "'self' 'unsafe-eval' 'unsafe-inline'" : "'self'";
+
 const contentSecurityPolicy = [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline'",
-    `img-src 'self' data: ${apiURL}`,
+    `script-src ${scriptSources}`,
+    `img-src 'self' data: ${apiURL} ${storageURL}`,
     `connect-src 'self' ${apiURL}`,
     "style-src 'self' 'unsafe-inline'",
     "frame-ancestors 'self'",
     "object-src 'none'",
     "base-uri 'self'",
-    "form-action 'self'",
-    'upgrade-insecure-requests'
+    "form-action 'self'"
 ].join('; ');
 
 /** @type {import('next').NextConfig} */
@@ -21,6 +28,9 @@ const nextConfig = {
     agentRules: false,
     /** The e2e run sets `NEXT_DIST_DIR` so its dev server never shares a build directory with `start:dev`. */
     distDir: process.env.NEXT_DIST_DIR || '.next',
+    /** Gives each page its own Turbopack runtime file, so no page carries an inline script and `script-src` can be
+     * `'self'`. Next plans to remove this setting. */
+    experimental: { turbopackSharedRuntime: false },
     reactStrictMode: true,
     async headers() {
         return [
@@ -28,7 +38,7 @@ const nextConfig = {
                 source: '/:path*',
                 headers: [
                     {
-                        key: 'Content-Security-Policy-Report-Only',
+                        key: 'Content-Security-Policy',
                         value: contentSecurityPolicy
                     },
                     {

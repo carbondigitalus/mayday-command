@@ -1,8 +1,4 @@
 /* Tailwind Config */
-/* Custom Fonts - Must Be Loaded Before Tailwind */
-@import url('https://fonts.googleapis.com/css2?family=Roboto&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Open+Sans&display=swap');
-
 @import 'tailwindcss';
 
 @theme {
@@ -17,9 +13,9 @@
     --color-greenLightest: color-mix(in srgb, #ffcc00 20%, #ffffff);
     --color-sandLight: #ffffff;
 
-    /* Custom Fonts */
-    --font-opensans: 'Open Sans', sans-serif;
-    --font-roboto: 'Roboto', sans-serif;
+    /* Custom Fonts - pages/_app.tsx loads them and sets the first two to the families it serves */
+    --font-opensans: sans-serif;
+    --font-roboto: sans-serif;
     --font-display: var(--font-opensans);
     --font-body: var(--font-roboto);
 }

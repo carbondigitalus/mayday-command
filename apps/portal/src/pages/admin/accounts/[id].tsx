@@ -8,9 +8,11 @@ import * as React from 'react';
 // Shared Modules
 import { accountRoleDetails } from '@mayday-command/utils/constants/roles.constants';
 import AccountDTO from '@mayday-command/utils/dtos/Account.dto';
+import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
 
 // Custom Modules
 import AccountRoleForm from 'components/molecules/forms/account/role.molecule';
+import MemberRoleButton from 'components/molecules/forms/organization/member-role.molecule';
 import { AdminTemplate } from 'components/templates';
 
 /** The router, for the account ID in the URL. */
@@ -28,7 +30,8 @@ interface PageState {
 }
 
 /** platform:admin-only detail view of a single account — the operational replacement for querying the database
- * directly. Shows the account's role and organizations, can change the role, and can deactivate or reactivate it. */
+ * directly. Shows the account's platform role and organizations, can change that role and the account's role in each
+ * organization, and can deactivate or reactivate it. */
 class AdminAccountDetailPage extends React.Component<PageProps, PageState> {
     constructor(props: PageProps) {
         super(props);
@@ -101,7 +104,8 @@ class AdminAccountDetailPage extends React.Component<PageProps, PageState> {
             withCredentials: true
         })
             .then((res) => {
-                this.setState({ account: res.data.data, isTogglingActive: false });
+                /** The reply has no memberships, so it updates the loaded account rather than replacing it. */
+                this.setState({ account: { ...account, ...res.data.data }, isTogglingActive: false });
             })
             .catch((error) => {
                 this.setState({
@@ -111,6 +115,19 @@ class AdminAccountDetailPage extends React.Component<PageProps, PageState> {
                 });
                 console.log('Error Received:\n', error);
             });
+    }
+
+    /** Shows the account's new role in the organization with `organizationID`. */
+    private handleMemberRoleChange(organizationID: string, role: AccountRole) {
+        this.setState(({ account }) => ({
+            account: account && {
+                ...account,
+                membershipList: account.membershipList?.map((membership) =>
+                    membership.organization?.id === organizationID ? { ...membership, role } : membership
+                )
+            },
+            isError: false
+        }));
     }
 
     render() {
@@ -157,8 +174,8 @@ class AdminAccountDetailPage extends React.Component<PageProps, PageState> {
 
                             <div className='flex flex-wrap gap-4 mb-8'>
                                 <div className='bg-safetyYellow min-w-48 p-4 rounded-2xl text-black'>
-                                    <p className='font-bold text-sm uppercase'>Role</p>
-                                    <p>{account.role ? accountRoleDetails[account.role].label : 'No role'}</p>
+                                    <p className='font-bold text-sm uppercase'>Platform Role</p>
+                                    <p>{account.role ? accountRoleDetails[account.role].label : 'No platform role'}</p>
                                 </div>
                                 <div className='bg-safetyYellow min-w-48 p-4 rounded-2xl text-black'>
                                     <p className='font-bold text-sm uppercase'>Account Status</p>
@@ -179,20 +196,41 @@ class AdminAccountDetailPage extends React.Component<PageProps, PageState> {
                                 Organizations
                             </h3>
 
-                            {(account.organizationList ?? []).length === 0 && (
+                            {(account.membershipList ?? []).length === 0 && (
                                 <p>This account does not belong to any organizations.</p>
                             )}
 
-                            {(account.organizationList ?? []).length > 0 && (
+                            {(account.membershipList ?? []).length > 0 && (
                                 <div className='flex flex-col gap-4'>
-                                    {(account.organizationList ?? []).map((organization) => (
-                                        <div
-                                            key={organization.id}
-                                            className='bg-black border-l-8 border-safetyYellow rounded-lg p-4'
-                                        >
-                                            <p className='font-bold text-safetyYellow'>{organization.name}</p>
-                                        </div>
-                                    ))}
+                                    {(account.membershipList ?? []).map(
+                                        ({ organization, role }) =>
+                                            organization?.id && (
+                                                <div
+                                                    key={organization.id}
+                                                    className='bg-black border-l-8 border-safetyYellow rounded-lg flex gap-4 items-center justify-between p-4'
+                                                >
+                                                    <div>
+                                                        <p className='font-bold text-safetyYellow'>
+                                                            {organization.name}
+                                                        </p>
+                                                        <p className='text-sm text-white'>
+                                                            {accountRoleDetails[role].label}
+                                                        </p>
+                                                    </div>
+                                                    <MemberRoleButton
+                                                        accountID={this.accountID}
+                                                        onError={(errorMessage) =>
+                                                            this.setState({ errorMessage, isError: true })
+                                                        }
+                                                        onRoleChange={(nextRole) =>
+                                                            this.handleMemberRoleChange(organization.id, nextRole)
+                                                        }
+                                                        organizationID={organization.id}
+                                                        role={role}
+                                                    />
+                                                </div>
+                                            )
+                                    )}
                                 </div>
                             )}
                         </>

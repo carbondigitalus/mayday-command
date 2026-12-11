@@ -5,6 +5,7 @@
     "type": "module",
     "scripts": {
         "build": "next build",
+        "postbuild": "gulp --gulpfile ../../gulpfile.cjs portal:inline-scripts",
         "format": "prettier --write \"src/**/*.{ts,tsx}\" \"tests/**/*.{ts,tsx}\"",
         "lint": "eslint --fix",
         "start:dev": "NODE_ENV=development next dev --port 3000",

@@ -37,9 +37,9 @@ jest.mock('components/templates', () => ({
 }));
 
 /** The signed-in account's memberships: one organization with an uploaded logo, one without. */
-const organizationList = [
-    { id: 'org-1', name: 'Acme Org', logo: { id: 'asset-1', fileName: 'acme.png' } },
-    { id: 'org-2', name: 'Beta Org', logo: null }
+const membershipList = [
+    { organization: { id: 'org-1', name: 'Acme Org', logo: { id: 'asset-1', fileName: 'acme.png' } } },
+    { organization: { id: 'org-2', name: 'Beta Org', logo: null } }
 ];
 
 describe('OrganizationArchivePage', () => {
@@ -50,7 +50,7 @@ describe('OrganizationArchivePage', () => {
     it('renders the portal template with the Organizations title', () => {
         const openCreateOrganizationModal = jest.fn();
         render(
-            <AccountContext.Provider value={{ organizationList: [] } as any}>
+            <AccountContext.Provider value={{ membershipList: [] } as any}>
                 <OrganizationContext.Provider
                     value={{
                         organization: null,
@@ -71,7 +71,7 @@ describe('OrganizationArchivePage', () => {
 
     it('renders a card for each accessible organization', () => {
         render(
-            <AccountContext.Provider value={{ organizationList } as any}>
+            <AccountContext.Provider value={{ membershipList } as any}>
                 <OrganizationContext.Provider
                     value={{
                         organization: null,
@@ -99,7 +99,7 @@ describe('OrganizationArchivePage', () => {
         process.env.NEXT_PUBLIC_API_URL = 'https://api.example.test';
 
         render(
-            <AccountContext.Provider value={{ organizationList } as any}>
+            <AccountContext.Provider value={{ membershipList } as any}>
                 <OrganizationContext.Provider
                     value={{
                         organization: null,

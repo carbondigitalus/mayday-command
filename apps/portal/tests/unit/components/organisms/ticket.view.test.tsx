@@ -242,4 +242,14 @@ describe('TicketView', () => {
 
         expect(await screen.findByRole('heading', { name: '#42 Printer offline' })).toBeTruthy();
     });
+
+    it('leaves out the reply box when a customer’s organization is deactivated', async () => {
+        mockAxios.mockResolvedValue({
+            data: { data: { ...ticket, organization: { id: 'o', isActive: false, name: 'Acme' } } }
+        });
+        render(<TicketView ticketID='ticket-1' />);
+
+        expect(await screen.findByText('This organization is deactivated, so this ticket is read only.')).toBeTruthy();
+        expect(screen.queryByRole('button', { name: 'reply form for ticket-1' })).toBeNull();
+    });
 });
