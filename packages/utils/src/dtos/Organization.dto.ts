@@ -3,10 +3,10 @@ import { IsBoolean, IsNotEmpty, IsString } from 'class-validator';
 import 'reflect-metadata';
 
 // Custom Modules
-import Account from './Account.dto';
 import Asset from './Asset.dto';
+import Membership from './Membership.dto';
 
-/** A customer organization. Accounts belong to it through their {@link Account.organizationList}. */
+/** A customer organization. Accounts belong to it through a {@link Membership}. */
 export default class Organization {
     @IsNotEmpty()
     id?: string;
@@ -24,6 +24,6 @@ export default class Organization {
     createdOn?: Date;
     updatedOn?: Date;
 
-    /** Every {@link Account} that belongs to this organization. */
-    accountList?: Account[];
+    /** Every membership of this organization. */
+    membershipList?: Membership[];
 }

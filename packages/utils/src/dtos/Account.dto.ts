@@ -3,7 +3,7 @@ import { IsBoolean, IsDate, IsEmail, IsEnum, IsNotEmpty, IsString } from 'class-
 import 'reflect-metadata';
 
 // Custom Modules
-import Organization from './Organization.dto';
+import Membership from './Membership.dto';
 import AccountRole from '../enums/AccountRole.enum';
 import AccountVerifications from '../interfaces/AccountVerifications.interface';
 
@@ -24,7 +24,7 @@ export default class Account {
     @IsBoolean()
     isActive: boolean;
 
-    /** The account's one role. Null until an invitation, an admin or first-admin setup gives it one. */
+    /** The account's platform role. Null for customers, whose roles are on their memberships. */
     @IsEnum(AccountRole)
     role?: AccountRole | null;
 
@@ -46,6 +46,6 @@ export default class Account {
     createdOn?: Date;
     updatedOn?: Date;
 
-    /** Every {@link Organization} this account belongs to. */
-    organizationList?: Organization[];
+    /** The account's place in each organization it belongs to, with its role there. */
+    membershipList?: Membership[];
 }

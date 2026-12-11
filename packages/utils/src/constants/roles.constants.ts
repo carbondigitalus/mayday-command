@@ -5,6 +5,9 @@ import AccountRole from '../enums/AccountRole.enum';
  * without being a member. */
 export const platformRoles: AccountRole[] = [AccountRole.PlatformAdmin, AccountRole.PlatformAgent];
 
+/** Roles held within one customer organization. A role in one organization gives nothing in another. */
+export const organizationRoles: AccountRole[] = [AccountRole.OrganizationAdmin, AccountRole.OrganizationMember];
+
 /** Roles that manage a customer organization: its own organization admins (who must belong to it) and platform
  * staff (who reach every organization). */
 export const organizationManagerRoles: AccountRole[] = [AccountRole.OrganizationAdmin, ...platformRoles];
