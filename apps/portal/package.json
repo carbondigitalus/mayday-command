@@ -10,6 +10,7 @@
         "lint": "eslint --fix",
         "start:dev": "NODE_ENV=development next dev --port 3000",
         "start:prod": "NODE_ENV=production next start",
+        "test:a11y": "jest --config jest.a11y.config.js",
         "test:e2e": "jest --config jest.e2e.config.js",
         "test:integration": "jest --config jest.integration.config.js",
         "test:unit": "jest --coverage --config jest.config.ts",
@@ -17,6 +18,7 @@
         "typecheck": "tsc --noEmit"
     },
     "devDependencies": {
+        "@mayday-command/a11y-testing": "file:../../packages/a11y-testing",
         "@mayday-command/eslint-config": "file:../../packages/eslint-config",
         "@mayday-command/jest-config": "file:../../packages/jest-config",
         "@mayday-command/prettier-config": "file:../../packages/prettier-config",

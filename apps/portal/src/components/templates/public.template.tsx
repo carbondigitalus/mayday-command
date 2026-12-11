@@ -23,7 +23,7 @@ export default class PublicTemplate extends React.Component<PageProps> {
 
     render() {
         return (
-            <div className='bg-safetyYellow flex items-center justify-center min-h-dvh'>
+            <main className='bg-safetyYellow flex items-center justify-center min-h-dvh'>
                 <div className='px-4 py-8 w-full sm:py-12'>
                     <Card className='bg-black mx-auto p-2 shadow-2xl w-full max-w-xl sm:p-5'>
                         <CardHeader className='flex flex-col gap-3'>
@@ -60,7 +60,7 @@ export default class PublicTemplate extends React.Component<PageProps> {
                         </CardFooter>
                     </Card>
                 </div>
-            </div>
+            </main>
         );
     }
 }
