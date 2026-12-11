@@ -1,0 +1,40 @@
+{
+    "name": "@mayday-command/a11y-testing",
+    "version": "0.0.0",
+    "private": true,
+    "license": "UNLICENSED",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "require": "./dist/index.js",
+            "import": "./dist/index.js",
+            "default": "./dist/index.js"
+        },
+        "./*": {
+            "types": "./dist/*.d.ts",
+            "require": "./dist/*.js",
+            "import": "./dist/*.js",
+            "default": "./dist/*.js"
+        }
+    },
+    "scripts": {
+        "build": "tsc -b -v",
+        "test:unit": "jest --coverage --config jest.config.ts",
+        "test:watch": "jest --coverage --watch --config jest.config.ts",
+        "typecheck": "tsc --noEmit"
+    },
+    "devDependencies": {
+        "@axe-core/webdriverjs": "^4.14.1",
+        "@mayday-command/jest-config": "*",
+        "@mayday-command/typescript-config": "*",
+        "@types/jest": "^30.0.0",
+        "@types/selenium-webdriver": "^4.35.7",
+        "axe-core": "^4.14.1",
+        "jest": "^30.1.3",
+        "selenium-webdriver": "^4.54.0",
+        "ts-jest": "^29.4.4",
+        "typescript": "^5.9.2"
+    }
+}
