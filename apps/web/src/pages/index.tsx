@@ -5,6 +5,7 @@ import { generateNextSeo } from 'next-seo/pages';
 import React from 'react';
 
 // Custom Modules
+import ExternalLinkNotice from '@/components/atoms/external-link-notice';
 import GlobalPageWrapper from '@/components/templates/global.template';
 
 export default class HomePage extends React.Component {
@@ -52,12 +53,16 @@ export default class HomePage extends React.Component {
                         title: 'Mayday Command | Open-Source Help Desk Software'
                     })}
                 </Head>
-                <main className='bg-white w-full'>
+                <div className='bg-white w-full'>
                     <section id='hero' className='bg-center bg-cover bg-no-repeat home-hero min-h-160 relative'>
                         <div className='absolute inset-0 bg-black/70' />
                         <div className='max-w-7xl mx-auto px-4 py-20 relative'>
                             <div className='mr-auto pt-12 w-full lg:w-2/3'>
-                                <div className='flex flex-col-reverse'>
+                                <div className='flex flex-col'>
+                                    <p className='font-bold mb-2 text-white uppercase'>
+                                        Open-source help desk for teams that run their own stack
+                                    </p>
+
                                     <h1 className='font-black font-quatro leading-none mb-8 text-3xl sm:text-5xl lg:text-6xl xl:text-7xl uppercase'>
                                         <span className='flex flex-wrap text-white'>
                                             Shared&nbsp;<span className='block text-safetyYellow'>Inbox.</span>
@@ -69,9 +74,6 @@ export default class HomePage extends React.Component {
                                             Full&nbsp;<span className='block text-safetyYellow'>History.</span>
                                         </span>
                                     </h1>
-                                    <p className='font-bold mb-2 text-white uppercase'>
-                                        Open-source help desk for teams that run their own stack
-                                    </p>
                                 </div>
                                 <p className='leading-loose max-w-xl mb-10 text-white'>
                                     A customer sends a Mayday. Your team picks it up, sees the full conversation, and
@@ -88,6 +90,7 @@ export default class HomePage extends React.Component {
                                         size='lg'
                                     >
                                         View on GitHub
+                                        <ExternalLinkNotice />
                                     </Button>
                                     <Button
                                         as={Link}
@@ -98,6 +101,7 @@ export default class HomePage extends React.Component {
                                         size='lg'
                                     >
                                         See the Roadmap
+                                        <ExternalLinkNotice />
                                     </Button>
                                 </div>
                             </div>
@@ -111,28 +115,28 @@ export default class HomePage extends React.Component {
                             >
                                 <div className='absolute bg-linear-to-b from-transparent inset-0 to-black/95 via-transparent' />
                                 <div className='absolute bottom-0 left-0 p-8 right-0'>
-                                    <div className='flex flex-col-reverse'>
+                                    <div className='flex flex-col'>
+                                        <p className='font-bold mb-4 text-white text-sm tracking-widest uppercase'>
+                                            Built for support teams
+                                        </p>
+
                                         <h2 className='font-extrabold leading-none text-4xl md:text-5xl text-white uppercase'>
                                             Every Mayday.
                                             <br />
                                             Answered.
                                         </h2>
-                                        <p className='font-bold mb-4 text-white text-sm tracking-widest uppercase'>
-                                            Built for support teams
-                                        </p>
                                     </div>
                                 </div>
                             </div>
                             <div className='flex flex-col justify-center lg:p-12 py-8'>
-                                <div className='flex flex-col-reverse'>
+                                <div className='flex flex-col'>
+                                    <p className='font-bold mb-4 text-black tracking-widest uppercase'>How it works</p>
+
                                     <h2 className='font-extrabold leading-none mb-6 text-4xl md:text-6xl text-black uppercase'>
                                         From first message.
                                         <br />
                                         To last reply.
                                     </h2>
-                                    <h3 className='font-bold mb-4 text-black tracking-widest uppercase'>
-                                        How it works
-                                    </h3>
                                 </div>
                                 <p className='leading-loose mb-8 text-black'>
                                     Mayday Command is built around the everyday support workflow. Every request follows
@@ -163,6 +167,7 @@ export default class HomePage extends React.Component {
                                         size='lg'
                                     >
                                         Follow on GitHub
+                                        <ExternalLinkNotice />
                                     </Button>
                                 </div>
                             </div>
@@ -171,7 +176,11 @@ export default class HomePage extends React.Component {
                     <section id='self-hosting' className='font-display py-20'>
                         <div className='grid grid-cols-1 lg:grid-cols-2 max-w-7xl mx-auto overflow-hidden px-4'>
                             <div className='flex flex-col justify-center lg:p-12 py-8'>
-                                <div className='flex flex-col-reverse'>
+                                <div className='flex flex-col'>
+                                    <p className='font-bold mb-4 text-black tracking-widest uppercase'>
+                                        Self-hosted and open source
+                                    </p>
+
                                     <h2 className='font-extrabold leading-none mb-6 text-4xl md:text-6xl text-black uppercase'>
                                         Your servers.
                                         <br />
@@ -179,9 +188,6 @@ export default class HomePage extends React.Component {
                                         <br />
                                         Your upgrades.
                                     </h2>
-                                    <p className='font-bold mb-4 text-black tracking-widest uppercase'>
-                                        Self-hosted and open source
-                                    </p>
                                 </div>
                                 <h3 className='font-bold leading-relaxed mb-4 text-black text-xl'>
                                     Self-hosters need readable source, documented configuration, and upgrades they can
@@ -203,6 +209,7 @@ export default class HomePage extends React.Component {
                                         size='lg'
                                     >
                                         Read the License
+                                        <ExternalLinkNotice />
                                     </Button>
                                 </div>
                             </div>
@@ -212,15 +219,16 @@ export default class HomePage extends React.Component {
                             >
                                 <div className='absolute bg-linear-to-b from-transparent inset-0 to-black/95 via-black/30' />
                                 <div className='absolute bottom-0 left-0 p-8 right-0'>
-                                    <div className='flex flex-col-reverse'>
+                                    <div className='flex flex-col'>
+                                        <p className='font-bold mb-4 text-white tracking-widest uppercase'>
+                                            Readable source. Reviewable upgrades.
+                                        </p>
+
                                         <h2 className='font-extrabold leading-none text-4xl md:text-5xl text-white uppercase'>
                                             Run your
                                             <br />
                                             own stack.
                                         </h2>
-                                        <p className='font-bold mb-4 text-white tracking-widest uppercase'>
-                                            Readable source. Reviewable upgrades.
-                                        </p>
                                     </div>
                                 </div>
                             </div>
@@ -259,7 +267,14 @@ export default class HomePage extends React.Component {
                                 </div>
                             </div>
                             <div>
-                                <div className='flex flex-col-reverse'>
+                                <div className='flex flex-col'>
+                                    <span className='bg-black font-bold mb-4 px-3 py-1 rounded-md self-start text-white text-sm tracking-widest uppercase'>
+                                        In development
+                                    </span>
+                                    <p className='font-bold mb-4 text-black tracking-widest uppercase'>
+                                        First release roadmap
+                                    </p>
+
                                     <h2 className='font-extrabold leading-none mb-6 text-4xl md:text-6xl text-black uppercase'>
                                         Built in the open.
                                         <br />
@@ -267,12 +282,6 @@ export default class HomePage extends React.Component {
                                         <br />
                                         support teams.
                                     </h2>
-                                    <span className='bg-black font-bold mb-4 px-3 py-1 rounded-md self-start text-white text-sm tracking-widest uppercase'>
-                                        In development
-                                    </span>
-                                    <p className='font-bold mb-4 text-black tracking-widest uppercase'>
-                                        First release roadmap
-                                    </p>
                                 </div>
                                 <p className='leading-loose mb-6 text-black'>
                                     Mayday Command is in early development. The first release focuses on the everyday
@@ -302,6 +311,7 @@ export default class HomePage extends React.Component {
                                         size='lg'
                                     >
                                         See the Roadmap
+                                        <ExternalLinkNotice />
                                     </Button>
                                     <Button
                                         as={Link}
@@ -312,12 +322,13 @@ export default class HomePage extends React.Component {
                                         size='lg'
                                     >
                                         Propose a Feature
+                                        <ExternalLinkNotice />
                                     </Button>
                                 </div>
                             </div>
                         </div>
                     </section>
-                </main>
+                </div>
             </GlobalPageWrapper>
         );
     }

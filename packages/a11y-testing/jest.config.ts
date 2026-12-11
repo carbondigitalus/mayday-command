@@ -4,7 +4,7 @@ import type { Config } from '@jest/types';
 // Shared Modules
 import { nestJestConfig } from '@mayday-command/jest-config/nest';
 
-/** `browser.ts` and `scan.ts` only start Chrome and hand it to axe, so they are run by the apps' accessibility tests
+/** `browser.ts`, `keyboard.ts` and `scan.ts` only drive Chrome, so they are run by the apps' accessibility tests
  * and left out of coverage here. */
 const config: Config.InitialOptions = {
     ...nestJestConfig,
@@ -17,6 +17,7 @@ const config: Config.InitialOptions = {
         '/dist/',
         'browser\\.ts$',
         'index\\.ts$',
+        'keyboard\\.ts$',
         'scan\\.ts$',
         '\\.d\\.ts$'
     ],
