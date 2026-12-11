@@ -7,7 +7,7 @@ import TicketStatus from '@mayday-command/utils/enums/TicketStatus.enum';
 import { giveRole, RegisteredAccount, setupAdminAccount, signedInCustomer, testPassword } from './support/accounts';
 import createIntegrationApp, { IntegrationApp } from './support/app';
 import Client from './support/client';
-import { createOrganization } from './support/organizations';
+import { addMember, createOrganization } from './support/organizations';
 import { createTicket, readTicket } from './support/tickets';
 
 /** An ID nothing has. */
@@ -35,6 +35,16 @@ describe('departments and tags', () => {
         const organizationID = await createOrganization(admin, 'Acme');
 
         return { admin, adminAccount, organizationID };
+    }
+
+    /** A verified customer who is a member of an organization `admin` creates for it, with its signed-in client. */
+    async function asMember(admin: Client, email: string) {
+        const { account, client } = await signedInCustomer(harness, email);
+        const organizationID = await createOrganization(admin, `Organization of ${email}`);
+
+        await addMember(harness, account.id, organizationID, AccountRole.OrganizationMember);
+
+        return { account, client };
     }
 
     /** A verified account that `admin` has given `role`, with a client signed in as it afterward. */
@@ -90,7 +100,7 @@ describe('departments and tags', () => {
         const { admin } = await scene();
         const agent = await withRole(admin, 'agent@example.com', AccountRole.PlatformAgent);
         const idle = await withRole(admin, 'idle@example.com', AccountRole.PlatformAgent);
-        const member = await withRole(admin, 'member@example.com', AccountRole.OrganizationMember);
+        const member = await asMember(admin, 'member@example.com');
         const alpha = await createDepartment(admin, 'alpha', 'Alpha');
         const beta = await createDepartment(admin, 'beta', 'Beta');
 
@@ -299,7 +309,7 @@ describe('departments and tags', () => {
     it('H8. keeps department changes to the admin, tags to staff, and everything here from customers', async () => {
         const { admin } = await scene();
         const agent = await withRole(admin, 'agent@example.com', AccountRole.PlatformAgent);
-        const customer = await withRole(admin, 'customer@example.com', AccountRole.OrganizationMember);
+        const customer = await asMember(admin, 'customer@example.com');
         const departmentID = await createDepartment(admin, 'support', 'Support');
         const tag = await admin.post('/tag', { label: 'Keep', slug: 'keep' });
         const tagID = tag.body.data.id;

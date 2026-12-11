@@ -9,5 +9,5 @@ import Organization from 'src/database/organization.entity';
  * only through the logo upload. The dates are set by the database, and members change only through the member
  * routes, so none of those fields is accepted or documented here. */
 export default class OrganizationUpdateDTO extends PartialType(
-    OmitType(Organization, ['accountList', 'createdOn', 'id', 'isActive', 'logo', 'updatedOn'])
+    OmitType(Organization, ['membershipList', 'createdOn', 'id', 'isActive', 'logo', 'updatedOn'])
 ) {}

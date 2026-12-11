@@ -5,6 +5,7 @@ import { join } from 'path';
 import { LogLevel } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
+import { config as checkEnvironment } from 'dotenv-safe';
 
 // Custom Modules
 import configureDocs from './app.docs';
@@ -17,6 +18,10 @@ const logLevels: LogLevel[] =
     process.env.NODE_ENV === 'production' ? ['error', 'warn', 'log'] : ['error', 'warn', 'log', 'debug', 'verbose'];
 
 async function bootstrap() {
+    /** Stops the API, naming every variable, when one that `.env.example` lists is missing from the environment. The
+     * environment file is optional, since a host such as Railway sets the variables itself. An empty value counts as
+     * set, because some variables are blank on purpose, such as a password for a local service. */
+    checkEnvironment({ allowEmptyValues: true, example: '.env.example', path: `.env.${process.env.NODE_ENV}` });
     const app = await NestFactory.create<NestExpressApplication>(AppModule, { logger: logLevels });
     app.setBaseViewsDir(join(__dirname, '..', 'views'));
     app.setViewEngine('pug');

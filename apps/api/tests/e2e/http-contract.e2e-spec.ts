@@ -14,6 +14,7 @@ import AssetsController from 'src/assets/assets.controller';
 import AssetsService from 'src/assets/assets.service';
 import configureApp from 'src/app.setup';
 import Account from 'src/database/account.entity';
+import Membership from 'src/database/membership.entity';
 import DepartmentController from 'src/department/department.controller';
 import DepartmentService from 'src/department/department.service';
 import LoggerService from 'src/logger/logger.service';
@@ -55,6 +56,8 @@ class ProbeController {
     }
 }
 
+process.env.PORTAL_URL = 'https://portal.example.com';
+
 const accessSecret = 'e2e-access-secret';
 const cookieName = 'mayday-command-session';
 
@@ -93,7 +96,6 @@ const accounts: Record<string, Partial<Account>> = {
         id: 'acc-m',
         email: 'member@example.com',
         isActive: true,
-        role: AccountRole.OrganizationMember,
         verifications: verifiedEmail
     },
     'unverified@example.com': { id: 'acc-u', email: 'unverified@example.com', isActive: true, verifications: null },
@@ -188,6 +190,14 @@ describe('API HTTP contract (e2e)', () => {
                 { provide: TagService, useValue: tagService },
                 { provide: TicketService, useValue: ticketService },
                 { provide: VerificationService, useValue: verificationService },
+                {
+                    provide: getRepositoryToken(Membership),
+                    /** `member@example.com` belongs to an organization; no one else here does. */
+                    useValue: {
+                        exists: async ({ where }: { where: { account: { id: string } } }) =>
+                            where.account.id === accounts['member@example.com'].id
+                    }
+                },
                 {
                     provide: getRepositoryToken(Account),
                     useValue: {
@@ -647,6 +657,7 @@ describe('API HTTP contract (e2e)', () => {
                 .expect(302);
 
             expect(response.headers.location).toBe('https://signed.example/assets/abc');
+            expect(response.headers['cross-origin-resource-policy']).toBe('cross-origin');
             expect(response.headers['cache-control']).toBe('private, no-store');
         });
 

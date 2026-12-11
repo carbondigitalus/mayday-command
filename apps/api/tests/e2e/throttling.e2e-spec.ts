@@ -12,6 +12,8 @@ import LoggerService from 'src/logger/logger.service';
 import MFAController from 'src/mfa/mfa.controller';
 import MFAService from 'src/mfa/mfa.service';
 
+process.env.PORTAL_URL = 'https://portal.example.com';
+
 describe('Rate limiting (e2e)', () => {
     let app: INestApplication;
     let mfaService: { resend: jest.Mock };

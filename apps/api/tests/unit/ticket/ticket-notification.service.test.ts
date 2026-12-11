@@ -243,6 +243,18 @@ describe('TicketNotificationService', () => {
         });
     });
 
+    describe('a requester who can no longer see the ticket', () => {
+        const hidden = { ...unassigned, requester: null };
+
+        it('is sent no receipt, reply or status email', async () => {
+            await service.created(hidden, agent);
+            await service.replied(hidden, agent, false);
+            await service.statusChanged(hidden, TicketStatus.Closed, agent);
+
+            expect(emailService.queue).not.toHaveBeenCalled();
+        });
+    });
+
     describe('when the queue fails', () => {
         it('logs the failure and carries on, so the saved change is not undone', async () => {
             const error = new Error('redis down');

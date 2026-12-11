@@ -429,7 +429,7 @@
         },
         "/account/admin/{accountID}/role": {
             "patch": {
-                "description": "`PATCH /account/admin/:accountID/role`: sets an account's role. platform:admin only. The last platform admin\ncan't be changed to another role. An account that stops being platform staff leaves its departments and\nactive tickets.",
+                "description": "`PATCH /account/admin/:accountID/role`: sets or removes an account's platform role. platform:admin only. The\nlast platform admin can't be changed. An account that stops being platform staff leaves its departments and\nactive tickets.",
                 "operationId": "AccountController_accountAdminChangeRole",
                 "parameters": [
                     {
@@ -453,7 +453,7 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "The account's ID and its new role.",
+                        "description": "The account's ID and its new platform role.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -466,11 +466,11 @@
                                                 },
                                                 "role": {
                                                     "enum": [
-                                                        "organization:admin",
-                                                        "organization:member",
                                                         "platform:admin",
-                                                        "platform:agent"
+                                                        "platform:agent",
+                                                        null
                                                     ],
+                                                    "nullable": true,
                                                     "type": "string"
                                                 }
                                             },
@@ -1640,7 +1640,7 @@
         },
         "/asset/{assetID}": {
             "get": {
-                "description": "`GET /asset/:assetID`: redirects to a short-lived signed link for the file, when the signed-in account may see\nit; otherwise 404. Works as an `<img>` or download URL. The redirect is marked not to be cached, since the signed\nlink it points to expires in minutes.",
+                "description": "`GET /asset/:assetID`: redirects to a short-lived signed link for the file, when the signed-in account may see\nit; otherwise 404. Works as an `<img>` or download URL. The redirect is marked not to be cached, since the signed\nlink it points to expires in minutes. The portal, on another origin, embeds this route in `<img>`, so it opts out of\nthe app-wide `same-origin` resource policy.",
                 "operationId": "AssetsController_assetReadOne",
                 "parameters": [
                     {
@@ -3266,9 +3266,135 @@
                 ]
             }
         },
+        "/organization/{organizationID}/member/{accountID}": {
+            "patch": {
+                "description": "`PATCH /organization/:organizationID/member/:accountID`: sets a member's role in this organization, including\nan organization admin demoting themselves, but never the last admin. organization:admin of it, or a platform\nadmin.",
+                "operationId": "OrganizationController_organizationChangeMemberRole",
+                "parameters": [
+                    {
+                        "name": "organizationID",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "accountID",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OrganizationRoleChangeDTO"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The member's ID and their role in this organization.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "data": {
+                                            "properties": {
+                                                "id": {
+                                                    "format": "uuid",
+                                                    "type": "string"
+                                                },
+                                                "role": {
+                                                    "enum": [
+                                                        "organization:admin",
+                                                        "organization:member"
+                                                    ],
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "id",
+                                                "role"
+                                            ],
+                                            "type": "object"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "cookie": []
+                    }
+                ],
+                "summary": "",
+                "tags": [
+                    "Organization"
+                ]
+            },
+            "delete": {
+                "description": "`DELETE /organization/:organizationID/member/:accountID`: removes a member, including an organization admin\nremoving themselves, but never the organization's last admin. organization:admin of it, or a platform admin or\nagent.",
+                "operationId": "OrganizationController_organizationRemoveMember",
+                "parameters": [
+                    {
+                        "name": "organizationID",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "accountID",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The member is removed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "data": {}
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "cookie": []
+                    }
+                ],
+                "summary": "",
+                "tags": [
+                    "Organization"
+                ]
+            }
+        },
         "/organization": {
             "post": {
-                "description": "`POST /organization`: creates an organization. Any signed-in account; a platform admin or agent doesn't join\nit, and anyone else joins it, becoming organization:admin if they have no role yet.",
+                "description": "`POST /organization`: creates an organization. Any signed-in account; a platform admin or agent doesn't join\nit, and anyone else joins it as its organization:admin.",
                 "operationId": "OrganizationController_organizationCreateOne",
                 "parameters": [],
                 "requestBody": {
@@ -3554,54 +3680,6 @@
                                     "required": [
                                         "data"
                                     ],
-                                    "type": "object"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "cookie": []
-                    }
-                ],
-                "summary": "",
-                "tags": [
-                    "Organization"
-                ]
-            }
-        },
-        "/organization/{organizationID}/member/{accountID}": {
-            "delete": {
-                "description": "`DELETE /organization/:organizationID/member/:accountID`: removes a member, including an organization admin\nremoving themselves, but never the organization's last admin. organization:admin of it, or a platform admin or\nagent.",
-                "operationId": "OrganizationController_organizationRemoveMember",
-                "parameters": [
-                    {
-                        "name": "organizationID",
-                        "required": true,
-                        "in": "path",
-                        "schema": {
-                            "type": "string"
-                        }
-                    },
-                    {
-                        "name": "accountID",
-                        "required": true,
-                        "in": "path",
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "The member is removed.",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "properties": {
-                                        "data": {}
-                                    },
                                     "type": "object"
                                 }
                             }
@@ -3992,7 +4070,7 @@
                     },
                     "role": {
                         "nullable": true,
-                        "description": "The account's one role. Null until an invitation, an admin or first-admin setup gives it one; an account with\nno role can sign in but reaches no role-protected route.",
+                        "description": "The account's platform role. Null for customers, whose roles are on their memberships. An account with neither\ncan sign in but reaches no role-protected route.",
                         "enum": [
                             "organization:admin",
                             "organization:member",
@@ -4032,11 +4110,11 @@
                         "type": "string",
                         "description": "Timestamp the account was last updated."
                     },
-                    "organizationList": {
-                        "description": "Every customer {@link Organization} this account belongs to. Stored in a join table, not a column here.",
+                    "membershipList": {
+                        "description": "The account's place in each customer organization it belongs to, with its role there.",
                         "type": "array",
                         "items": {
-                            "$ref": "#/components/schemas/Organization"
+                            "$ref": "#/components/schemas/Membership"
                         }
                     }
                 },
@@ -4128,11 +4206,11 @@
                         "type": "string",
                         "description": "Timestamp the organization was last updated."
                     },
-                    "accountList": {
-                        "description": "Every {@link Account} that belongs to this organization. The join table is owned by `Account`.",
+                    "membershipList": {
+                        "description": "Every membership of this organization.",
                         "type": "array",
                         "items": {
-                            "$ref": "#/components/schemas/Account"
+                            "$ref": "#/components/schemas/Membership"
                         }
                     }
                 },
@@ -4144,17 +4222,70 @@
                     "updatedOn"
                 ]
             },
-            "AccountRoleChangeDTO": {
+            "Membership": {
                 "type": "object",
                 "properties": {
+                    "id": {
+                        "type": "string",
+                        "description": "Primary key."
+                    },
+                    "account": {
+                        "description": "The member. Column saved in db will be `accountId`.",
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/Account"
+                            }
+                        ]
+                    },
+                    "organization": {
+                        "description": "The organization they belong to. Column saved in db will be `organizationId`.",
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/Organization"
+                            }
+                        ]
+                    },
                     "role": {
                         "type": "string",
-                        "description": "The account's new role.",
+                        "description": "The member's role in this organization: always one of {@link organizationRoles}.",
                         "enum": [
                             "organization:admin",
                             "organization:member",
                             "platform:admin",
                             "platform:agent"
+                        ]
+                    },
+                    "createdOn": {
+                        "format": "date-time",
+                        "type": "string",
+                        "description": "Timestamp the account joined the organization."
+                    },
+                    "updatedOn": {
+                        "format": "date-time",
+                        "type": "string",
+                        "description": "Timestamp the membership was last updated."
+                    }
+                },
+                "required": [
+                    "id",
+                    "account",
+                    "organization",
+                    "role",
+                    "createdOn",
+                    "updatedOn"
+                ]
+            },
+            "AccountRoleChangeDTO": {
+                "type": "object",
+                "properties": {
+                    "role": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "The account's new platform role, or `null` to remove it.",
+                        "enum": [
+                            "platform:admin",
+                            "platform:agent",
+                            null
                         ]
                     }
                 },
@@ -5012,6 +5143,22 @@
                 },
                 "required": [
                     "invitedEmail",
+                    "role"
+                ]
+            },
+            "OrganizationRoleChangeDTO": {
+                "type": "object",
+                "properties": {
+                    "role": {
+                        "type": "string",
+                        "description": "The member's new role in this organization.",
+                        "enum": [
+                            "organization:admin",
+                            "organization:member"
+                        ]
+                    }
+                },
+                "required": [
                     "role"
                 ]
             },

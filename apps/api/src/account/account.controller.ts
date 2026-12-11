@@ -24,6 +24,7 @@ import {
 import { Response as ExpressResponse } from 'express';
 
 // Shared Modules
+import { platformRoles } from '@mayday-command/utils/constants/roles.constants';
 import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
 
 // Custom Modules
@@ -171,16 +172,16 @@ export default class AccountController {
         return this.accountService.deactivate({ id: accountID }, admin.id);
     }
 
-    /** `PATCH /account/admin/:accountID/role`: sets an account's role. platform:admin only. The last platform admin
-     * can't be changed to another role. An account that stops being platform staff leaves its departments and
+    /** `PATCH /account/admin/:accountID/role`: sets or removes an account's platform role. platform:admin only. The
+     * last platform admin can't be changed. An account that stops being platform staff leaves its departments and
      * active tickets. */
     @ApiCookieAuth()
     @ApiOkResponse({
-        description: "The account's ID and its new role.",
+        description: "The account's ID and its new platform role.",
         schema: {
             properties: {
                 id: { format: 'uuid', type: 'string' },
-                role: { enum: Object.values(AccountRole), type: 'string' }
+                role: { enum: [...platformRoles, null], nullable: true, type: 'string' }
             },
             required: ['id', 'role'],
             type: 'object'

@@ -108,7 +108,7 @@ describe('accounts and roles', () => {
         const detail = await admin.get(`/account/admin/${alice.id}`);
 
         expect(detail.status).toBe(200);
-        expect(detail.body.data).toMatchObject({ email: alice.email, id: alice.id, organizationList: [] });
+        expect(detail.body.data).toMatchObject({ email: alice.email, id: alice.id, membershipList: [] });
 
         const customerClient = await signedIn(alice.email);
 
@@ -169,7 +169,12 @@ describe('accounts and roles', () => {
 
         expect((await admin.get(`/department/${departmentID}`)).body.data.accountList).toHaveLength(1);
 
-        await giveRole(admin, agent.account.id, AccountRole.OrganizationMember);
+        expect(
+            (await admin.patch(`/account/admin/${agent.account.id}/role`, { role: AccountRole.OrganizationAdmin }))
+                .status
+        ).toBe(400);
+
+        await giveRole(admin, agent.account.id, null);
 
         expect((await admin.get(`/department/${departmentID}`)).body.data.accountList).toEqual([]);
     });

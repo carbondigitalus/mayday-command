@@ -23,6 +23,7 @@ import configureApp from 'src/app.setup';
 import AssetsService from 'src/assets/assets.service';
 import Account from 'src/database/account.entity';
 import Department from 'src/database/department.entity';
+import Membership from 'src/database/membership.entity';
 import Organization from 'src/database/organization.entity';
 import Tag from 'src/database/tag.entity';
 import TicketEvent from 'src/database/ticket-event.entity';
@@ -229,7 +230,6 @@ describe('Ticket emails (e2e)', () => {
                 {
                     provide: getRepositoryToken(Account),
                     useValue: {
-                        exists: jest.fn().mockResolvedValue(true),
                         find: ({ where }: { where: { id: string | FindOperator<string> } }) =>
                             Promise.resolve(
                                 people.filter((candidate) => requestedIDs(where.id).includes(candidate.id))
@@ -239,12 +239,21 @@ describe('Ticket emails (e2e)', () => {
                     }
                 },
                 {
+                    provide: getRepositoryToken(Membership),
+                    useValue: {
+                        exists: jest.fn().mockResolvedValue(true),
+                        find: jest.fn().mockResolvedValue([]),
+                        findOne: jest.fn().mockResolvedValue({ role: AccountRole.OrganizationMember })
+                    }
+                },
+                {
                     provide: getRepositoryToken(Department),
                     useValue: { exists: jest.fn().mockResolvedValue(true), find: jest.fn(), findOne: jest.fn() }
                 },
                 {
                     provide: getRepositoryToken(Organization),
                     useValue: {
+                        exists: jest.fn().mockResolvedValue(true),
                         find: jest.fn().mockResolvedValue([{ id: organizationID }]),
                         findOne: jest.fn().mockResolvedValue({ id: organizationID })
                     }

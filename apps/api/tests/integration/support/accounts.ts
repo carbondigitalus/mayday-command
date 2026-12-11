@@ -112,7 +112,7 @@ export async function setupAdminAccount(
 
 /** Gives `accountID` the `role`, as the signed-in `admin` would.
  * @throws Error when the API doesn't answer 200. */
-export async function giveRole(admin: Client, accountID: string, role: AccountRole): Promise<void> {
+export async function giveRole(admin: Client, accountID: string, role: AccountRole | null): Promise<void> {
     const response = await admin.patch(`/account/admin/${accountID}/role`, { role });
 
     if (response.status !== 200) {

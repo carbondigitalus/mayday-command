@@ -15,6 +15,7 @@ import Asset from './database/asset.entity';
 import Department from './database/department.entity';
 import DepartmentModule from './department/department.module';
 import Invitation from './database/invitation.entity';
+import Membership from './database/membership.entity';
 import MFAChallenge from './database/mfa-challenge.entity';
 import Organization from './database/organization.entity';
 import Tag from './database/tag.entity';
@@ -24,6 +25,7 @@ import Ticket from './database/ticket.entity';
 import EmailModule from './email/email.module';
 import InvitationModule from './invitation/invitation.module';
 import LoggerModule from './logger/logger.module';
+import MembershipModule from './membership/membership.module';
 import MessageQueueModule from './message-queue/mq.module';
 import MFAModule from './mfa/mfa.module';
 import OrganizationModule from './organization/organization.module';
@@ -63,6 +65,7 @@ serializeSchemaLoading();
                 Asset,
                 Department,
                 Invitation,
+                Membership,
                 MFAChallenge,
                 Organization,
                 Tag,
@@ -73,7 +76,7 @@ serializeSchemaLoading();
             ssl:
                 process.env.DB_SSL === 'true'
                     ? {
-                          rejectUnauthorized: false
+                          rejectUnauthorized: true
                       }
                     : false,
             synchronize: true
@@ -86,6 +89,7 @@ serializeSchemaLoading();
         EmailModule,
         InvitationModule,
         LoggerModule,
+        MembershipModule,
         MessageQueueModule,
         MFAModule,
         OrganizationModule,

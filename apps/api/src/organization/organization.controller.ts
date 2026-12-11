@@ -16,12 +16,13 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBody, ApiConsumes, ApiCookieAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 
 // Shared Modules
-import { organizationManagerRoles } from '@mayday-command/utils/constants/roles.constants';
+import { organizationManagerRoles, organizationRoles } from '@mayday-command/utils/constants/roles.constants';
 import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
 
 // Custom Modules
 import OrganizationService from './organization.service';
 import OrganizationCreateDTO from './dto/create.dto';
+import OrganizationRoleChangeDTO from './dto/role-change.dto';
 import OrganizationUpdateDTO from './dto/update.dto';
 import AssetsService from 'src/assets/assets.service';
 import Account from 'src/database/account.entity';
@@ -38,8 +39,34 @@ import RolesGuard from 'src/utils/guards/RolesGuard.guard';
 export default class OrganizationController {
     constructor(private organizationService: OrganizationService) {}
 
+    /** `PATCH /organization/:organizationID/member/:accountID`: sets a member's role in this organization, including
+     * an organization admin demoting themselves, but never the last admin. organization:admin of it, or a platform
+     * admin. */
+    @ApiCookieAuth()
+    @ApiOkResponse({
+        description: "The member's ID and their role in this organization.",
+        schema: {
+            properties: {
+                id: { format: 'uuid', type: 'string' },
+                role: { enum: organizationRoles, type: 'string' }
+            },
+            required: ['id', 'role'],
+            type: 'object'
+        }
+    })
+    @UseGuards(JWTAccessTokenGuard, RolesGuard)
+    @RequiresRole([AccountRole.OrganizationAdmin, AccountRole.PlatformAdmin], 'organizationID')
+    @Patch(':organizationID/member/:accountID')
+    organizationChangeMemberRole(
+        @Param('organizationID') organizationID: string,
+        @Param('accountID') accountID: string,
+        @Body() data: OrganizationRoleChangeDTO
+    ) {
+        return this.organizationService.changeMemberRole(organizationID, accountID, data.role);
+    }
+
     /** `POST /organization`: creates an organization. Any signed-in account; a platform admin or agent doesn't join
-     * it, and anyone else joins it, becoming organization:admin if they have no role yet. */
+     * it, and anyone else joins it as its organization:admin. */
     @ApiCookieAuth()
     @UseGuards(JWTAccessTokenGuard)
     @Post()

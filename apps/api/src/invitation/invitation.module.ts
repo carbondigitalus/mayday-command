@@ -9,6 +9,7 @@ import AccountModule from 'src/account/account.module';
 import AuthModule from 'src/auth/auth.module';
 import Account from 'src/database/account.entity';
 import Invitation from 'src/database/invitation.entity';
+import Membership from 'src/database/membership.entity';
 import Organization from 'src/database/organization.entity';
 import EmailModule from 'src/email/email.module';
 
@@ -17,7 +18,12 @@ import EmailModule from 'src/email/email.module';
 @Module({
     controllers: [InvitationController],
     exports: [TypeOrmModule],
-    imports: [AccountModule, AuthModule, EmailModule, TypeOrmModule.forFeature([Account, Invitation, Organization])],
+    imports: [
+        AccountModule,
+        AuthModule,
+        EmailModule,
+        TypeOrmModule.forFeature([Account, Invitation, Membership, Organization])
+    ],
     providers: [InvitationService]
 })
 export default class InvitationModule {}

@@ -25,6 +25,7 @@ import { platformRoles } from '@mayday-command/utils/constants/roles.constants';
 import StorageService from './storage.service';
 import Account from 'src/database/account.entity';
 import Asset from 'src/database/asset.entity';
+import Membership from 'src/database/membership.entity';
 import Organization from 'src/database/organization.entity';
 import TicketMessage from 'src/database/ticket-message.entity';
 import LoggerService from 'src/logger/logger.service';
@@ -63,10 +64,10 @@ export default class AssetsService {
 
     /** The account, asset, organization and ticket message repositories, plus the logger and the storage service. */
     constructor(
-        @InjectRepository(Account)
-        private accountRepository: Repository<Account>,
         @InjectRepository(Asset)
         private assetRepository: Repository<Asset>,
+        @InjectRepository(Membership)
+        private membershipRepository: Repository<Membership>,
         @InjectRepository(Organization)
         private organizationRepository: Repository<Organization>,
         @InjectRepository(TicketMessage)
@@ -169,7 +170,7 @@ export default class AssetsService {
         });
 
         if (organization) {
-            return this.isOrganizationMember(account.id, organization.id);
+            return !!(await this.findMembership(account.id, organization.id));
         }
 
         const message = await this.ticketMessageRepository.findOne({
@@ -183,13 +184,15 @@ export default class AssetsService {
 
         const { ticket } = message;
 
-        return canViewTicket(ticket, account, await this.isOrganizationMember(account.id, ticket.organization.id));
+        const membership = await this.findMembership(account.id, ticket.organization.id);
+
+        return canViewTicket(ticket, account, membership?.role);
     }
 
-    /** Whether the account with `accountID` belongs to the organization with `organizationID`. */
-    private isOrganizationMember(accountID: string, organizationID: string): Promise<boolean> {
-        return this.accountRepository.exists({
-            where: { id: accountID, organizationList: { id: organizationID } }
+    /** The account's membership of the organization, or null when it doesn't belong. */
+    private findMembership(accountID: string, organizationID: string) {
+        return this.membershipRepository.findOne({
+            where: { account: { id: accountID }, organization: { id: organizationID } }
         });
     }
 }

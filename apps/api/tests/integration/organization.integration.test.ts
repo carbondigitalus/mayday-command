@@ -1,7 +1,7 @@
 // NPM Modules
 import { getRepositoryToken } from '@nestjs/typeorm';
 import sharp from 'sharp';
-import { Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 
 // Shared Modules
 import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
@@ -9,9 +9,9 @@ import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
 // Custom Modules
 import {
     accountRepository,
-    giveRole,
     RegisteredAccount,
     registerAccount,
+    giveRole,
     setupAdminAccount,
     testPassword,
     verifyAccount
@@ -21,6 +21,10 @@ import Client from './support/client';
 import { addMember, createOrganization } from './support/organizations';
 import { readStoredObject } from './support/storage';
 import Asset from 'src/database/asset.entity';
+import MembershipCopyService, {
+    copiedMembershipTable,
+    legacyMembershipTable
+} from 'src/membership/membership-copy.service';
 
 /** The name the logo upload's file field is sent under. */
 const logoField = 'file';
@@ -59,6 +63,11 @@ describe('organizations', () => {
         return (await client.post('/account')).body.data;
     }
 
+    /** The role an account holds in each organization it belongs to, by organization ID. */
+    function rolesByOrganization(account: { membershipList: { organization: { id: string }; role: AccountRole }[] }) {
+        return Object.fromEntries(account.membershipList.map(({ organization, role }) => [organization.id, role]));
+    }
+
     /** A picture of `width` by `height` in `format`, made on the spot. */
     function picture(width: number, height: number, format: 'jpeg' | 'png') {
         return sharp({ create: { background: '#c0392b', channels: 3, height, width } })
@@ -80,26 +89,25 @@ describe('organizations', () => {
 
         expect(created.status).toBe(201);
         expect(created.body.data).toMatchObject({ id: expect.any(String), isActive: true, name: 'Acme' });
-        expect((await whoAmI(admin)).organizationList).toEqual([]);
+        expect((await whoAmI(admin)).membershipList).toEqual([]);
         expect((await admin.get(`/organization/${created.body.data.id}/member`)).body.data).toEqual([]);
     });
 
-    it('F2. makes a person with no role the admin of the organization they create, and keeps any role they have', async () => {
+    it('F2. makes whoever creates an organization its admin, leaving their other memberships as they are', async () => {
         const { client: admin } = await setupAdminAccount(harness, 'root@example.com');
         const founder = await customer('founder@example.com');
-        const existing = await customer('existing@example.com');
+        const theirs = await createOrganization(admin, 'Theirs');
 
-        await giveRole(admin, existing.account.id, AccountRole.OrganizationMember);
+        await addMember(harness, founder.account.id, theirs, AccountRole.OrganizationMember);
 
         const founded = await createOrganization(founder.client, 'Founders');
-        const joined = await createOrganization(existing.client, 'Existing');
-        const founderSelf = await whoAmI(founder.client);
-        const existingSelf = await whoAmI(existing.client);
+        const self = await whoAmI(founder.client);
 
-        expect(founderSelf.role).toBe(AccountRole.OrganizationAdmin);
-        expect(founderSelf.organizationList.map(({ id }: { id: string }) => id)).toEqual([founded]);
-        expect(existingSelf.role).toBe(AccountRole.OrganizationMember);
-        expect(existingSelf.organizationList.map(({ id }: { id: string }) => id)).toEqual([joined]);
+        expect(self.role).toBeNull();
+        expect(rolesByOrganization(self)).toEqual({
+            [founded]: AccountRole.OrganizationAdmin,
+            [theirs]: AccountRole.OrganizationMember
+        });
     });
 
     it('F3. lists every active organization for staff and only a person’s own for anyone else', async () => {
@@ -189,7 +197,7 @@ describe('organizations', () => {
         expect((await admin.get(`/organization/${organizationID}`)).body.data.isActive).toBe(false);
     });
 
-    it('F7. removes a member without changing their role, but never the last admin', async () => {
+    it('F7. removes a member, but never the last admin', async () => {
         const { client: admin } = await setupAdminAccount(harness, 'root@example.com');
         const owner = await customer('owner@example.com');
         const member = await customer('member@example.com');
@@ -202,10 +210,7 @@ describe('organizations', () => {
 
         expect(removed.status).toBe(200);
         expect(removed.body.data).toEqual({ status: 'success' });
-        expect(await whoAmI(member.client)).toMatchObject({
-            organizationList: [],
-            role: AccountRole.OrganizationMember
-        });
+        expect(await whoAmI(member.client)).toMatchObject({ membershipList: [], role: null });
 
         const missing = await admin.delete(`/organization/${organizationID}/member/${stranger.account.id}`);
 
@@ -283,5 +288,133 @@ describe('organizations', () => {
         expect(none.status).toBe(400);
         expect(none.body.message).toBe('A file is required.');
         expect((await owner.client.get(`/organization/${organizationID}`)).body.data.logo.id).toBe(secondAsset.id);
+    });
+
+    it('F10. gives an admin of one organization no more than their membership allows in another', async () => {
+        const owner = await customer('owner@example.com');
+        const outsider = await customer('outsider@example.com');
+        const organizationID = await createOrganization(owner.client, 'Target');
+
+        await createOrganization(outsider.client, 'Own');
+        await addMember(harness, outsider.account.id, organizationID, AccountRole.OrganizationMember);
+
+        const path = `/organization/${organizationID}`;
+
+        expect((await outsider.client.get(path)).status).toBe(200);
+        expect((await outsider.client.get(`${path}/member`)).status).toBe(403);
+        expect((await outsider.client.patch(path, { name: 'Taken' })).status).toBe(403);
+        expect((await outsider.client.delete(`${path}/member/${owner.account.id}`)).status).toBe(403);
+        expect(
+            (
+                await outsider.client.post(`/invitation/organization/${organizationID}`, {
+                    invitedEmail: 'friend@example.com',
+                    role: AccountRole.OrganizationAdmin
+                })
+            ).status
+        ).toBe(403);
+        expect((await outsider.client.delete(path)).status).toBe(403);
+    });
+
+    it('F12. lets the organization’s admin or a platform admin promote and demote members, and no one else', async () => {
+        const { client: admin } = await setupAdminAccount(harness, 'root@example.com');
+        const owner = await customer('owner@example.com');
+        const member = await customer('member@example.com');
+        const rival = await customer('rival@example.com');
+        const agent = await customer('agent@example.com');
+        const organizationID = await createOrganization(owner.client, 'Ranks');
+
+        await createOrganization(rival.client, 'Rival');
+        await giveRole(admin, agent.account.id, AccountRole.PlatformAgent);
+        await addMember(harness, member.account.id, organizationID, AccountRole.OrganizationMember);
+
+        const path = (accountID: string) => `/organization/${organizationID}/member/${accountID}`;
+        const promote = { role: AccountRole.OrganizationAdmin };
+        const demote = { role: AccountRole.OrganizationMember };
+
+        for (const client of [member.client, rival.client, agent.client]) {
+            expect((await client.patch(path(member.account.id), promote)).status).toBe(403);
+        }
+
+        expect((await harness.client().patch(path(member.account.id), promote)).status).toBe(401);
+        expect((await owner.client.patch(path(member.account.id), { role: AccountRole.PlatformAdmin })).status).toBe(
+            400
+        );
+        expect((await owner.client.patch(path(rival.account.id), promote)).status).toBe(404);
+
+        const promoted = await owner.client.patch(path(member.account.id), promote);
+
+        expect(promoted.status).toBe(200);
+        expect(promoted.body.data).toEqual({ id: member.account.id, role: AccountRole.OrganizationAdmin });
+        expect((await member.client.get(`/organization/${organizationID}/member`)).status).toBe(200);
+
+        expect((await member.client.patch(path(owner.account.id), demote)).status).toBe(200);
+        expect((await owner.client.get(`/organization/${organizationID}/member`)).status).toBe(403);
+
+        const last = await admin.patch(path(member.account.id), demote);
+
+        expect(last.status).toBe(403);
+        expect(last.body.message).toBe('An organization must keep at least one admin.');
+        expect((await admin.patch(path(owner.account.id), promote)).status).toBe(200);
+    });
+
+    it('F13. keeps one admin when two admins demote each other at once', async () => {
+        const first = await customer('first@example.com');
+        const second = await customer('second@example.com');
+        const organizationID = await createOrganization(first.client, 'Standoff');
+
+        await addMember(harness, second.account.id, organizationID, AccountRole.OrganizationAdmin);
+
+        const demote = (client: Client, accountID: string) =>
+            client.patch(`/organization/${organizationID}/member/${accountID}`, {
+                role: AccountRole.OrganizationMember
+            });
+        const demotions = await Promise.all([
+            demote(first.client, second.account.id),
+            demote(second.client, first.account.id)
+        ]);
+
+        expect(demotions.map(({ status }) => status).sort()).toEqual([200, 403]);
+    });
+
+    it('F11. copies the memberships of an install from before roles were per organization, once', async () => {
+        const boss = await customer('boss@example.com');
+        const staffer = await customer('staffer@example.com');
+        const organizationID = await createOrganization(boss.client, 'Legacy');
+        const dataSource = harness.app.get(DataSource);
+        const copy = harness.app.get(MembershipCopyService, { strict: false });
+
+        await dataSource.query('DELETE FROM "membership"');
+        await dataSource.query(`DROP TABLE IF EXISTS "${copiedMembershipTable}"`);
+        await dataSource.query(`CREATE TABLE "${legacyMembershipTable}" ("accountId" uuid, "organizationId" uuid)`);
+        await dataSource.query('UPDATE "account" SET "role" = $1 WHERE "id" = $2', [
+            AccountRole.OrganizationAdmin,
+            boss.account.id
+        ]);
+        await dataSource.query('UPDATE "account" SET "role" = $1 WHERE "id" = $2', [
+            AccountRole.OrganizationMember,
+            staffer.account.id
+        ]);
+        await dataSource.query(`INSERT INTO "${legacyMembershipTable}" VALUES ($1, $3), ($2, $3)`, [
+            boss.account.id,
+            staffer.account.id,
+            organizationID
+        ]);
+
+        await copy.onApplicationBootstrap();
+
+        expect(await whoAmI(boss.client)).toMatchObject({ role: null });
+        expect(rolesByOrganization(await whoAmI(boss.client))).toEqual({
+            [organizationID]: AccountRole.OrganizationAdmin
+        });
+        expect(rolesByOrganization(await whoAmI(staffer.client))).toEqual({
+            [organizationID]: AccountRole.OrganizationMember
+        });
+
+        await dataSource.query('DELETE FROM "membership"');
+        await copy.onApplicationBootstrap();
+
+        expect((await whoAmI(staffer.client)).membershipList).toEqual([]);
+
+        await dataSource.query(`DROP TABLE "${copiedMembershipTable}"`);
     });
 });

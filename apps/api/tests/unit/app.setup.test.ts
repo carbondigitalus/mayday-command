@@ -10,6 +10,8 @@ import request from 'supertest';
 import configureApp from 'src/app.setup';
 import LoggerService from 'src/logger/logger.service';
 
+process.env.PORTAL_URL = 'https://portal.example.com/';
+
 /** A body with one allowed field. */
 class ProbeDTO {
     @IsString()
@@ -64,6 +66,57 @@ describe('configureApp', () => {
         const response = await request(app.getHttpServer()).get('/probe').set('Cookie', 'session=abc');
 
         expect(response.body.data.cookies).toEqual({ session: 'abc' });
+    });
+
+    it('accepts a form posted by the portal', async () => {
+        const response = await request(app.getHttpServer())
+            .post('/probe')
+            .set('Origin', 'https://portal.example.com')
+            .set('Sec-Fetch-Site', 'same-site')
+            .type('form')
+            .send({ name: 'Jane' });
+
+        expect(response.status).toBe(201);
+    });
+
+    it.each([
+        ['another site', { 'Origin': 'https://evil.example.net', 'Sec-Fetch-Site': 'cross-site' }],
+        [
+            'a subdomain that is not the portal',
+            { 'Origin': 'https://other.example.com', 'Sec-Fetch-Site': 'same-site' }
+        ],
+        ['another site, from a browser without Sec-Fetch-Site', { Origin: 'https://evil.example.net' }],
+        [
+            'localhost when the portal is elsewhere',
+            { 'Origin': 'http://localhost:3000', 'Sec-Fetch-Site': 'cross-site' }
+        ]
+    ])('rejects a form posted by %s', async (_source, headers) => {
+        const response = await request(app.getHttpServer())
+            .post('/probe')
+            .set(headers)
+            .type('form')
+            .send({ name: 'Jane' });
+
+        expect(response.status).toBe(403);
+    });
+
+    it('accepts a post to the API from its own origin, as the API docs page sends', async () => {
+        const response = await request(app.getHttpServer())
+            .post('/probe')
+            .set('Sec-Fetch-Site', 'same-origin')
+            .send({ name: 'Jane' });
+
+        expect(response.status).toBe(201);
+    });
+
+    it('sends the security headers and does not name the framework', async () => {
+        const { headers } = await request(app.getHttpServer()).get('/probe');
+
+        expect(headers['content-security-policy']).toContain("default-src 'self'");
+        expect(headers['cross-origin-resource-policy']).toBe('same-origin');
+        expect(headers['strict-transport-security']).toBe('max-age=31536000; includeSubDomains');
+        expect(headers['x-content-type-options']).toBe('nosniff');
+        expect(headers['x-powered-by']).toBeUndefined();
     });
 
     it('takes the client IP from two proxies back, ignoring a spoofed leading entry', async () => {

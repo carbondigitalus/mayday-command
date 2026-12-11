@@ -1,7 +1,7 @@
 // NPM Modules
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 
 // Shared Modules
 import { platformRoles } from '@mayday-command/utils/constants/roles.constants';
@@ -13,16 +13,17 @@ import OrganizationUpdateDTO from './dto/update.dto';
 import AccountService from 'src/account/account.service';
 import AssetsService from 'src/assets/assets.service';
 import Account from 'src/database/account.entity';
+import Membership from 'src/database/membership.entity';
 import Organization from 'src/database/organization.entity';
 import LoggerService from 'src/logger/logger.service';
 
 /** CRUD for Organization, including the creator joining what they create. */
 @Injectable()
 export default class OrganizationService {
-    /** The account and organization repositories, plus the account, assets and logger services. */
+    /** The membership and organization repositories, plus the account, assets and logger services. */
     constructor(
-        @InjectRepository(Account)
-        private accountRepository: Repository<Account>,
+        @InjectRepository(Membership)
+        private membershipRepository: Repository<Membership>,
         @InjectRepository(Organization)
         private organizationRepository: Repository<Organization>,
         private accountService: AccountService,
@@ -30,8 +31,34 @@ export default class OrganizationService {
         private logger: LoggerService
     ) {}
 
+    /** Sets the role `accountID` holds in the organization. The organization must keep at least one admin, so the last
+     * one can't be demoted.
+     * @throws NotFoundException when the organization doesn't exist or the account isn't a member of it.
+     * @throws ForbiddenException when it would demote the organization's last admin. */
+    async changeMemberRole(organizationID: string, accountID: string, role: AccountRole) {
+        const logContext = 'OrganizationService-changeMemberRole';
+
+        await this.organizationRepository.manager.transaction(async (manager) => {
+            const membership = await this.findMembershipToChange(manager, organizationID, accountID, logContext);
+
+            if (membership.role === role) {
+                return;
+            }
+
+            if (membership.role === AccountRole.OrganizationAdmin) {
+                await this.assertAnotherAdmin(manager, organizationID, accountID, logContext);
+            }
+
+            await manager.update(Membership, membership.id, { role });
+        });
+
+        this.logger.debug(`Account ${accountID} is now ${role} of organization ${organizationID}`, logContext);
+
+        return { id: accountID, role };
+    }
+
     /** Creates the organization. A platform admin or agent creates it without joining, then invites its admin. Anyone
-     * else joins it, and becomes `organization:admin` if they have no role yet; an existing role never changes. */
+     * else joins it as its `organization:admin`. */
     async create(data: OrganizationCreateDTO, creator: Account) {
         const logContext = 'OrganizationService-create';
 
@@ -78,7 +105,9 @@ export default class OrganizationService {
 
         const organizationList = await this.organizationRepository.find({
             relations: { logo: true },
-            where: isPlatformRole ? { isActive: true } : { isActive: true, accountList: { id: account.id } }
+            where: isPlatformRole
+                ? { isActive: true }
+                : { isActive: true, membershipList: { account: { id: account.id } } }
         });
 
         this.logger.debug(
@@ -94,11 +123,19 @@ export default class OrganizationService {
     async readMembers(organizationID: string) {
         const logContext = 'OrganizationService-readMembers';
 
-        const memberList = await this.accountRepository.find({
-            where: { organizationList: { id: organizationID } },
-            select: { id: true, email: true, firstName: true, lastName: true, role: true },
-            order: { lastName: 'ASC', firstName: 'ASC' }
+        const membershipList = await this.membershipRepository.find({
+            order: { account: { lastName: 'ASC', firstName: 'ASC' } },
+            relations: { account: true },
+            select: { account: { email: true, firstName: true, id: true, lastName: true }, id: true, role: true },
+            where: { organization: { id: organizationID } }
         });
+        const memberList = membershipList.map(({ account, role }) => ({
+            email: account.email,
+            firstName: account.firstName,
+            id: account.id,
+            lastName: account.lastName,
+            role
+        }));
 
         this.logger.debug(`Retrieved ${memberList.length} member(s) for organization ${organizationID}`, logContext);
 
@@ -134,47 +171,13 @@ export default class OrganizationService {
         const logContext = 'OrganizationService-removeMember';
 
         await this.organizationRepository.manager.transaction(async (manager) => {
-            const organization = await manager.findOne(Organization, {
-                where: { id: organizationID },
-                lock: { mode: 'pessimistic_write' }
-            });
+            const membership = await this.findMembershipToChange(manager, organizationID, accountID, logContext);
 
-            if (!organization) {
-                this.logger.warn(`Member removal failed: Organization not found for ID: ${organizationID}`, logContext);
-                throw new NotFoundException('Organization not found.');
+            if (membership.role === AccountRole.OrganizationAdmin) {
+                await this.assertAnotherAdmin(manager, organizationID, accountID, logContext);
             }
 
-            const member = await manager.findOne(Account, {
-                where: { id: accountID, organizationList: { id: organizationID } }
-            });
-
-            if (!member) {
-                this.logger.warn(
-                    `Member removal failed: Account ${accountID} isn't a member of ${organizationID}`,
-                    logContext
-                );
-                throw new NotFoundException('That account is not a member of this organization.');
-            }
-
-            if (member.role === AccountRole.OrganizationAdmin) {
-                const adminCount = await manager.count(Account, {
-                    where: { role: AccountRole.OrganizationAdmin, organizationList: { id: organizationID } }
-                });
-
-                if (adminCount <= 1) {
-                    this.logger.warn(
-                        `Member removal refused: ${accountID} is the last admin of ${organizationID}`,
-                        logContext
-                    );
-                    throw new ForbiddenException('An organization must keep at least one admin.');
-                }
-            }
-
-            await manager
-                .createQueryBuilder()
-                .relation(Account, 'organizationList')
-                .of(accountID)
-                .remove(organizationID);
+            await manager.delete(Membership, membership.id);
         });
 
         this.logger.debug(`Account ${accountID} removed from organization ${organizationID}`, logContext);
@@ -237,5 +240,55 @@ export default class OrganizationService {
         this.logger.debug(`Organization logo updated successfully: ${id}`, logContext);
 
         return result;
+    }
+
+    /** Checks the organization has an admin besides `accountID`. The caller must hold the organization's lock, from
+     * {@link OrganizationService.findMembershipToChange}.
+     * @throws ForbiddenException when `accountID` is its only admin. */
+    private async assertAnotherAdmin(
+        manager: EntityManager,
+        organizationID: string,
+        accountID: string,
+        logContext: string
+    ) {
+        const adminCount = await manager.count(Membership, {
+            where: { organization: { id: organizationID }, role: AccountRole.OrganizationAdmin }
+        });
+
+        if (adminCount <= 1) {
+            this.logger.warn(`Refused: ${accountID} is the last admin of ${organizationID}`, logContext);
+            throw new ForbiddenException('An organization must keep at least one admin.');
+        }
+    }
+
+    /** The membership about to be changed or removed, with its organization locked until the transaction ends, so two
+     * changes at once can't leave the organization with no admin.
+     * @throws NotFoundException when the organization doesn't exist or the account isn't a member of it. */
+    private async findMembershipToChange(
+        manager: EntityManager,
+        organizationID: string,
+        accountID: string,
+        logContext: string
+    ) {
+        const organization = await manager.findOne(Organization, {
+            where: { id: organizationID },
+            lock: { mode: 'pessimistic_write' }
+        });
+
+        if (!organization) {
+            this.logger.warn(`Organization not found for ID: ${organizationID}`, logContext);
+            throw new NotFoundException('Organization not found.');
+        }
+
+        const membership = await manager.findOne(Membership, {
+            where: { account: { id: accountID }, organization: { id: organizationID } }
+        });
+
+        if (!membership) {
+            this.logger.warn(`Account ${accountID} isn't a member of ${organizationID}`, logContext);
+            throw new NotFoundException('That account is not a member of this organization.');
+        }
+
+        return membership;
     }
 }

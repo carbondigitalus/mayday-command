@@ -3,7 +3,7 @@ import { ConflictException, ForbiddenException, InternalServerErrorException, No
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Test, TestingModule } from '@nestjs/testing';
 import * as argon from 'argon2';
-import { In, Not, QueryFailedError } from 'typeorm';
+import { IsNull, In, Not, QueryFailedError } from 'typeorm';
 
 // Shared Modules
 import { platformRoles } from '@mayday-command/utils/constants/roles.constants';
@@ -15,6 +15,7 @@ import TicketStatus from '@mayday-command/utils/enums/TicketStatus.enum';
 import AccountService from 'src/account/account.service';
 import AuthService from 'src/auth/auth.service';
 import Account from 'src/database/account.entity';
+import Membership from 'src/database/membership.entity';
 import TicketEvent from 'src/database/ticket-event.entity';
 import Ticket from 'src/database/ticket.entity';
 import EmailService from 'src/email/email.service';
@@ -41,6 +42,7 @@ describe('AccountService', () => {
         exists: jest.Mock;
         manager: { transaction: jest.Mock };
     };
+    let membershipRepository: { exists: jest.Mock; insert: jest.Mock };
     /** The transaction's entity manager, which setupAdmin uses for its locked check-and-insert. */
     let manager: {
         create: jest.Mock;
@@ -89,6 +91,7 @@ describe('AccountService', () => {
                 transaction: jest.fn((work: (transactionManager: typeof manager) => Promise<unknown>) => work(manager))
             }
         };
+        membershipRepository = { exists: jest.fn().mockResolvedValue(false), insert: jest.fn() };
         manager = {
             create: jest.fn((_entity: unknown, data: Partial<Account>) => data),
             createQueryBuilder: jest.fn(),
@@ -126,6 +129,7 @@ describe('AccountService', () => {
                     provide: getRepositoryToken(Account),
                     useValue: accountRepository
                 },
+                { provide: getRepositoryToken(Membership), useValue: membershipRepository },
                 { provide: AuthService, useValue: authService },
                 { provide: EmailService, useValue: emailService },
                 { provide: LoggerService, useValue: logger },
@@ -294,7 +298,7 @@ describe('AccountService', () => {
     });
 
     describe('adminFindOne', () => {
-        it('returns the account with the organizations it belongs to', async () => {
+        it('returns the account with its memberships', async () => {
             const account = { id: '1' } as Account;
             accountRepository.findOne.mockResolvedValue(account);
 
@@ -302,7 +306,7 @@ describe('AccountService', () => {
 
             expect(accountRepository.findOne).toHaveBeenCalledWith({
                 where: { id: '1' },
-                relations: { organizationList: true }
+                relations: { membershipList: { organization: true } }
             });
             expect(result).toBe(account);
         });
@@ -897,47 +901,42 @@ describe('AccountService', () => {
     });
 
     describe('assignRole', () => {
-        const relation = { add: jest.fn(), of: jest.fn() };
+        const membership = { account: { id: 'acc-1' }, organization: { id: 'org-1' } };
 
-        beforeEach(() => {
-            relation.of.mockReturnValue(relation);
-            accountRepository.createQueryBuilder.mockReturnValue({ relation: jest.fn().mockReturnValue(relation) });
-        });
-
-        it('adds the account to the organization and sets the role only where it has none', async () => {
+        it('joins the organization with the role, leaving the platform role alone', async () => {
             await service.assignRole('acc-1', AccountRole.OrganizationMember, 'org-1');
 
-            expect(accountRepository.exists).toHaveBeenCalledWith({
-                where: { id: 'acc-1', organizationList: { id: 'org-1' } }
+            expect(membershipRepository.exists).toHaveBeenCalledWith({ where: membership });
+            expect(membershipRepository.insert).toHaveBeenCalledWith({
+                ...membership,
+                role: AccountRole.OrganizationMember
             });
-            expect(relation.of).toHaveBeenCalledWith('acc-1');
-            expect(relation.add).toHaveBeenCalledWith('org-1');
-            expect(accountRepository.update).toHaveBeenCalledWith(
-                { id: 'acc-1', role: expect.anything() },
-                { role: AccountRole.OrganizationMember }
-            );
+            expect(accountRepository.update).not.toHaveBeenCalled();
         });
 
-        it('does not add a membership the account already has', async () => {
-            accountRepository.exists.mockResolvedValue(true);
+        it('leaves the role of an existing membership alone', async () => {
+            membershipRepository.exists.mockResolvedValue(true);
 
-            await service.assignRole('acc-1', AccountRole.OrganizationMember, 'org-1');
+            await service.assignRole('acc-1', AccountRole.OrganizationAdmin, 'org-1');
 
-            expect(relation.add).not.toHaveBeenCalled();
+            expect(membershipRepository.insert).not.toHaveBeenCalled();
         });
 
-        it('only sets the role when no organization is given', async () => {
+        it('sets a platform role only where the account has none, when no organization is given', async () => {
             await service.assignRole('acc-1', AccountRole.PlatformAgent);
 
-            expect(accountRepository.exists).not.toHaveBeenCalled();
-            expect(accountRepository.update).toHaveBeenCalledTimes(1);
+            expect(accountRepository.update).toHaveBeenCalledWith(
+                { id: 'acc-1', role: IsNull() },
+                { role: AccountRole.PlatformAgent }
+            );
+            expect(membershipRepository.insert).not.toHaveBeenCalled();
         });
     });
 
     describe('changeRole', () => {
         const admin = Object.assign(new Account(), { id: 'admin-1', role: AccountRole.PlatformAdmin });
         it("sets the account's role", async () => {
-            manager.findOne.mockResolvedValue({ id: 'acc-1', role: AccountRole.OrganizationMember });
+            manager.findOne.mockResolvedValue({ id: 'acc-1', role: null });
 
             const result = await service.changeRole('acc-1', AccountRole.PlatformAgent, admin);
 
@@ -978,7 +977,7 @@ describe('AccountService', () => {
             );
         });
 
-        describe('when platform staff are given another role', () => {
+        describe('when platform staff lose their platform role', () => {
             const relation = { of: jest.fn(), remove: jest.fn() };
 
             beforeEach(() => {
@@ -991,7 +990,7 @@ describe('AccountService', () => {
                 manager.find.mockResolvedValueOnce([{ id: 'dept-1' }, { id: 'dept-2' }]);
                 manager.find.mockResolvedValueOnce([{ id: 'ticket-1' }]);
 
-                await service.changeRole('acc-1', AccountRole.OrganizationMember, admin);
+                await service.changeRole('acc-1', null, admin);
 
                 expect(relation.of.mock.calls).toEqual([['dept-1'], ['dept-2']]);
                 expect(relation.remove).toHaveBeenCalledWith('acc-1');

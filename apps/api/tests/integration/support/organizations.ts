@@ -6,11 +6,10 @@ import { Repository } from 'typeorm';
 import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
 
 // Custom Modules
-import { accountRepository } from './accounts';
 import { IntegrationApp } from './app';
 import Client from './client';
 import { tokenOf } from './mailbox';
-import Account from 'src/database/account.entity';
+import Membership from 'src/database/membership.entity';
 
 /** Creates an organization through the API, as whoever `client` is signed in as.
  * @returns The new organization's ID.
@@ -25,8 +24,8 @@ export async function createOrganization(client: Client, name: string): Promise<
     return response.body.data.id;
 }
 
-/** Makes `accountID` a member of the organization with `role`, by writing the rows directly. A test uses it to set up
- * a member without going through an invitation, which has its own tests. */
+/** Makes `accountID` a member of the organization with `role` there, by writing the row directly. A test uses it to
+ * set up a member without going through an invitation, which has its own tests. */
 export async function addMember(
     harness: IntegrationApp,
     accountID: string,
@@ -34,12 +33,8 @@ export async function addMember(
     role: AccountRole
 ): Promise<void> {
     await harness.app
-        .get<Repository<Account>>(getRepositoryToken(Account))
-        .createQueryBuilder()
-        .relation(Account, 'organizationList')
-        .of(accountID)
-        .add(organizationID);
-    await accountRepository(harness).update({ id: accountID }, { role });
+        .get<Repository<Membership>>(getRepositoryToken(Membership))
+        .insert({ account: { id: accountID }, organization: { id: organizationID }, role });
 }
 
 /** An invitation that was sent: its ID, and the token from the link in its email. */

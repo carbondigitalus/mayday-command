@@ -2,15 +2,7 @@
 import { ApiHideProperty } from '@nestjs/swagger';
 import { IsBoolean, IsDate, IsEmail, IsEnum, IsNotEmpty, IsString, IsPhoneNumber, IsNumber } from 'class-validator';
 import { Exclude } from 'class-transformer';
-import {
-    Column,
-    CreateDateColumn,
-    Entity,
-    JoinTable,
-    ManyToMany,
-    PrimaryGeneratedColumn,
-    UpdateDateColumn
-} from 'typeorm';
+import { Column, CreateDateColumn, Entity, OneToMany, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import 'reflect-metadata';
 
 // Shared Modules
@@ -18,11 +10,11 @@ import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
 import AccountVerifications from '@mayday-command/utils/interfaces/AccountVerifications.interface';
 
 // Custom Modules
-import Organization from './organization.entity';
+import Membership from './membership.entity';
 import StrongPassword from 'src/utils/decorators/StrongPassword.decorator';
 
-/** A person who signs in to Mayday Command. What they can do comes from their one {@link AccountRole}, and which
- * customer organizations they belong to from {@link Account.organizationList}. */
+/** A person who signs in to Mayday Command. What they can do comes from their platform {@link AccountRole}, if they
+ * have one, and from the role on each of their {@link Account.membershipList} entries. */
 @Entity()
 export default class Account {
     /** Primary key. */
@@ -59,8 +51,8 @@ export default class Account {
     @IsBoolean()
     isActive: boolean;
 
-    /** The account's one role. Null until an invitation, an admin or first-admin setup gives it one; an account with
-     * no role can sign in but reaches no role-protected route. */
+    /** The account's platform role. Null for customers, whose roles are on their memberships. An account with neither
+     * can sign in but reaches no role-protected route. */
     @Column({ type: 'enum', enum: AccountRole, nullable: true, default: null })
     @IsEnum(AccountRole)
     role?: AccountRole | null;
@@ -167,8 +159,7 @@ export default class Account {
     @UpdateDateColumn()
     updatedOn: Date;
 
-    /** Every customer {@link Organization} this account belongs to. Stored in a join table, not a column here. */
-    @ManyToMany(() => Organization, (organization) => organization.accountList)
-    @JoinTable()
-    organizationList?: Organization[];
+    /** The account's place in each customer organization it belongs to, with its role there. */
+    @OneToMany(() => Membership, (membership) => membership.account)
+    membershipList?: Membership[];
 }
