@@ -5,6 +5,7 @@ build
 .next-csp
 .next-e2e
 .next-integration
+.next-a11y
 .docusaurus
 node_modules
 *.tsbuildinfo

@@ -18,6 +18,8 @@ const contentSecurityPolicy = [
 const nextConfig = {
     /** Stops `next dev` from writing an `AGENTS.md` into the app whenever it detects an AI agent. */
     agentRules: false,
+    /** The accessibility tests set `NEXT_DIST_DIR` so their build never shares a directory with `start:dev` or `build`. */
+    distDir: process.env.NEXT_DIST_DIR || '.next',
     /** Gives each page its own Turbopack runtime file, so no page carries an inline script and `script-src` can be
      * `'self'`. Next plans to remove this setting. */
     experimental: { turbopackSharedRuntime: false },
