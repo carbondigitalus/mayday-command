@@ -132,6 +132,9 @@ export default class InvitationAcceptPage extends React.Component<Record<string,
                 <PublicTemplate>
                     <Spinner showSpinner={this.state.showSpinner} />
                     {!this.state.showSpinner && this.state.errorMessage && (
+                        <h1 className='sr-only'>Invitation Unavailable</h1>
+                    )}
+                    {!this.state.showSpinner && this.state.errorMessage && (
                         <Alert
                             color='danger'
                             variant='faded'

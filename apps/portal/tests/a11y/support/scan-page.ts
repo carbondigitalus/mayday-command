@@ -31,9 +31,12 @@ export async function setRole(role?: string): Promise<void> {
     });
 }
 
-/** Opens a route as this role, waits until the app has hydrated (it removes the loading splash then) and the page
- * has drawn what `ready` names, then scans it. A violation fails the test. */
-export async function scanPage(driver: WebDriver, { label, path, ready, role }: ScanPageOptions): Promise<void> {
+/** Opens a route as this role, and waits until the app has hydrated (it removes the loading splash then) and the
+ * page has drawn what `ready` names. */
+export async function openPage(
+    driver: WebDriver,
+    { path, ready, role }: Omit<ScanPageOptions, 'label'>
+): Promise<void> {
     await setRole(role);
     await driver.get(`${appURL}${path}`);
     await driver.wait(async () => (await driver.findElements(By.id('ssr-splash'))).length === 0, waitMS);
@@ -41,6 +44,10 @@ export async function scanPage(driver: WebDriver, { label, path, ready, role }: 
     if (ready) {
         await driver.wait(until.elementLocated(ready), waitMS);
     }
+}
 
-    await scan(driver, { label });
+/** Opens a route with {@link openPage}, then scans it. A violation fails the test. */
+export async function scanPage(driver: WebDriver, options: ScanPageOptions): Promise<void> {
+    await openPage(driver, options);
+    await scan(driver, { label: options.label });
 }

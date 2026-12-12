@@ -91,6 +91,11 @@ export interface RecordedRequest {
  *                                (403); anything else creates the admin, sets `adminExists`, and returns an email
  *                                verification token
  *
+ * Invitation preview, picked by the invitation token:
+ *
+ * - `POST /invitation/preview`  `valid-invitation` answers who invited whom, to what; any other token is an
+ *                               invitation that is no longer valid (404)
+ *
  * `adminExists` starts true, so every spec but setup's sees an installed portal. A spec switches it with
  * `POST /__admin-exists` (`{ adminExists }`), which isn't recorded.
  *
@@ -759,6 +764,26 @@ async function handle(
                 mfaToken: 'token-2',
                 resendAvailableAt: new Date(Date.now() + 60 * 1000).toISOString()
             }
+        });
+    }
+
+    if (path === '/invitation/preview') {
+        if (body.invitationToken === 'valid-invitation') {
+            return send(res, 201, {
+                data: {
+                    invitedEmail: 'invited@example.com',
+                    inviterFirstName: 'Jane',
+                    inviterLastName: 'Doe',
+                    organizationName: 'Acme Corp',
+                    role: 'organization:member'
+                }
+            });
+        }
+
+        return send(res, 404, {
+            error: 'Not Found',
+            message: 'This invitation is no longer valid.',
+            statusCode: 404
         });
     }
 
