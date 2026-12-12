@@ -25,6 +25,7 @@ import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
 // Custom Modules
 import ChevronDownIcon from 'components/atoms/icons/chevron-down.atom';
 import Spinner from 'components/atoms/spinner.atom';
+import SkipLink, { mainContentID } from 'components/atoms/skip-link.atom';
 import { OnboardingModal } from 'components/organisms';
 import AdminMenu from 'components/organisms/admin.menu';
 import MainMenu from 'components/organisms/main.menu';
@@ -226,6 +227,7 @@ export default class PortalTemplate extends React.Component<PageProps, PageState
             return (
                 <AccountContext.Provider value={this.state.account}>
                     {this.documentTitleTag}
+                    <SkipLink />
                     <Navbar className='bg-sandLight' maxWidth='full'>
                         <NavbarBrand>
                             <Link href='/'>
@@ -319,7 +321,7 @@ export default class PortalTemplate extends React.Component<PageProps, PageState
                         <aside aria-label='Menu' className='mt-5 w-56'>
                             {this.props.isAdminArea ? <AdminMenu /> : <MainMenu />}
                         </aside>
-                        <main className='w-full'>
+                        <main className='outline-none w-full' id={mainContentID} tabIndex={-1}>
                             <OrganizationContext.Provider
                                 value={{
                                     organization: this.state.organization,
