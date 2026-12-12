@@ -183,6 +183,7 @@ export default class LoginForm extends React.Component<PageProps, PageState> {
                         endContent={
                             <button
                                 aria-label='toggle password visibility'
+                                aria-pressed={this.state.showPassword}
                                 className='focus:outline-solid outline-transparent'
                                 type='button'
                                 onClick={() => this.togglePasswordVisibility()}

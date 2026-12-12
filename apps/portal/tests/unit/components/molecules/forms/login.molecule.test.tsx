@@ -91,6 +91,18 @@ describe('LoginForm', () => {
             expect(screen.getByTestId('eye-filled-icon')).toBeTruthy();
             expect(screen.queryByTestId('eye-slash-filled-icon')).toBeNull();
         });
+
+        it("says whether the password is shown, through the button's pressed state", () => {
+            render(<LoginForm {...defaultProps} />);
+
+            const button = screen.getByRole('button', { name: 'toggle password visibility' });
+
+            expect(button.getAttribute('aria-pressed')).toBe('false');
+
+            fireEvent.click(button);
+
+            expect(button.getAttribute('aria-pressed')).toBe('true');
+        });
     });
 
     describe('togglePasswordVisibility', () => {
