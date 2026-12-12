@@ -138,7 +138,7 @@ export default class TicketView extends React.Component<ViewProps, ViewState> {
                     <span className='font-bold text-black'>{personName(message.author)}</span>
                     <span className='text-default-500'>{formatTime(message.createdOn)}</span>
                     {message.isInternal && (
-                        <Chip color='warning' size='sm' variant='flat'>
+                        <Chip classNames={{ content: 'text-warning-800' }} color='warning' size='sm' variant='flat'>
                             Internal note
                         </Chip>
                     )}

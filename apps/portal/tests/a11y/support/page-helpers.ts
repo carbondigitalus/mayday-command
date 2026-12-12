@@ -70,3 +70,23 @@ export async function seedTicket(status = 'open', isAssignedToMe = false): Promi
 export async function resetTickets(): Promise<void> {
     await fetch(`${stubAPIURL}/__reset-tickets`, { method: 'POST' });
 }
+
+/** Adds a tag to the stub, and answers its ID. */
+export async function seedTag(label = 'Needs parts', slug = 'needs-parts'): Promise<string> {
+    const response = await fetch(`${stubAPIURL}/tag`, {
+        body: JSON.stringify({ label, slug }),
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST'
+    });
+
+    return ((await response.json()) as { data: { id: string } }).data.id;
+}
+
+/** Gives the stub's listed account a platform role, so the department member search finds it. */
+export async function makeListedAccountStaff(): Promise<void> {
+    await fetch(`${stubAPIURL}/account/admin/account-9/role`, {
+        body: JSON.stringify({ role: 'platform:agent' }),
+        headers: { 'Content-Type': 'application/json' },
+        method: 'PATCH'
+    });
+}

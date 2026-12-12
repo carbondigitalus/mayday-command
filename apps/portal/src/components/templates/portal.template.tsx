@@ -312,7 +312,9 @@ export default class PortalTemplate extends React.Component<PageProps, PageState
                         </NavbarContent>
                     </Navbar>
                     <section className='flex w-full'>
-                        <aside className='mt-5 w-56'>{this.props.isAdminArea ? <AdminMenu /> : <MainMenu />}</aside>
+                        <aside aria-label='Menu' className='mt-5 w-56'>
+                            {this.props.isAdminArea ? <AdminMenu /> : <MainMenu />}
+                        </aside>
                         <main className='w-full'>
                             <OrganizationContext.Provider
                                 value={{

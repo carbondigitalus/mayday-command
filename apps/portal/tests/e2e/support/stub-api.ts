@@ -100,7 +100,7 @@ export interface RecordedRequest {
  * `POST /__account` (`{ hasOrganization, hasPendingInvitations, organizationRole }`) sets who the signed-in account
  * is in its organization: the role it holds there (`organization:member` to start), whether it has an organization at
  * all (true to start), and whether `GET /invitation/account` and `GET /invitation/organization/:id` list a pending
- * invitation (false to start). It isn't recorded. `POST /__ticket` (`{ isAssignedToMe, status }`) adds a ticket with a customer
+ * invitation (false to start). It isn't recorded. `POST /__ticket` (`{ isAssignedToMe, status }`) adds a ticket, in the first department, with a customer
  * message that has an attachment, a reply from an agent, and an event, in that status (`open` to start), and answers
  * its ID, assigned to the signed-in account when `isAssignedToMe` is true. `POST /__reset-tickets` empties the tickets. Neither is recorded.
  *
@@ -583,6 +583,7 @@ async function handle(
     if (path === '/__ticket') {
         const created = createTicket(state, {
             body: 'The printer on the second floor will not print.',
+            departmentID: listedDepartment.id,
             files: ['printer-log.txt'],
             subject: 'Printer will not print'
         });

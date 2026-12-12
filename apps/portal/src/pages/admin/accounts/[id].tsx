@@ -192,9 +192,9 @@ class AdminAccountDetailPage extends React.Component<PageProps, PageState> {
                                 role={account.role}
                             />
 
-                            <h3 className='border-b-4 border-safetyYellow font-bold mb-3 pb-2 text-black text-lg'>
+                            <h2 className='border-b-4 border-safetyYellow font-bold mb-3 pb-2 text-black text-lg'>
                                 Organizations
-                            </h3>
+                            </h2>
 
                             {(account.membershipList ?? []).length === 0 && (
                                 <p>This account does not belong to any organizations.</p>
