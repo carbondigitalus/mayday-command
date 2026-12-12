@@ -20,6 +20,8 @@ interface StubState {
     tags: Record<string, unknown>[];
     /** The tickets a spec has created, each with its messages and events. */
     tickets: StubTicket[];
+    /** How long every answer but a test endpoint's waits, in milliseconds, so a spec can see a page while it loads. */
+    delayMS: number;
     /** Whether the signed-in account belongs to an organization. False is an account that still has to make one. */
     hasOrganization: boolean;
     /** Whether the organization and the account have a pending invitation each. */
@@ -104,6 +106,9 @@ export interface RecordedRequest {
  * message that has an attachment, a reply from an agent, and an event, in that status (`open` to start), and answers
  * its ID, assigned to the signed-in account when `isAssignedToMe` is true. `POST /__reset-tickets` empties the tickets. Neither is recorded.
  *
+ * `POST /__delay` (`{ delayMS }`) makes every answer but a test endpoint's wait that long, so a spec can see a page
+ * while it loads; 0, the start, turns it off. It isn't recorded.
+ *
  * Invitation preview, picked by the invitation token:
  *
  * - `POST /invitation/preview`  `valid-invitation` answers who invited whom, to what; any other token is an
@@ -161,6 +166,7 @@ export function startStubAPI(port: number = stubAPIPort, portalURL: string = app
     const requests: RecordedRequest[] = [];
     const state: StubState = {
         adminExists: true,
+        delayMS: 0,
         hasOrganization: true,
         hasPendingInvitations: false,
         organizationRole: 'organization:member',
@@ -393,6 +399,10 @@ async function handle(
 ) {
     const path = (req.url ?? '/').split('?')[0].replace(/\/+$/, '') || '/';
 
+    if (state.delayMS && !path.startsWith('/__') && req.method !== 'OPTIONS') {
+        await new Promise((resolve) => setTimeout(resolve, state.delayMS));
+    }
+
     // the portal runs on another origin, so every API call is cross-origin and carries credentials
     res.setHeader('Access-Control-Allow-Origin', portalURL);
     res.setHeader('Access-Control-Allow-Credentials', 'true');
@@ -568,6 +578,13 @@ async function handle(
         state.hasPendingInvitations = body.hasPendingInvitations === true;
         state.organizationRole =
             typeof body.organizationRole === 'string' ? body.organizationRole : 'organization:member';
+        res.writeHead(204);
+        res.end();
+        return;
+    }
+
+    if (path === '/__delay') {
+        state.delayMS = typeof body.delayMS === 'number' ? body.delayMS : 0;
         res.writeHead(204);
         res.end();
         return;

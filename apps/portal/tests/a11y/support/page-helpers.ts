@@ -90,3 +90,22 @@ export async function makeListedAccountStaff(): Promise<void> {
         method: 'PATCH'
     });
 }
+
+/** Makes the stub wait this long before it answers, so a page can be seen while it loads. 0 turns it off. */
+export async function setDelay(delayMS = 0): Promise<void> {
+    await fetch(`${stubAPIURL}/__delay`, {
+        body: JSON.stringify({ delayMS }),
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST'
+    });
+}
+
+/** How long a menu or list takes to finish opening, in milliseconds. */
+const menuAnimationMS = 700;
+
+/** Clicks this element, then waits for a menu or list it opens to finish drawing. */
+export async function openMenu(driver: WebDriver, trigger: By, opened: By): Promise<void> {
+    await (await driver.wait(until.elementLocated(trigger), waitMS)).click();
+    await driver.wait(until.elementLocated(opened), waitMS);
+    await driver.sleep(menuAnimationMS);
+}

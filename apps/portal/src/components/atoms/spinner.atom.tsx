@@ -32,6 +32,8 @@ export default class Spinner extends React.Component<PageProps> {
             // the modal portal always mounts after this component's tree.
             // The spinner is meant to block everything, modal included.
             <div
+                aria-label='Loading'
+                role='status'
                 className={`fixed inset-0 flex flex-col items-center justify-center ${bgColor} z-100`}
                 style={{ opacity: opacity }}
             >

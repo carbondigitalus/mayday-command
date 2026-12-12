@@ -209,7 +209,7 @@ export default class DepartmentDetailsForm extends React.Component<FormProps, Fo
                     )}
 
                     {isSaved && (
-                        <p className='font-bold text-success' role='status'>
+                        <p className='font-bold text-success-700' role='status'>
                             Department saved.
                         </p>
                     )}

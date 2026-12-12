@@ -160,6 +160,7 @@ export default class TicketDetailsForm extends React.Component<DetailsProps, Det
                     isDisabled={this.state.isSaving}
                     label={label}
                     labelPlacement='outside'
+                    popoverProps={{ dialogProps: { 'aria-label': label } }}
                     onSelectionChange={(keys) => {
                         if (keys === 'all' || keys.size === 0) {
                             return;
@@ -190,6 +191,7 @@ export default class TicketDetailsForm extends React.Component<DetailsProps, Det
                     isDisabled={isSaving}
                     label='Tags'
                     labelPlacement='outside'
+                    popoverProps={{ dialogProps: { 'aria-label': 'Tags' } }}
                     onSelectionChange={(keys) =>
                         this.save({ tagIDList: keys === 'all' ? [] : Array.from(keys).map(String) })
                     }

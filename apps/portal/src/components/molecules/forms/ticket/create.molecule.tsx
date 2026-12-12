@@ -251,6 +251,7 @@ export default class TicketCreateForm extends React.Component<Record<string, nev
                 label={label}
                 labelPlacement='outside'
                 name={field}
+                popoverProps={{ dialogProps: { 'aria-label': label } }}
                 onSelectionChange={(keys) => {
                     const selected = keys === 'all' ? undefined : String(Array.from(keys)[0]);
                     const option = options.find((candidate) => candidate.key === selected);
@@ -291,6 +292,7 @@ export default class TicketCreateForm extends React.Component<Record<string, nev
                     classNames={selectClassNames}
                     label='Tags (optional)'
                     labelPlacement='outside'
+                    popoverProps={{ dialogProps: { 'aria-label': 'Tags' } }}
                     onSelectionChange={(keys) =>
                         this.setState({ tagIDList: keys === 'all' ? [] : Array.from(keys).map(String) })
                     }

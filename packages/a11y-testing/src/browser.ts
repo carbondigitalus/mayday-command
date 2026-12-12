@@ -1,6 +1,6 @@
 // NPM Modules
 import { Builder, WebDriver } from 'selenium-webdriver';
-import { Options as ChromeOptions } from 'selenium-webdriver/chrome';
+import { Driver as ChromeDriver, Options as ChromeOptions } from 'selenium-webdriver/chrome';
 
 /** The size of the browser window, in pixels. */
 export interface Viewport {
@@ -10,11 +10,25 @@ export interface Viewport {
     width?: number;
 }
 
-/** A headless Chrome at the given size. Selenium Manager finds or downloads the matching driver. */
-export function startBrowser({ height = 900, width = 1280 }: Viewport = {}): Promise<WebDriver> {
+/** A headless Chrome at the given size. Selenium Manager finds or downloads the matching driver.
+ *
+ * Chrome won't make a window narrower than about 485 pixels, so the page's own viewport is set to the size asked
+ * for as well. Without that, a "320 pixel" test would run on a 485 pixel page and miss what only a phone shows. */
+export async function startBrowser({ height = 900, width = 1280 }: Viewport = {}): Promise<WebDriver> {
     const options = new ChromeOptions();
 
     options.addArguments('--headless=new', `--window-size=${width},${height}`, '--disable-gpu');
 
-    return new Builder().forBrowser('chrome').setChromeOptions(options).build();
+    const driver = await new Builder().forBrowser('chrome').setChromeOptions(options).build();
+
+    if (driver instanceof ChromeDriver) {
+        await driver.sendDevToolsCommand('Emulation.setDeviceMetricsOverride', {
+            deviceScaleFactor: 1,
+            height,
+            mobile: false,
+            width
+        });
+    }
+
+    return driver;
 }

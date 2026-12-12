@@ -248,7 +248,7 @@ export default class PortalTemplate extends React.Component<PageProps, PageState
                                 </span>
                             )}
                             {!this.props.isAdminArea && this.state.organizationList.length > 0 && (
-                                <Dropdown placement='bottom-end'>
+                                <Dropdown dialogProps={{ 'aria-label': 'Organization' }} placement='bottom-end'>
                                     <DropdownTrigger>
                                         <button
                                             className='bg-greenDarkest cursor-pointer flex font-bold gap-2 items-center mr-4 px-4 py-2 rounded-lg text-sandLight'
@@ -270,7 +270,11 @@ export default class PortalTemplate extends React.Component<PageProps, PageState
                                     </DropdownMenu>
                                 </Dropdown>
                             )}
-                            <Dropdown placement='bottom-end' className='bg-greenDarkest'>
+                            <Dropdown
+                                className='bg-greenDarkest'
+                                dialogProps={{ 'aria-label': 'Profile' }}
+                                placement='bottom-end'
+                            >
                                 <DropdownTrigger className='cursor-pointer'>
                                     <Avatar
                                         isBordered

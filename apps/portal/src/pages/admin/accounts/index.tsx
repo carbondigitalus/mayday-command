@@ -133,6 +133,7 @@ export default class AdminAccountsPage extends React.Component<Record<string, ne
                             classNames={{ label: 'font-bold text-md text-white!' }}
                             label='Status'
                             labelPlacement='outside'
+                            popoverProps={{ dialogProps: { 'aria-label': 'Status' } }}
                             placeholder='All'
                             selectedKeys={this.state.isActive ? [this.state.isActive] : []}
                             onSelectionChange={(keys) => {
