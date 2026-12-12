@@ -6,6 +6,8 @@ import PortalTemplate from './portal.template';
 
 interface PageProps {
     children: React.ReactNode;
+    /** What the browser tab says before `| Mayday Command`, when `pageTitle` doesn't tell this page from another. */
+    documentTitle?: string;
     pageTitle: string;
 }
 
@@ -13,7 +15,7 @@ interface PageProps {
 export default class AdminTemplate extends React.Component<PageProps> {
     render() {
         return (
-            <PortalTemplate isAdminArea pageTitle={this.props.pageTitle}>
+            <PortalTemplate documentTitle={this.props.documentTitle} isAdminArea pageTitle={this.props.pageTitle}>
                 {this.props.children}
             </PortalTemplate>
         );

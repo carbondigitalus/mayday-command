@@ -83,7 +83,7 @@ describe('Tickets (browser)', () => {
         await (await waitForButton(driver, 'Create Ticket')).click();
 
         await waitForURL(driver, '/ticket/ticket-1');
-        await waitFor(By.xpath('//h1[contains(., "Printer offline")]'));
+        await waitFor(By.xpath('//h2[contains(., "Printer offline")]'));
         await waitFor(By.xpath('//p[contains(., "The printer is down.")]'));
         await waitFor(By.linkText('note.txt'));
 
@@ -122,7 +122,7 @@ describe('Tickets (browser)', () => {
         await setSignedInRole('platform:agent');
         await driver.get(`${ticketsURL}/ticket-1`);
 
-        await waitFor(By.xpath('//h1[contains(., "Printer offline")]'));
+        await waitFor(By.xpath('//h2[contains(., "Printer offline")]'));
         await choose('Assignee', 'Assign to me');
         await waitFor(By.xpath('//li[contains(., "changed the assignee from nobody to Jane Doe")]'));
 

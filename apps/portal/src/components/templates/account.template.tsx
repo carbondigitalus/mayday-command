@@ -25,8 +25,10 @@ interface PageProps {
 /** The wrapper for the My Account pages: the portal frame and the section links, around the page's own content. */
 export default class AccountTemplate extends React.Component<PageProps> {
     render() {
+        const section = sections.find((candidate) => candidate.key === this.props.activeTab);
+
         return (
-            <PortalTemplate pageTitle='My Account'>
+            <PortalTemplate documentTitle={`${section?.title} | My Account`} pageTitle='My Account'>
                 <div id='account-page' className='bg-greenDarkest m-20 p-10 rounded-2xl w-8/12'>
                     <div className='bg-white flex rounded-2xl'>
                         <nav aria-label='Account sections' className='flex flex-col gap-4 p-6 shrink-0 w-60'>
@@ -50,7 +52,7 @@ export default class AccountTemplate extends React.Component<PageProps> {
                             })}
                         </nav>
                         <div className='grow p-10'>
-                            <h3 className='font-bold mb-5 text-2xl text-greenDarkest'>{this.props.heading}</h3>
+                            <h2 className='font-bold mb-5 text-2xl text-greenDarkest'>{this.props.heading}</h2>
                             {this.props.children}
                         </div>
                     </div>

@@ -143,10 +143,10 @@ export default class TicketDetailsForm extends React.Component<DetailsProps, Det
     /** A label with its value. */
     private renderDetail(label: string, value: React.ReactNode) {
         return (
-            <div className='mb-3'>
+            <dl className='mb-3'>
                 <dt className='font-bold text-greenDarkest text-sm'>{label}</dt>
                 <dd className='text-black'>{value}</dd>
-            </div>
+            </dl>
         );
     }
 
@@ -248,7 +248,7 @@ export default class TicketDetailsForm extends React.Component<DetailsProps, Det
                         variant='faded'
                     />
                 )}
-                <dl>
+                <div>
                     {isStaff ? (
                         this.renderSelect(
                             'Status',
@@ -353,7 +353,7 @@ export default class TicketDetailsForm extends React.Component<DetailsProps, Det
                     )}
                     {this.renderDetail('Created', formatTime(ticket.createdOn))}
                     {this.renderDetail('Last activity', formatTime(ticket.updatedOn))}
-                </dl>
+                </div>
             </aside>
         );
     }

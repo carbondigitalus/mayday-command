@@ -206,9 +206,9 @@ export default class TicketView extends React.Component<ViewProps, ViewState> {
                 {ticket && (
                     <>
                         <div className='border-b-4 border-safetyYellow flex items-end justify-between mb-6'>
-                            <h1 className='font-bold pb-2 text-3xl text-black'>
+                            <h2 className='font-bold pb-2 text-3xl text-black'>
                                 #{ticket.number} {ticket.subject}
-                            </h1>
+                            </h2>
                             <URLTabs aria-label='Ticket sections' classNames={{ base: 'pb-2' }}>
                                 <Tab key='details' title='Details' />
                                 <Tab key='attachments' title={`Attachments (${this.attachmentCount})`} />

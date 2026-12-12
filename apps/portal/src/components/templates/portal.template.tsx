@@ -12,6 +12,7 @@ import {
     NavbarContent
 } from '@heroui/react';
 import axios from 'axios';
+import Head from 'next/head';
 import Router from 'next/router';
 import * as React from 'react';
 import { getCookie, setCookie } from 'typescript-cookie';
@@ -35,6 +36,8 @@ import { getActiveStep, getApplicableSteps, getOnboardingState } from 'utils/onb
 
 interface PageProps {
     children: any;
+    /** What the browser tab says before `| Mayday Command`, when `pageTitle` doesn't tell this page from another. */
+    documentTitle?: string;
     /** Shows the admin area's frame, and turns away anyone but a platform admin. */
     isAdminArea?: boolean;
     pageTitle: string;
@@ -88,6 +91,15 @@ export default class PortalTemplate extends React.Component<PageProps, PageState
 
     componentDidMount(): void {
         this.onLoadAccountRetrieve();
+    }
+
+    /** The page's `<title>`, set in both of the render's branches so the server-rendered page has it too. */
+    private get documentTitleTag() {
+        return (
+            <Head>
+                <title>{`${this.props.documentTitle ?? this.props.pageTitle} | Mayday Command`}</title>
+            </Head>
+        );
     }
 
     /** Closes the onboarding modal without creating an org. Only the
@@ -213,6 +225,7 @@ export default class PortalTemplate extends React.Component<PageProps, PageState
 
             return (
                 <AccountContext.Provider value={this.state.account}>
+                    {this.documentTitleTag}
                     <Navbar className='bg-sandLight' maxWidth='full'>
                         <NavbarBrand>
                             <Link href='/'>
@@ -325,7 +338,12 @@ export default class PortalTemplate extends React.Component<PageProps, PageState
                 </AccountContext.Provider>
             );
         } else {
-            return <Spinner showSpinner={true} />;
+            return (
+                <>
+                    {this.documentTitleTag}
+                    <Spinner showSpinner={true} />
+                </>
+            );
         }
     }
 }

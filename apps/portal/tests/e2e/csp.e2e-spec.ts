@@ -28,6 +28,7 @@ interface Visit {
 
 /** Every page of the portal. A new page has to be added here, which the first test checks. */
 const visits: Visit[] = [
+    { page: '404', path: '/no-such-page' },
     { page: 'account/index', path: '/account' },
     { page: 'account/invites', path: '/account/invites' },
     { page: 'account/notifications', path: '/account/notifications' },

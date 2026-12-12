@@ -7,6 +7,9 @@ import { stubAPIURL } from './constants';
 /** How long to wait for the page, in milliseconds. */
 const waitMS = 20 * 1000;
 
+/** How long a tab takes to finish switching, in milliseconds, so a scan doesn't read the old panel. */
+const tabAnimationMS = 500;
+
 /** The password the stub accepts. */
 export const validPassword = 'Right-Password-1!';
 
@@ -39,4 +42,31 @@ export async function setAdminExists(adminExists: boolean): Promise<void> {
         headers: { 'Content-Type': 'application/json' },
         method: 'POST'
     });
+}
+
+/** Opens the tab with this name, in a page of vertical tabs. */
+export async function openTab(driver: WebDriver, name: string): Promise<void> {
+    const tab = await driver.wait(
+        until.elementLocated(By.xpath(`//*[@role="tab"][starts-with(normalize-space(.), "${name}")]`)),
+        waitMS
+    );
+
+    await tab.click();
+    await driver.sleep(tabAnimationMS);
+}
+
+/** Adds a ticket to the stub, in this status and assigned to the signed-in account or not, and answers its ID. */
+export async function seedTicket(status = 'open', isAssignedToMe = false): Promise<string> {
+    const response = await fetch(`${stubAPIURL}/__ticket`, {
+        body: JSON.stringify({ isAssignedToMe, status }),
+        headers: { 'Content-Type': 'application/json' },
+        method: 'POST'
+    });
+
+    return ((await response.json()) as { data: { id: string } }).data.id;
+}
+
+/** Empties the stub's tickets. */
+export async function resetTickets(): Promise<void> {
+    await fetch(`${stubAPIURL}/__reset-tickets`, { method: 'POST' });
 }

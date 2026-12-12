@@ -73,9 +73,9 @@ describe('MessageEditor', () => {
     });
 
     it.each([
-        ['Heading 1', '# Title'],
-        ['Heading 2', '## Title'],
-        ['Heading 3', '### Title']
+        ['H1 heading', '# Title'],
+        ['H2 heading', '## Title'],
+        ['H3 heading', '### Title']
     ])('has a %s button, which makes the line a heading', async (name, markdown) => {
         const onChange = jest.fn();
 

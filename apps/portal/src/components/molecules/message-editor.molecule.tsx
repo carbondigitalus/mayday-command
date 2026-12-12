@@ -123,7 +123,7 @@ export default class MessageEditor extends React.Component<EditorProps, EditorSt
         return (
             <div aria-label='Formatting' className='flex flex-wrap gap-1 p-2' role='toolbar'>
                 {([1, 2, 3] as const).map((level) =>
-                    this.renderButton(`Heading ${level}`, `H${level}`, editor.isActive('heading', { level }), () =>
+                    this.renderButton(`H${level} heading`, `H${level}`, editor.isActive('heading', { level }), () =>
                         editor.chain().focus().toggleHeading({ level }).run()
                     )
                 )}
@@ -136,7 +136,7 @@ export default class MessageEditor extends React.Component<EditorProps, EditorSt
                 {this.renderButton('Bulleted list', '• List', editor.isActive('bulletList'), () =>
                     editor.chain().focus().toggleBulletList().run()
                 )}
-                {this.renderButton('Numbered list', '1. List', editor.isActive('orderedList'), () =>
+                {this.renderButton('Numbered list', 'Numbered', editor.isActive('orderedList'), () =>
                     editor.chain().focus().toggleOrderedList().run()
                 )}
                 {this.renderButton('Code block', 'Code', editor.isActive('codeBlock'), () =>

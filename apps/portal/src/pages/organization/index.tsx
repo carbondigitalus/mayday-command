@@ -48,9 +48,9 @@ export default class OrganizationArchivePage extends React.Component {
                                                 loading='lazy'
                                                 src={getOrganizationLogoURL(item)}
                                             />
-                                            <h3 className='font-bold text-center text-sandLight text-xl'>
+                                            <h2 className='font-bold text-center text-sandLight text-xl'>
                                                 {item.name}
-                                            </h3>
+                                            </h2>
                                         </CardBody>
                                     </Card>
                                 </Link>
