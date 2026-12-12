@@ -179,7 +179,7 @@ export default class MessageEditor extends React.Component<EditorProps, EditorSt
                     <div className={`bg-default-100 rounded-medium ${errorMessage ? 'border-2 border-danger' : ''}`}>
                         {this.renderToolbar()}
                         <EditorContent
-                            className='[&_.tiptap]:min-h-40 [&_.tiptap_h1]:font-bold [&_.tiptap_h1]:text-2xl [&_.tiptap_h2]:font-bold [&_.tiptap_h2]:text-xl [&_.tiptap_h3]:font-bold [&_.tiptap_h3]:text-lg [&_.tiptap]:outline-none [&_.tiptap]:p-4 [&_.tiptap_a]:text-primary [&_.tiptap_a]:underline [&_.tiptap_ol]:list-decimal [&_.tiptap_ol]:pl-6 [&_.tiptap_pre]:bg-default-200 [&_.tiptap_pre]:p-2 [&_.tiptap_pre]:rounded-md [&_.tiptap_ul]:list-disc [&_.tiptap_ul]:pl-6'
+                            className='[&_.tiptap]:min-h-40 [&_.tiptap_h1]:font-bold [&_.tiptap_h1]:text-2xl [&_.tiptap_h2]:font-bold [&_.tiptap_h2]:text-xl [&_.tiptap_h3]:font-bold [&_.tiptap_h3]:text-lg [&_.tiptap]:outline-none [&_.tiptap]:p-4 [&_.tiptap:focus-visible]:ring-2 [&_.tiptap:focus-visible]:ring-black [&_.tiptap:focus-visible]:ring-inset [&_.tiptap_a]:text-primary [&_.tiptap_a]:underline [&_.tiptap_ol]:list-decimal [&_.tiptap_ol]:pl-6 [&_.tiptap_pre]:bg-default-200 [&_.tiptap_pre]:p-2 [&_.tiptap_pre]:rounded-md [&_.tiptap_ul]:list-disc [&_.tiptap_ul]:pl-6'
                             editor={this.editor}
                         />
                     </div>
