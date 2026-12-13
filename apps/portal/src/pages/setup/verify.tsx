@@ -57,7 +57,7 @@ export default class SetupVerifyPage extends React.Component<PageProps, PageStat
             <>
                 <Head>
                     {generateNextSeo({
-                        title: 'Verify Email | Mayday Command',
+                        title: 'Verify Setup Email | Mayday Command',
                         canonical: 'https://maydaycommand.com/setup/verify',
                         openGraph: { url: 'https://maydaycommand.com/setup/verify' }
                     })}
