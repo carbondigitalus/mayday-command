@@ -127,10 +127,10 @@ export default class MessageEditor extends React.Component<EditorProps, EditorSt
                         editor.chain().focus().toggleHeading({ level }).run()
                     )
                 )}
-                {this.renderButton('Bold', 'B', editor.isActive('bold'), () =>
+                {this.renderButton('Bold', 'Bold', editor.isActive('bold'), () =>
                     editor.chain().focus().toggleBold().run()
                 )}
-                {this.renderButton('Italic', 'I', editor.isActive('italic'), () =>
+                {this.renderButton('Italic', 'Italic', editor.isActive('italic'), () =>
                     editor.chain().focus().toggleItalic().run()
                 )}
                 {this.renderButton('Bulleted list', '• List', editor.isActive('bulletList'), () =>
