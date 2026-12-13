@@ -178,7 +178,13 @@ export function startStubAPI(port: number = stubAPIPort, portalURL: string = app
     };
 
     const server = createServer((req, res) => {
-        void handle(req, res, requests, state, portalURL);
+        /** A browser that leaves while an answer is delayed closes the request, and reading its body then throws. That
+         * is the browser leaving, not a fault in the stub, so only a request that is still open rethrows. */
+        handle(req, res, requests, state, portalURL).catch((error: unknown) => {
+            if (!req.destroyed) {
+                throw error;
+            }
+        });
     });
 
     return new Promise((resolve) => {
