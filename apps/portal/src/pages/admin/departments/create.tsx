@@ -9,7 +9,7 @@ import { AdminTemplate } from 'components/templates';
 export default class AdminDepartmentCreatePage extends React.Component {
     render() {
         return (
-            <AdminTemplate pageTitle='Department Administration'>
+            <AdminTemplate documentTitle='Create Department | Admin' pageTitle='Department Administration'>
                 <div className='mx-20 my-10'>
                     <h1 className='border-b-4 border-safetyYellow font-bold mb-6 pb-2 text-3xl text-black'>
                         Create Department

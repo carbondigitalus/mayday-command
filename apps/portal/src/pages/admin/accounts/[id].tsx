@@ -134,7 +134,7 @@ class AdminAccountDetailPage extends React.Component<PageProps, PageState> {
         const { account, errorMessage, isError, isLoadingAccount } = this.state;
 
         return (
-            <AdminTemplate pageTitle='Account Administration'>
+            <AdminTemplate documentTitle='Account Details | Admin' pageTitle='Account Administration'>
                 <div className='mx-20 my-10'>
                     {isError && (
                         <Alert

@@ -48,7 +48,7 @@ export default class AdminTagsPage extends React.Component<Record<string, never>
         const { errorMessage, isLoading, tags } = this.state;
 
         return (
-            <AdminTemplate pageTitle='Tag Administration'>
+            <AdminTemplate documentTitle='Tags | Admin' pageTitle='Tag Administration'>
                 <div className='mx-20 my-10'>
                     <h1 className='border-b-4 border-safetyYellow font-bold mb-6 pb-2 text-3xl text-black'>Tags</h1>
 
