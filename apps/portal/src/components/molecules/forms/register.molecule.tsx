@@ -205,6 +205,7 @@ export default class RegisterForm extends React.Component<PageProps, PageState> 
                         endContent={
                             <button
                                 aria-label='toggle password visibility'
+                                aria-pressed={this.state.showPassword}
                                 className='focus:outline-solid outline-transparent'
                                 type='button'
                                 onClick={() => this.togglePasswordVisibility()}
@@ -233,6 +234,7 @@ export default class RegisterForm extends React.Component<PageProps, PageState> 
                         endContent={
                             <button
                                 aria-label='toggle password confirmation visibility'
+                                aria-pressed={this.state.showPasswordConfirmation}
                                 className='focus:outline-solid outline-transparent'
                                 type='button'
                                 onClick={() => this.togglePasswordConfirmationVisibility()}

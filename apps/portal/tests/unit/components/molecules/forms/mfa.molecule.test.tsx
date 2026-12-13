@@ -29,7 +29,7 @@ jest.mock('@heroui/react', () => ({
     Input: ({ label, name, placeholder, errorMessage }: any) => (
         <div>
             <label htmlFor={name}>{label}</label>
-            <input id={name} name={name} placeholder={placeholder} />
+            <input aria-label={label} id={name} name={name} placeholder={placeholder} />
             {errorMessage && <span>{errorMessage}</span>}
         </div>
     )

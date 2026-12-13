@@ -149,6 +149,7 @@ export default class OrganizationLogoForm extends React.Component<PageProps, Pag
                         <input
                             ref={this.fileInputRef}
                             accept='image/*'
+                            aria-label='Logo image file'
                             className='hidden'
                             type='file'
                             onChange={this.handleFileSelect}

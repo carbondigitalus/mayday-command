@@ -91,35 +91,40 @@ export default class AttachmentPicker extends React.Component<PickerProps, Picke
 
         return (
             <div className='flex flex-col gap-2 w-full'>
-                <label className='font-bold text-greenDarkest text-md' htmlFor={id}>
+                <label id={`${id}-label`} className='font-bold text-greenDarkest text-md' htmlFor={id}>
                     Attachments (optional)
                 </label>
                 <div
-                    aria-label='Drop files to attach'
-                    className={`border-2 border-black border-dashed flex flex-col gap-2 items-center p-6 rounded-lg ${isDragging ? 'bg-safetyYellow/30' : 'bg-default-100'}`}
                     onDragLeave={this.handleDragLeave}
                     onDragOver={this.handleDragOver}
                     onDrop={this.handleDrop}
-                    role='group'
+                    role='presentation'
                 >
-                    <p className='font-bold text-black'>Drag and drop files here</p>
-                    <p className='text-default-500 text-sm'>or</p>
-                    <Button
-                        className='bg-black font-bold text-white'
-                        onPress={() => this.inputRef.current?.click()}
-                        type='button'
+                    <div
+                        aria-label='Drop files to attach'
+                        className={`border-2 border-black border-dashed flex flex-col gap-2 items-center p-6 rounded-lg ${isDragging ? 'bg-safetyYellow/30' : 'bg-default-100'}`}
+                        role='group'
                     >
-                        Browse files
-                    </Button>
-                    <input
-                        accept={attachmentContentTypes.join(',')}
-                        className='sr-only'
-                        id={id}
-                        multiple
-                        onChange={this.handleChange}
-                        ref={this.inputRef}
-                        type='file'
-                    />
+                        <p className='font-bold text-black'>Drag and drop files here</p>
+                        <p className='text-default-500 text-sm'>or</p>
+                        <Button
+                            className='bg-black font-bold text-white'
+                            onPress={() => this.inputRef.current?.click()}
+                            type='button'
+                        >
+                            Browse files
+                        </Button>
+                        <input
+                            accept={attachmentContentTypes.join(',')}
+                            aria-labelledby={`${id}-label`}
+                            className='sr-only'
+                            id={id}
+                            multiple
+                            onChange={this.handleChange}
+                            ref={this.inputRef}
+                            type='file'
+                        />
+                    </div>
                 </div>
                 <p className='text-sm text-default-500'>
                     Up to {attachmentMaxCount} files of {attachmentMaxBytes / (1024 * 1024)} MB each: PNG, JPEG, PDF,

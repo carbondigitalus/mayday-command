@@ -46,9 +46,9 @@ jest.mock('@heroui/react', () => ({
     Chip: ({ children }: any) => <span data-testid='chip'>{children}</span>,
     Dropdown: ({ children }: any) => <div>{children}</div>,
     DropdownItem: ({ children, onPress, ...props }: any) => (
-        <div role='menuitem' onClick={onPress} {...props}>
+        <button onClick={onPress} role='menuitem' type='button' {...props}>
             {children}
-        </div>
+        </button>
     ),
     DropdownMenu: ({ children }: any) => <div>{children}</div>,
     DropdownTrigger: ({ children }: any) => <div>{children}</div>,

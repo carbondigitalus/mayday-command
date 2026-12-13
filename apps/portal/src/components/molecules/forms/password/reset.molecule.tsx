@@ -160,6 +160,7 @@ export default class PasswordResetForm extends React.Component<PageProps, PageSt
                         endContent={
                             <button
                                 aria-label='toggle password visibility'
+                                aria-pressed={this.state.showPassword}
                                 className='focus:outline-solid outline-transparent'
                                 type='button'
                                 onClick={() => this.togglePasswordVisibility()}
@@ -188,6 +189,7 @@ export default class PasswordResetForm extends React.Component<PageProps, PageSt
                         endContent={
                             <button
                                 aria-label='toggle password confirmation visibility'
+                                aria-pressed={this.state.showPasswordConfirmation}
                                 className='focus:outline-solid outline-transparent'
                                 type='button'
                                 onClick={() => this.togglePasswordConfirmationVisibility()}

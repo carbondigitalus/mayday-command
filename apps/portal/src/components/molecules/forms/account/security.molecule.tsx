@@ -127,6 +127,7 @@ export default class AccountSecurityForm extends React.Component<PageProps, Page
                         endContent={
                             <button
                                 aria-label='toggle current password visibility'
+                                aria-pressed={this.state.showCurrentPassword}
                                 className='focus:outline-solid outline-transparent'
                                 type='button'
                                 onClick={() => this.toggleCurrentPasswordVisibility(this.state.showCurrentPassword)}
@@ -155,6 +156,7 @@ export default class AccountSecurityForm extends React.Component<PageProps, Page
                         endContent={
                             <button
                                 aria-label='toggle password visibility'
+                                aria-pressed={this.state.showPassword}
                                 className='focus:outline-solid outline-transparent'
                                 type='button'
                                 onClick={() => this.togglePasswordVisibility(this.state.showPassword)}
@@ -183,6 +185,7 @@ export default class AccountSecurityForm extends React.Component<PageProps, Page
                         endContent={
                             <button
                                 aria-label='toggle password confirmation visibility'
+                                aria-pressed={this.state.showPasswordConfirmation}
                                 className='focus:outline-solid outline-transparent'
                                 type='button'
                                 onClick={() =>
