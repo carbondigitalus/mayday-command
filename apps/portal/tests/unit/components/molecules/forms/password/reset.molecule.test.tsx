@@ -31,7 +31,7 @@ jest.mock('@heroui/react', () => ({
     Input: ({ label, name, type, placeholder, endContent, errorMessage }: any) => (
         <div>
             <label htmlFor={name}>{label}</label>
-            <input id={name} name={name} type={type} placeholder={placeholder} />
+            <input aria-label={label} id={name} name={name} type={type} placeholder={placeholder} />
             {endContent}
             {errorMessage && <span>{errorMessage}</span>}
         </div>
@@ -86,6 +86,23 @@ describe('PasswordResetForm', () => {
 
             expect(screen.queryByRole('alert')).toBeNull();
         });
+    });
+
+    describe('pressed state', () => {
+        it.each(['toggle password visibility', 'toggle password confirmation visibility'])(
+            'says whether the password is shown, through the pressed state of "%s"',
+            (label) => {
+                render(<PasswordResetForm {...defaultProps} />);
+
+                const button = screen.getByRole('button', { name: label });
+
+                expect(button.getAttribute('aria-pressed')).toBe('false');
+
+                fireEvent.click(button);
+
+                expect(button.getAttribute('aria-pressed')).toBe('true');
+            }
+        );
     });
 
     describe('togglePasswordVisibility', () => {

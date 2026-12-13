@@ -13,9 +13,13 @@ const ts = require('typescript');
 const workspaces = [
     { checks: ['typecheck', 'build'], name: 'jest-config' },
     { checks: ['typecheck', 'test:unit', 'build'], name: 'utils' },
+    { checks: ['typecheck', 'test:unit', 'build'], name: 'a11y-testing' },
     { checks: ['format', 'lint', 'typecheck', 'test:unit', 'test:e2e', 'test:integration', 'build'], name: 'api' },
-    { checks: ['format', 'lint', 'typecheck', 'test:unit', 'test:e2e', 'test:integration', 'build'], name: 'portal' },
-    { checks: ['lint', 'typecheck', 'build'], name: 'web' }
+    {
+        checks: ['format', 'lint', 'typecheck', 'test:unit', 'test:e2e', 'test:integration', 'test:a11y', 'build'],
+        name: 'portal'
+    },
+    { checks: ['lint', 'typecheck', 'test:a11y', 'build'], name: 'web' }
 ];
 
 /** Fails when one of a Next.js app's prerendered pages carries an executable inline script, which the policy's

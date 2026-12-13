@@ -3,6 +3,7 @@ import { Link } from '@heroui/react';
 import React from 'react';
 
 // Custom Modules
+import ExternalLinkNotice from '../atoms/external-link-notice';
 import SocialLinks from '../molecules/social-links';
 
 /** A link in a footer column. */
@@ -112,6 +113,7 @@ export default class Footer extends React.Component {
                                                         isExternal={link.isExternal}
                                                     >
                                                         {link.label}
+                                                        {link.isExternal && <ExternalLinkNotice />}
                                                     </Link>
                                                 </li>
                                             ))}
@@ -134,6 +136,7 @@ export default class Footer extends React.Component {
                                         isExternal
                                     >
                                         Carbon Digital
+                                        <ExternalLinkNotice />
                                     </Link>
                                     &nbsp;&middot; Mayday Command is released under the&nbsp;
                                     <Link
@@ -142,6 +145,7 @@ export default class Footer extends React.Component {
                                         isExternal
                                     >
                                         MIT License
+                                        <ExternalLinkNotice />
                                     </Link>
                                     .
                                 </p>

@@ -98,7 +98,7 @@ export default class AdminAccountsPage extends React.Component<Record<string, ne
         const hasNextPage = page * limit < total;
 
         return (
-            <AdminTemplate pageTitle='Account Administration'>
+            <AdminTemplate documentTitle='Accounts | Admin' pageTitle='Account Administration'>
                 <div className='mx-20 my-10'>
                     <h1 className='border-b-4 border-safetyYellow font-bold mb-6 pb-2 text-3xl text-black'>
                         Account Search
@@ -133,6 +133,7 @@ export default class AdminAccountsPage extends React.Component<Record<string, ne
                             classNames={{ label: 'font-bold text-md text-white!' }}
                             label='Status'
                             labelPlacement='outside'
+                            popoverProps={{ dialogProps: { 'aria-label': 'Status' } }}
                             placeholder='All'
                             selectedKeys={this.state.isActive ? [this.state.isActive] : []}
                             onSelectionChange={(keys) => {

@@ -73,7 +73,7 @@ class AdminDepartmentPage extends React.Component<PageProps, PageState> {
         const { department, errorMessage, isLoading } = this.state;
 
         return (
-            <AdminTemplate pageTitle='Department Administration'>
+            <AdminTemplate documentTitle='Department Details | Admin' pageTitle='Department Administration'>
                 <div className='mx-20 my-10'>
                     {errorMessage && (
                         <Alert

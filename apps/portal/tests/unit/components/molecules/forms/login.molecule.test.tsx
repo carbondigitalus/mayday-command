@@ -29,7 +29,7 @@ jest.mock('@heroui/react', () => ({
     Input: ({ label, name, type, placeholder, endContent, errorMessage }: any) => (
         <div>
             <label htmlFor={name}>{label}</label>
-            <input id={name} name={name} type={type} placeholder={placeholder} />
+            <input aria-label={label} id={name} name={name} type={type} placeholder={placeholder} />
             {endContent}
             {errorMessage && <span>{errorMessage}</span>}
         </div>
@@ -90,6 +90,18 @@ describe('LoginForm', () => {
 
             expect(screen.getByTestId('eye-filled-icon')).toBeTruthy();
             expect(screen.queryByTestId('eye-slash-filled-icon')).toBeNull();
+        });
+
+        it("says whether the password is shown, through the button's pressed state", () => {
+            render(<LoginForm {...defaultProps} />);
+
+            const button = screen.getByRole('button', { name: 'toggle password visibility' });
+
+            expect(button.getAttribute('aria-pressed')).toBe('false');
+
+            fireEvent.click(button);
+
+            expect(button.getAttribute('aria-pressed')).toBe('true');
         });
     });
 

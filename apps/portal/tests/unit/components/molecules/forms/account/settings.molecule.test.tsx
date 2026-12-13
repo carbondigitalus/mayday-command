@@ -8,7 +8,14 @@ jest.mock('@heroui/react', () => ({
     Input: ({ label, name, defaultValue, isDisabled }: any) => (
         <div>
             <label htmlFor={name}>{label}</label>
-            <input id={name} name={name} defaultValue={defaultValue} disabled={isDisabled} readOnly />
+            <input
+                aria-label={label}
+                id={name}
+                name={name}
+                defaultValue={defaultValue}
+                disabled={isDisabled}
+                readOnly
+            />
         </div>
     )
 }));

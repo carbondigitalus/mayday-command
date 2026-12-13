@@ -143,10 +143,10 @@ export default class TicketDetailsForm extends React.Component<DetailsProps, Det
     /** A label with its value. */
     private renderDetail(label: string, value: React.ReactNode) {
         return (
-            <div className='mb-3'>
+            <dl className='mb-3'>
                 <dt className='font-bold text-greenDarkest text-sm'>{label}</dt>
                 <dd className='text-black'>{value}</dd>
-            </div>
+            </dl>
         );
     }
 
@@ -160,6 +160,7 @@ export default class TicketDetailsForm extends React.Component<DetailsProps, Det
                     isDisabled={this.state.isSaving}
                     label={label}
                     labelPlacement='outside'
+                    popoverProps={{ dialogProps: { 'aria-label': label } }}
                     onSelectionChange={(keys) => {
                         if (keys === 'all' || keys.size === 0) {
                             return;
@@ -190,6 +191,7 @@ export default class TicketDetailsForm extends React.Component<DetailsProps, Det
                     isDisabled={isSaving}
                     label='Tags'
                     labelPlacement='outside'
+                    popoverProps={{ dialogProps: { 'aria-label': 'Tags' } }}
                     onSelectionChange={(keys) =>
                         this.save({ tagIDList: keys === 'all' ? [] : Array.from(keys).map(String) })
                     }
@@ -248,7 +250,7 @@ export default class TicketDetailsForm extends React.Component<DetailsProps, Det
                         variant='faded'
                     />
                 )}
-                <dl>
+                <div>
                     {isStaff ? (
                         this.renderSelect(
                             'Status',
@@ -353,7 +355,7 @@ export default class TicketDetailsForm extends React.Component<DetailsProps, Det
                     )}
                     {this.renderDetail('Created', formatTime(ticket.createdOn))}
                     {this.renderDetail('Last activity', formatTime(ticket.updatedOn))}
-                </dl>
+                </div>
             </aside>
         );
     }

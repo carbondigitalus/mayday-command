@@ -15,6 +15,7 @@ import {
 import React from 'react';
 
 // Custom Modules
+import ExternalLinkNotice from '../atoms/external-link-notice';
 import ChevronDown from '../atoms/icons/ChevronDown';
 import Menu from '../atoms/icons/Menu';
 import SocialLinks from '../molecules/social-links';
@@ -59,6 +60,29 @@ export default class Header extends React.Component<PageProps, PageState> {
         };
     }
 
+    /** The page header. The mobile menu is drawn inside it, so its links are part of the banner landmark. HeroUI would
+     * otherwise draw the menu at the end of the page, outside every landmark. */
+    private headerRef = React.createRef<HTMLElement>();
+
+    /** The button that opens and closes the mobile menu, which gets focus back when Escape closes the menu. */
+    private menuButtonRef = React.createRef<HTMLButtonElement>();
+
+    componentDidMount() {
+        document.addEventListener('keydown', this.closeMenuOnEscape);
+    }
+
+    componentWillUnmount() {
+        document.removeEventListener('keydown', this.closeMenuOnEscape);
+    }
+
+    /** Closes the mobile menu when Escape is pressed, and puts focus back on the button that opened it. */
+    private closeMenuOnEscape = (event: KeyboardEvent) => {
+        if (event.key === 'Escape' && this.state.isMenuOpen) {
+            this.setIsMenuOpen(false);
+            this.menuButtonRef.current?.focus();
+        }
+    };
+
     private setIsMenuOpen = (isOpen: boolean) => {
         this.setState({ isMenuOpen: isOpen });
     };
@@ -101,7 +125,7 @@ export default class Header extends React.Component<PageProps, PageState> {
         const mobileOnlyNavItems = [];
 
         return (
-            <header>
+            <header ref={this.headerRef}>
                 {/* Top Bar */}
                 <div className='bg-black text-white p-1 w-full hidden lg:block'>
                     <div className='max-w-7xl mx-auto px-4'>
@@ -152,6 +176,7 @@ export default class Header extends React.Component<PageProps, PageState> {
                                 {item.children ? (
                                     <Dropdown
                                         classNames={{ content: 'bg-white min-w-48 p-1 rounded-lg' }}
+                                        dialogProps={{ 'aria-label': item.label }}
                                         placement='bottom-start'
                                     >
                                         <DropdownTrigger>
@@ -180,8 +205,10 @@ export default class Header extends React.Component<PageProps, PageState> {
                                                     key={child.label}
                                                     rel={child.isExternal ? 'noopener noreferrer' : undefined}
                                                     target={child.isExternal ? '_blank' : undefined}
+                                                    textValue={child.label}
                                                 >
                                                     {child.label}
+                                                    {child.isExternal && <ExternalLinkNotice />}
                                                 </DropdownItem>
                                             ))}
                                         </DropdownMenu>
@@ -203,8 +230,12 @@ export default class Header extends React.Component<PageProps, PageState> {
                         <NavbarItem>
                             <button
                                 onClick={() => this.setIsMenuOpen(!isMenuOpen)}
+                                aria-controls='mobile-menu'
+                                aria-expanded={isMenuOpen}
                                 aria-label={isMenuOpen ? 'Close menu' : 'Open menu'}
                                 className='lg:hidden text-black p-2'
+                                ref={this.menuButtonRef}
+                                type='button'
                             >
                                 <Menu className='fill-black cursor-pointer' size={40} />
                             </button>
@@ -212,6 +243,8 @@ export default class Header extends React.Component<PageProps, PageState> {
                     </NavbarContent>
 
                     <NavbarMenu
+                        id='mobile-menu'
+                        portalContainer={this.headerRef.current ?? undefined}
                         className='bg-black mobile-nav-wrapper pb-[calc(env(safe-area-inset-bottom)+6rem)] pt-10'
                         motionProps={{ variants: mobileMenuVariants }}
                     >
@@ -230,6 +263,7 @@ export default class Header extends React.Component<PageProps, PageState> {
                                                 isExternal={child.isExternal}
                                             >
                                                 {child.label}
+                                                {child.isExternal && <ExternalLinkNotice />}
                                             </Link>
                                         </NavbarMenuItem>
                                     ))}

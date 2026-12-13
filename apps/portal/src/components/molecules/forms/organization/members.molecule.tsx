@@ -285,6 +285,7 @@ export default class OrganizationMembersForm extends React.Component<PageProps, 
                                 label='Role'
                                 labelPlacement='outside'
                                 name='role'
+                                popoverProps={{ dialogProps: { 'aria-label': 'Role' } }}
                                 placeholder='Select a role'
                             >
                                 {organizationRoles.map((role) => (

@@ -149,7 +149,7 @@ export default class DepartmentMembersForm extends React.Component<FormProps, Fo
                     />
                 )}
 
-                <h3 className='font-bold mb-2 text-black text-lg'>Add a member</h3>
+                <h2 className='font-bold mb-2 text-black text-lg'>Add a member</h2>
                 <Form
                     aria-label='Find platform staff'
                     className='flex flex-row gap-4 items-end mb-4'
@@ -193,7 +193,7 @@ export default class DepartmentMembersForm extends React.Component<FormProps, Fo
                     )}
                 </ul>
 
-                <h3 className='font-bold mb-2 mt-8 text-black text-lg'>Current members</h3>
+                <h2 className='font-bold mb-2 mt-8 text-black text-lg'>Current members</h2>
                 {memberList.length === 0 && <p>This department has no members yet.</p>}
 
                 <ul aria-label='Members' className='flex flex-col gap-3'>

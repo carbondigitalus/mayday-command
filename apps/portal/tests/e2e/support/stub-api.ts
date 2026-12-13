@@ -20,6 +20,14 @@ interface StubState {
     tags: Record<string, unknown>[];
     /** The tickets a spec has created, each with its messages and events. */
     tickets: StubTicket[];
+    /** How long every answer but a test endpoint's waits, in milliseconds, so a spec can see a page while it loads. */
+    delayMS: number;
+    /** Whether the signed-in account belongs to an organization. False is an account that still has to make one. */
+    hasOrganization: boolean;
+    /** Whether the organization and the account have a pending invitation each. */
+    hasPendingInvitations: boolean;
+    /** The role the signed-in account holds in its organization. */
+    organizationRole: string;
     /** The signed-in account's role, if it has one. */
     role?: string;
 }
@@ -91,6 +99,21 @@ export interface RecordedRequest {
  *                                (403); anything else creates the admin, sets `adminExists`, and returns an email
  *                                verification token
  *
+ * `POST /__account` (`{ hasOrganization, hasPendingInvitations, organizationRole }`) sets who the signed-in account
+ * is in its organization: the role it holds there (`organization:member` to start), whether it has an organization at
+ * all (true to start), and whether `GET /invitation/account` and `GET /invitation/organization/:id` list a pending
+ * invitation (false to start). It isn't recorded. `POST /__ticket` (`{ isAssignedToMe, status }`) adds a ticket, in the first department, with a customer
+ * message that has an attachment, a reply from an agent, and an event, in that status (`open` to start), and answers
+ * its ID, assigned to the signed-in account when `isAssignedToMe` is true. `POST /__reset-tickets` empties the tickets. Neither is recorded.
+ *
+ * `POST /__delay` (`{ delayMS }`) makes every answer but a test endpoint's wait that long, so a spec can see a page
+ * while it loads; 0, the start, turns it off. It isn't recorded.
+ *
+ * Invitation preview, picked by the invitation token:
+ *
+ * - `POST /invitation/preview`  `valid-invitation` answers who invited whom, to what; any other token is an
+ *                               invitation that is no longer valid (404)
+ *
  * `adminExists` starts true, so every spec but setup's sees an installed portal. A spec switches it with
  * `POST /__admin-exists` (`{ adminExists }`), which isn't recorded.
  *
@@ -126,6 +149,7 @@ export interface RecordedRequest {
  * Tickets, which start empty. The signed-in account is the requester and the actor of every change. Multipart bodies
  * are recorded with their text fields, and the names of their files under `files`:
  *
+ * - `GET /organization/:id`            the organization, with its logo
  * - `GET /organization`                one organization, {@link signedInAccount}'s, and `/organization/:id/member` its
  *                                      members
  * - `GET /ticket` and `GET /ticket/:id`  the tickets, or one with its messages and events. The list is filtered by
@@ -142,6 +166,10 @@ export function startStubAPI(port: number = stubAPIPort, portalURL: string = app
     const requests: RecordedRequest[] = [];
     const state: StubState = {
         adminExists: true,
+        delayMS: 0,
+        hasOrganization: true,
+        hasPendingInvitations: false,
+        organizationRole: 'organization:member',
         departments: [{ ...listedDepartment }],
         memberOf: [],
         myDepartments: [listedDepartment.id],
@@ -150,7 +178,13 @@ export function startStubAPI(port: number = stubAPIPort, portalURL: string = app
     };
 
     const server = createServer((req, res) => {
-        void handle(req, res, requests, state, portalURL);
+        /** A browser that leaves while an answer is delayed closes the request, and reading its body then throws. That
+         * is the browser leaving, not a fault in the stub, so only a request that is still open rethrows. */
+        handle(req, res, requests, state, portalURL).catch((error: unknown) => {
+            if (!req.destroyed) {
+                throw error;
+            }
+        });
     });
 
     return new Promise((resolve) => {
@@ -211,20 +245,34 @@ const logoImage = Buffer.from(
     'base64'
 );
 
-/** The account `POST /account/` returns: email verified and in one organization, so no onboarding step
- * covers the dashboard. */
+/** The account `POST /account/` returns: email verified and, until a spec says otherwise, in one organization, so
+ * no onboarding step covers the dashboard. */
 const signedInAccount = {
     email: 'member@example.com',
     firstName: 'Jane',
     id: 'account-1',
     lastName: 'Doe',
-    membershipList: [
-        {
-            organization: { id: 'organization-1', logo: { id: 'logo-1' }, name: 'Example Organization' },
-            role: 'organization:member'
-        }
-    ],
+    membershipList: [] as Record<string, unknown>[],
     verifications: { email: { provider: 'otp', status: 'verified', verifiedOn: null } }
+};
+
+/** The organization's membership of the signed-in account, in this role. */
+function signedInMembership(role: string): Record<string, unknown> {
+    return {
+        organization: { id: 'organization-1', isActive: true, logo: { id: 'logo-1' }, name: 'Example Organization' },
+        role
+    };
+}
+
+/** A pending invitation to the organization, as the API lists it. */
+const pendingInvitation = {
+    expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+    id: 'invitation-1',
+    invitedBy: { firstName: 'Sam', id: 'account-9', lastName: 'Listed' },
+    invitedEmail: 'invited@example.com',
+    organization: { id: 'organization-1', name: 'Example Organization' },
+    role: 'organization:member',
+    status: 'pending'
 };
 
 /** The one account the admin area finds. */
@@ -272,6 +320,32 @@ function stubMessage(body: Record<string, unknown>, id: string, createdOn: strin
         id,
         isInternal: body.isInternal === 'true'
     };
+}
+
+/** Opens a ticket for the signed-in account with its first message, and adds it to the stub's tickets. */
+function createTicket(state: StubState, body: Record<string, unknown>): StubTicket {
+    const now = new Date().toISOString();
+    const created: StubTicket = {
+        assignedAccount: null,
+        assignedDepartment: state.departments.find((candidate) => candidate.id === body.departmentID) ?? null,
+        createdOn: now,
+        eventList: [{ actor: signedInPerson, createdOn: now, id: 'event-1', type: 'created' }],
+        id: `ticket-${state.tickets.length + 1}`,
+        messageList: [stubMessage(body, 'message-1', now)],
+        number: state.tickets.length + 1,
+        organization: listedOrganization,
+        priority: String(body.priority ?? 'normal'),
+        requester: { ...signedInPerson, email: signedInAccount.email },
+        status: 'open',
+        subject: String(body.subject ?? ''),
+        tagList: [],
+        type: String(body.type ?? 'general'),
+        updatedOn: now
+    };
+
+    state.tickets.push(created);
+
+    return created;
 }
 
 /** Applies a ticket update the way the API does, with an event for each change. */
@@ -330,6 +404,10 @@ async function handle(
     portalURL: string
 ) {
     const path = (req.url ?? '/').split('?')[0].replace(/\/+$/, '') || '/';
+
+    if (state.delayMS && !path.startsWith('/__') && req.method !== 'OPTIONS') {
+        await new Promise((resolve) => setTimeout(resolve, state.delayMS));
+    }
 
     // the portal runs on another origin, so every API call is cross-origin and carries credentials
     res.setHeader('Access-Control-Allow-Origin', portalURL);
@@ -419,7 +497,17 @@ async function handle(
         }
 
         if (path === '/organization') {
-            return send(res, 200, { data: [listedOrganization] });
+            return send(res, 200, { data: state.hasOrganization ? [listedOrganization] : [] });
+        }
+
+        if (path === `/organization/${listedOrganization.id}`) {
+            return send(res, 200, {
+                data: { ...listedOrganization, isActive: true, logo: { id: logoID } }
+            });
+        }
+
+        if (path === `/invitation/organization/${listedOrganization.id}` || path === '/invitation/account') {
+            return send(res, 200, { data: state.hasPendingInvitations ? [pendingInvitation] : [] });
         }
 
         if (path === `/organization/${listedOrganization.id}/member`) {
@@ -491,6 +579,54 @@ async function handle(
         return;
     }
 
+    if (path === '/__account') {
+        state.hasOrganization = body.hasOrganization !== false;
+        state.hasPendingInvitations = body.hasPendingInvitations === true;
+        state.organizationRole =
+            typeof body.organizationRole === 'string' ? body.organizationRole : 'organization:member';
+        res.writeHead(204);
+        res.end();
+        return;
+    }
+
+    if (path === '/__delay') {
+        state.delayMS = typeof body.delayMS === 'number' ? body.delayMS : 0;
+        res.writeHead(204);
+        res.end();
+        return;
+    }
+
+    if (path === '/__reset-tickets') {
+        state.tickets = [];
+        res.writeHead(204);
+        res.end();
+        return;
+    }
+
+    if (path === '/__ticket') {
+        const created = createTicket(state, {
+            body: 'The printer on the second floor will not print.',
+            departmentID: listedDepartment.id,
+            files: ['printer-log.txt'],
+            subject: 'Printer will not print'
+        });
+
+        changeTicket(
+            created,
+            {
+                assignedAccountID: body.isAssignedToMe === true ? signedInPerson.id : undefined,
+                status: typeof body.status === 'string' ? body.status : 'open'
+            },
+            state
+        );
+        created.messageList.push({
+            ...stubMessage({ body: 'We are looking into it.' }, 'message-2', created.createdOn),
+            author: { firstName: 'Sam', id: 'account-9', lastName: 'Agent' }
+        });
+
+        return send(res, 201, { data: { id: created.id } });
+    }
+
     if (path === '/__role') {
         state.role = typeof body.role === 'string' ? body.role : undefined;
         res.writeHead(204);
@@ -501,30 +637,17 @@ async function handle(
     requests.push({ body, method: req.method ?? '', path });
 
     if (path === '/account') {
-        return send(res, 201, { data: { ...signedInAccount, role: state.role } });
+        return send(res, 201, {
+            data: {
+                ...signedInAccount,
+                membershipList: state.hasOrganization ? [signedInMembership(state.organizationRole)] : [],
+                role: state.role
+            }
+        });
     }
 
     if (path === '/ticket') {
-        const now = new Date().toISOString();
-        const created: StubTicket = {
-            assignedAccount: null,
-            assignedDepartment: state.departments.find((candidate) => candidate.id === body.departmentID) ?? null,
-            createdOn: now,
-            eventList: [{ actor: signedInPerson, createdOn: now, id: 'event-1', type: 'created' }],
-            id: `ticket-${state.tickets.length + 1}`,
-            messageList: [stubMessage(body, 'message-1', now)],
-            number: state.tickets.length + 1,
-            organization: listedOrganization,
-            priority: String(body.priority ?? 'normal'),
-            requester: { ...signedInPerson, email: signedInAccount.email },
-            status: 'open',
-            subject: String(body.subject ?? ''),
-            tagList: [],
-            type: String(body.type ?? 'general'),
-            updatedOn: now
-        };
-
-        state.tickets.push(created);
+        const created = createTicket(state, body);
 
         return send(res, 201, { data: created });
     }
@@ -759,6 +882,26 @@ async function handle(
                 mfaToken: 'token-2',
                 resendAvailableAt: new Date(Date.now() + 60 * 1000).toISOString()
             }
+        });
+    }
+
+    if (path === '/invitation/preview') {
+        if (body.invitationToken === 'valid-invitation') {
+            return send(res, 201, {
+                data: {
+                    invitedEmail: 'invited@example.com',
+                    inviterFirstName: 'Jane',
+                    inviterLastName: 'Doe',
+                    organizationName: 'Acme Corp',
+                    role: 'organization:member'
+                }
+            });
+        }
+
+        return send(res, 404, {
+            error: 'Not Found',
+            message: 'This invitation is no longer valid.',
+            statusCode: 404
         });
     }
 

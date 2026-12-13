@@ -12,6 +12,7 @@ import {
     NavbarContent
 } from '@heroui/react';
 import axios from 'axios';
+import Head from 'next/head';
 import Router from 'next/router';
 import * as React from 'react';
 import { getCookie, setCookie } from 'typescript-cookie';
@@ -24,6 +25,7 @@ import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
 // Custom Modules
 import ChevronDownIcon from 'components/atoms/icons/chevron-down.atom';
 import Spinner from 'components/atoms/spinner.atom';
+import SkipLink, { mainContentID } from 'components/atoms/skip-link.atom';
 import { OnboardingModal } from 'components/organisms';
 import AdminMenu from 'components/organisms/admin.menu';
 import MainMenu from 'components/organisms/main.menu';
@@ -35,6 +37,8 @@ import { getActiveStep, getApplicableSteps, getOnboardingState } from 'utils/onb
 
 interface PageProps {
     children: any;
+    /** What the browser tab says before `| Mayday Command`, when `pageTitle` doesn't tell this page from another. */
+    documentTitle?: string;
     /** Shows the admin area's frame, and turns away anyone but a platform admin. */
     isAdminArea?: boolean;
     pageTitle: string;
@@ -88,6 +92,15 @@ export default class PortalTemplate extends React.Component<PageProps, PageState
 
     componentDidMount(): void {
         this.onLoadAccountRetrieve();
+    }
+
+    /** The page's `<title>`, set in both of the render's branches so the server-rendered page has it too. */
+    private get documentTitleTag() {
+        return (
+            <Head>
+                <title>{`${this.props.documentTitle ?? this.props.pageTitle} | Mayday Command`}</title>
+            </Head>
+        );
     }
 
     /** Closes the onboarding modal without creating an org. Only the
@@ -213,6 +226,8 @@ export default class PortalTemplate extends React.Component<PageProps, PageState
 
             return (
                 <AccountContext.Provider value={this.state.account}>
+                    {this.documentTitleTag}
+                    <SkipLink />
                     <Navbar className='bg-sandLight' maxWidth='full'>
                         <NavbarBrand>
                             <Link href='/'>
@@ -235,7 +250,7 @@ export default class PortalTemplate extends React.Component<PageProps, PageState
                                 </span>
                             )}
                             {!this.props.isAdminArea && this.state.organizationList.length > 0 && (
-                                <Dropdown placement='bottom-end'>
+                                <Dropdown dialogProps={{ 'aria-label': 'Organization' }} placement='bottom-end'>
                                     <DropdownTrigger>
                                         <button
                                             className='bg-greenDarkest cursor-pointer flex font-bold gap-2 items-center mr-4 px-4 py-2 rounded-lg text-sandLight'
@@ -257,7 +272,11 @@ export default class PortalTemplate extends React.Component<PageProps, PageState
                                     </DropdownMenu>
                                 </Dropdown>
                             )}
-                            <Dropdown placement='bottom-end' className='bg-greenDarkest'>
+                            <Dropdown
+                                className='bg-greenDarkest'
+                                dialogProps={{ 'aria-label': 'Profile' }}
+                                placement='bottom-end'
+                            >
                                 <DropdownTrigger className='cursor-pointer'>
                                     <Avatar
                                         isBordered
@@ -299,8 +318,10 @@ export default class PortalTemplate extends React.Component<PageProps, PageState
                         </NavbarContent>
                     </Navbar>
                     <section className='flex w-full'>
-                        <aside className='mt-5 w-56'>{this.props.isAdminArea ? <AdminMenu /> : <MainMenu />}</aside>
-                        <main className='w-full'>
+                        <aside aria-label='Menu' className='mt-5 w-56'>
+                            {this.props.isAdminArea ? <AdminMenu /> : <MainMenu />}
+                        </aside>
+                        <main className='outline-none w-full' id={mainContentID} tabIndex={-1}>
                             <OrganizationContext.Provider
                                 value={{
                                     organization: this.state.organization,
@@ -325,7 +346,12 @@ export default class PortalTemplate extends React.Component<PageProps, PageState
                 </AccountContext.Provider>
             );
         } else {
-            return <Spinner showSpinner={true} />;
+            return (
+                <>
+                    {this.documentTitleTag}
+                    <Spinner showSpinner={true} />
+                </>
+            );
         }
     }
 }

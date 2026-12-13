@@ -52,7 +52,7 @@ export default class AdminDepartmentsPage extends React.Component<Record<string,
         const { departments, errorMessage, isError, isLoading } = this.state;
 
         return (
-            <AdminTemplate pageTitle='Department Administration'>
+            <AdminTemplate documentTitle='Departments | Admin' pageTitle='Department Administration'>
                 <div className='mx-20 my-10'>
                     <h1 className='border-b-4 border-safetyYellow font-bold mb-6 pb-2 text-3xl text-black'>
                         Departments

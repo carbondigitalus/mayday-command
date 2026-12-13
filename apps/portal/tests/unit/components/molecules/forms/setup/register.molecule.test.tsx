@@ -73,7 +73,7 @@ jest.mock('@heroui/react', () => ({
     Input: ({ endContent, errorMessage, isInvalid, label, name, placeholder, type }: MockInputProps) => (
         <div>
             <label htmlFor={name}>{label}</label>
-            <input id={name} name={name} placeholder={placeholder} type={type} />
+            <input aria-label={label} id={name} name={name} placeholder={placeholder} type={type} />
             {endContent}
             {isInvalid && errorMessage && <span>{errorMessage}</span>}
         </div>
@@ -151,6 +151,23 @@ describe('SetupRegisterForm', () => {
 
                 fireEvent.click(screen.getByRole('button', { name: label }));
                 expect(screen.queryByTestId('eye-slash-filled-icon')).toBeNull();
+            }
+        );
+    });
+
+    describe('pressed state', () => {
+        it.each(['toggle password visibility', 'toggle password confirmation visibility'])(
+            'says whether the password is shown, through the pressed state of "%s"',
+            (label) => {
+                render(<SetupRegisterForm {...defaultProps} />);
+
+                const button = screen.getByRole('button', { name: label });
+
+                expect(button.getAttribute('aria-pressed')).toBe('false');
+
+                fireEvent.click(button);
+
+                expect(button.getAttribute('aria-pressed')).toBe('true');
             }
         );
     });

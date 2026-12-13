@@ -122,6 +122,7 @@ export default class AccountRoleForm extends React.Component<FormProps, FormStat
                         isDisabled={isConfirming || isSaving}
                         label='Change platform role'
                         labelPlacement='outside'
+                        popoverProps={{ dialogProps: { 'aria-label': 'Change platform role' } }}
                         onSelectionChange={(keys) => {
                             const key = keys === 'all' ? undefined : Array.from(keys)[0];
                             const role = platformRoles.find((value) => value === key);

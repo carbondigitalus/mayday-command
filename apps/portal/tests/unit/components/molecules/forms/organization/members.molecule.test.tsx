@@ -36,14 +36,14 @@ jest.mock('@heroui/react', () => ({
     Input: ({ label, name, type, placeholder }: any) => (
         <div>
             <label htmlFor={name}>{label}</label>
-            <input id={name} name={name} type={type} placeholder={placeholder} />
+            <input aria-label={label} id={name} name={name} type={type} placeholder={placeholder} />
         </div>
     ),
     Select: ({ label, name, children }: any) => (
         <div>
             <label htmlFor={name}>{label}</label>
             <select id={name} name={name} defaultValue=''>
-                <option value='' />
+                <option aria-label='No selection' value='' />
                 {React.Children.map(children, (child: any) => (
                     <option key={child.key} value={child.key}>
                         {child.props.children}

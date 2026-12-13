@@ -137,7 +137,7 @@ describe('Organizations and tickets against the real API (browser)', () => {
             await waitForText(driver, 'screenshot.png');
             await clickButton(driver, 'Create Ticket');
 
-            await waitFor(driver, By.xpath('//h1[contains(., "Printer offline")]'));
+            await waitFor(driver, By.xpath('//h2[contains(., "Printer offline")]'));
             await waitFor(driver, sentMessage('The printer is down.'));
 
             const href = await (await waitFor(driver, By.linkText('screenshot.png'))).getAttribute('href');
@@ -163,7 +163,7 @@ describe('Organizations and tickets against the real API (browser)', () => {
 
         await signInAs(admin);
         await driver.get(ticketURL);
-        await waitFor(driver, By.xpath('//h1[contains(., "Printer offline")]'));
+        await waitFor(driver, By.xpath('//h2[contains(., "Printer offline")]'));
 
         await choose(driver, 'Status', 'Pending');
         await waitFor(driver, By.xpath('//li[contains(., "changed the status from Open to Pending")]'));

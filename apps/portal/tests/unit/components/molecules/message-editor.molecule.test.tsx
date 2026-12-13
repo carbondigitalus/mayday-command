@@ -59,6 +59,14 @@ describe('MessageEditor', () => {
         expect(screen.getByRole('toolbar', { name: 'Formatting' })).toBeTruthy();
     });
 
+    it('draws a ring around the editing area while it has focus', async () => {
+        const { container } = render(<Holder />);
+
+        await waitFor(() => expect(editingArea()).toBeTruthy());
+
+        expect(container.querySelector('[class*="tiptap:focus-visible]:ring-2"]')).toBeTruthy();
+    });
+
     it('reports Markdown when the formatting changes', async () => {
         const onChange = jest.fn();
 
@@ -73,9 +81,9 @@ describe('MessageEditor', () => {
     });
 
     it.each([
-        ['Heading 1', '# Title'],
-        ['Heading 2', '## Title'],
-        ['Heading 3', '### Title']
+        ['H1 heading', '# Title'],
+        ['H2 heading', '## Title'],
+        ['H3 heading', '### Title']
     ])('has a %s button, which makes the line a heading', async (name, markdown) => {
         const onChange = jest.fn();
 

@@ -71,7 +71,7 @@ class AdminTagPage extends React.Component<PageProps, PageState> {
         const { errorMessage, isLoading, tag } = this.state;
 
         return (
-            <AdminTemplate pageTitle='Tag Administration'>
+            <AdminTemplate documentTitle='Tag Details | Admin' pageTitle='Tag Administration'>
                 <div className='mx-20 my-10'>
                     {errorMessage && (
                         <Alert

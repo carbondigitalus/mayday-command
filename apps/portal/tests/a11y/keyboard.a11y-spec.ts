@@ -1,0 +1,444 @@
+// Core Modules
+import { mkdtempSync, writeFileSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
+
+// NPM Modules
+import { By, Key, WebDriver } from 'selenium-webdriver';
+
+// Shared Modules
+import { describeFocused, pressKey, startBrowser, walkTabOrder } from '@mayday-command/a11y-testing';
+
+// Custom Modules
+import { openPage } from './support/scan-page';
+import { pressButton, resetTickets, seedTicket, type, validPassword, waitForText } from './support/page-helpers';
+
+describe('Keyboard and focus (accessibility)', () => {
+    let driver: WebDriver;
+    let plainTextFile: string;
+
+    const dashboard = By.xpath('//*[contains(., "Account Email:")]');
+    const profileMenu = By.css('button[aria-label="Profile menu"]');
+    const selectButton = By.css('button[aria-haspopup="listbox"]');
+    const subject = 'Printer will not print';
+
+    /** Opens the seeded ticket as the customer. */
+    const openTicket = async () => {
+        await resetTickets();
+
+        const ticketID = await seedTicket();
+
+        await openPage(driver, { path: `/ticket/${ticketID}`, ready: By.xpath(`//h2[contains(., "${subject}")]`) });
+    };
+
+    /** The tag of the element that has focus, and what it sits inside, for a failure message. */
+    const focusedTag = () => driver.executeScript<string>('return document.activeElement.tagName');
+
+    /** Whether the element that has focus is inside the element this selector finds. */
+    const isFocusInside = (selector: string) =>
+        driver.executeScript<boolean>(
+            'const container = document.querySelector(arguments[0]); return Boolean(container) && container.contains(document.activeElement);',
+            selector
+        );
+
+    /** Puts focus on an element the way tabbing to it would. */
+    const focus = async (locator: By) => {
+        await driver.executeScript('arguments[0].focus()', await driver.findElement(locator));
+    };
+
+    /** A short name for the element that has focus: its `name`, its label, or its text. */
+    const focusedName = () =>
+        driver.executeScript<string>(
+            `const element = document.activeElement;
+            return (element.getAttribute('name') || element.getAttribute('aria-label') || element.textContent || '')
+                .replace(/\\s+/g, ' ').trim();`
+        );
+
+    beforeAll(async () => {
+        plainTextFile = join(mkdtempSync(join(tmpdir(), 'a11y-')), 'notes.txt');
+        writeFileSync(plainTextFile, 'a short note');
+        driver = await startBrowser();
+    });
+
+    afterAll(async () => {
+        await resetTickets();
+        await driver.quit();
+    });
+
+    it('K1. the first Tab stop on every layout is a skip link that moves focus to the main content', async () => {
+        const layouts = [
+            { label: 'public layout', path: '/login', ready: By.css('form') },
+            { label: 'portal layout', path: '/', ready: dashboard },
+            { label: 'account layout', path: '/account', ready: By.name('firstName') },
+            {
+                label: 'admin layout',
+                path: '/admin/accounts',
+                ready: By.xpath('//*[contains(., "listed@example.com")]'),
+                role: 'platform:admin'
+            }
+        ];
+        const failures: string[] = [];
+
+        for (const { label, ...options } of layouts) {
+            await openPage(driver, options);
+            await pressKey(driver, Key.TAB);
+
+            const first = await describeFocused(driver);
+
+            if (!/^a "Skip to .*" \(#/i.test(first)) {
+                failures.push(`${label}: the first Tab stop is ${first}`);
+            } else {
+                await pressKey(driver, Key.ENTER);
+
+                if ((await focusedTag()) !== 'MAIN') {
+                    failures.push(`${label}: the skip link leaves focus on ${await focusedTag()}, not <main>`);
+                }
+            }
+        }
+
+        expect(failures).toEqual([]);
+    });
+
+    it('K2. the login form is tabbed in order: email, password, show password, submit', async () => {
+        await openPage(driver, { path: '/login', ready: By.css('form') });
+
+        const order: string[] = [];
+
+        for (let press = 0; press < 12 && order.length < 4; press += 1) {
+            await pressKey(driver, Key.TAB);
+
+            const name = await focusedName();
+
+            if (['email', 'password', 'toggle password visibility', 'Submit'].includes(name)) {
+                order.push(name);
+            }
+        }
+
+        expect(order).toEqual(['email', 'password', 'toggle password visibility', 'Submit']);
+    });
+
+    it('K3. Enter in the password field submits the login form', async () => {
+        await openPage(driver, { path: '/login', ready: By.css('form') });
+        await type(driver, 'email', 'mfa@example.com');
+        await type(driver, 'password', validPassword);
+        await pressKey(driver, Key.ENTER);
+
+        await waitForText(driver, 'm***@example.com');
+    });
+
+    it('K4. Space and Enter on the show-password button reveal and hide the password, and say so', async () => {
+        await openPage(driver, { path: '/login', ready: By.css('form') });
+        await type(driver, 'password', validPassword);
+
+        const toggle = By.css('button[aria-label="toggle password visibility"]');
+        const field = By.name('password');
+        const state = async () => ({
+            fieldType: await driver.findElement(field).getAttribute('type'),
+            label: await driver.findElement(toggle).getAttribute('aria-label'),
+            pressed: await driver.findElement(toggle).getAttribute('aria-pressed')
+        });
+        const before = await state();
+
+        await focus(toggle);
+        await pressKey(driver, Key.SPACE);
+
+        const afterSpace = await state();
+
+        await pressKey(driver, Key.ENTER);
+
+        const afterEnter = await state();
+
+        expect(before.fieldType).toBe('password');
+        expect(afterSpace.fieldType).toBe('text');
+        expect(afterEnter.fieldType).toBe('password');
+        expect(afterSpace.label !== before.label || afterSpace.pressed !== before.pressed).toBe(true);
+    });
+
+    it('K5. every Tab stop on the login page, dashboard and a ticket shows where focus is', async () => {
+        const failures: string[] = [];
+
+        const check = async (label: string) => {
+            const walk = await walkTabOrder(driver);
+
+            expect(walk.stops.length).toBeGreaterThan(0);
+            failures.push(
+                ...walk.stops
+                    .filter((stop) => !stop.hasFocusIndicator && !stop.description.startsWith('nextjs-portal'))
+                    .map((stop) => `${label}: ${stop.description}`)
+            );
+        };
+
+        await openPage(driver, { path: '/login', ready: By.css('form') });
+        await check('login');
+        await openPage(driver, { path: '/', ready: dashboard });
+        await check('dashboard');
+        await openTicket();
+        await check('ticket');
+
+        expect(failures).toEqual([]);
+    });
+
+    it('K6. Tab never gets stuck on the login page, dashboard, a ticket or the admin accounts page', async () => {
+        const failures: string[] = [];
+
+        const check = async (label: string) => {
+            const walk = await walkTabOrder(driver);
+
+            if (!walk.completedCycle) {
+                failures.push(`${label}: Tab never left the page`);
+            }
+
+            failures.push(
+                ...walk.unreachable
+                    .filter((description) => !description.startsWith('nextjs-portal'))
+                    .map((description) => `${label}: Tab never reached ${description}`)
+            );
+        };
+
+        await openPage(driver, { path: '/login', ready: By.css('form') });
+        await check('login');
+        await openPage(driver, { path: '/', ready: dashboard });
+        await check('dashboard');
+        await openTicket();
+        await check('ticket');
+        await openPage(driver, {
+            path: '/admin/accounts',
+            ready: By.xpath('//*[contains(., "listed@example.com")]'),
+            role: 'platform:admin'
+        });
+        await check('admin accounts');
+
+        expect(failures).toEqual([]);
+    });
+
+    it('K7. an empty submit marks each field invalid, describes why, and announces it', async () => {
+        await openPage(driver, { path: '/login', ready: By.css('form') });
+        await pressButton(driver, 'Submit');
+        await driver.sleep(500);
+
+        const invalid = await driver.executeScript<{ described: boolean; marked: boolean; name: string }[]>(
+            `return Array.from(document.querySelectorAll('input:invalid')).map((input) => {
+                const ids = (input.getAttribute('aria-describedby') || '').split(' ').filter(Boolean);
+                const text = ids.map((id) => (document.getElementById(id) || {}).textContent || '').join('').trim();
+
+                return {
+                    described: text.length > 0,
+                    marked: input.getAttribute('aria-invalid') === 'true',
+                    name: input.getAttribute('name')
+                };
+            });`
+        );
+        const announced = await driver.executeScript<boolean>(
+            `return Array.from(document.querySelectorAll('input:invalid')).every((input) => {
+                const ids = (input.getAttribute('aria-describedby') || '').split(' ').filter(Boolean);
+
+                return ids.some((id) => {
+                    const element = document.getElementById(id);
+
+                    return Boolean(element) && Boolean(element.closest('[role="alert"], [aria-live]'));
+                });
+            });`
+        );
+
+        expect(invalid.map((field) => field.name)).toEqual(['email', 'password']);
+        expect(invalid.filter((field) => !field.marked).map((field) => field.name)).toEqual([]);
+        expect(invalid.filter((field) => !field.described).map((field) => field.name)).toEqual([]);
+        expect(announced).toBe(true);
+    });
+
+    it('K8. the onboarding modal takes focus, keeps it inside, and gives it back when it closes', async () => {
+        await openPage(driver, { account: { hasOrganization: false }, path: '/', ready: By.css('[role="dialog"]') });
+
+        expect(await isFocusInside('[role="dialog"]')).toBe(true);
+
+        for (let press = 0; press < 12; press += 1) {
+            await pressKey(driver, Key.TAB);
+
+            expect(await isFocusInside('[role="dialog"]')).toBe(true);
+        }
+
+        await pressKey(driver, Key.ESCAPE);
+        await driver.sleep(700);
+
+        expect(await driver.findElements(By.css('[role="dialog"]'))).toHaveLength(0);
+        expect(await focusedTag()).not.toBe('BODY');
+    });
+
+    it('K9. the profile menu opens with Enter and ArrowDown, moves with the arrows, and Escape returns focus', async () => {
+        await openPage(driver, { path: '/', ready: dashboard });
+        await focus(profileMenu);
+        await pressKey(driver, Key.ENTER);
+        await driver.sleep(700);
+
+        const first = await describeFocused(driver);
+
+        expect(first).toContain('[role=menuitem]');
+
+        await pressKey(driver, Key.ARROW_DOWN);
+
+        const second = await describeFocused(driver);
+
+        expect(second).toContain('[role=menuitem]');
+        expect(second).not.toBe(first);
+
+        await pressKey(driver, Key.ESCAPE);
+        await driver.sleep(700);
+
+        expect(await driver.findElements(By.css('[role="menu"]'))).toHaveLength(0);
+        expect(await describeFocused(driver)).toContain('Profile menu');
+
+        await pressKey(driver, Key.ARROW_DOWN);
+        await driver.sleep(700);
+
+        expect(await driver.findElements(By.css('[role="menu"]'))).toHaveLength(1);
+    });
+
+    it('K10. a select opens with Enter, moves with the arrows, chooses with Enter, and shows the choice', async () => {
+        await openPage(driver, { path: '/ticket/create', ready: By.name('subject') });
+
+        const select = (await driver.findElements(selectButton))[1];
+
+        await driver.executeScript('arguments[0].focus()', select);
+
+        const before = await select.getText();
+
+        await pressKey(driver, Key.ENTER);
+        await driver.sleep(700);
+
+        expect(await driver.findElements(By.css('[role="listbox"]'))).toHaveLength(1);
+
+        const first = await describeFocused(driver);
+
+        await pressKey(driver, Key.ARROW_DOWN);
+
+        const second = await describeFocused(driver);
+
+        expect(first).toContain('[role=option]');
+        expect(second).toContain('[role=option]');
+        expect(second).not.toBe(first);
+
+        await pressKey(driver, Key.ENTER);
+        await driver.sleep(700);
+
+        expect(await driver.findElements(By.css('[role="listbox"]'))).toHaveLength(0);
+        expect(await select.getText()).not.toBe(before);
+        expect(await select.getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('K12. the ticket tabs switch with the arrow keys, and each panel is labelled by its tab', async () => {
+        await openTicket();
+
+        const selectedTab = By.css('[role="tab"][aria-selected="true"]');
+
+        await focus(selectedTab);
+
+        const firstTab = await driver.findElement(selectedTab).getText();
+
+        await pressKey(driver, Key.ARROW_RIGHT);
+        await driver.sleep(500);
+
+        const secondTab = await driver.findElement(selectedTab).getText();
+
+        expect(secondTab).not.toBe(firstTab);
+
+        await pressKey(driver, Key.ARROW_LEFT);
+        await driver.sleep(500);
+
+        expect(await driver.findElement(selectedTab).getText()).toBe(firstTab);
+
+        const tabID = await driver.findElement(selectedTab).getAttribute('id');
+        const panels = await driver.findElements(By.css('[role="tabpanel"]:not([hidden])'));
+
+        expect(panels).toHaveLength(1);
+        expect(await panels[0].getAttribute('aria-labelledby')).toBe(tabID);
+    });
+
+    it('K13. Tab leaves the reply editor, and its toolbar buttons are named and reachable', async () => {
+        await openTicket();
+
+        const toolbarButtons = By.css('[role="toolbar"] button');
+        const buttons = await driver.findElements(toolbarButtons);
+        const unnamed: string[] = [];
+        const names: string[] = [];
+
+        for (const button of buttons) {
+            const name = (await button.getAttribute('aria-label')) || (await button.getText());
+
+            if (name) {
+                names.push(name);
+            } else {
+                unnamed.push(await button.getAttribute('outerHTML'));
+            }
+        }
+
+        expect(buttons.length).toBeGreaterThan(0);
+        expect(unnamed).toEqual([]);
+
+        const walk = await walkTabOrder(driver);
+
+        expect(walk.stops.some((stop) => names.some((name) => stop.description.includes(name)))).toBe(true);
+
+        await driver.findElement(By.css('[contenteditable="true"]')).click();
+        await pressKey(driver, Key.TAB);
+
+        expect(await isFocusInside('[contenteditable="true"]')).toBe(false);
+    });
+
+    it('K14. files are attached and removed with the keyboard alone, with focus visible', async () => {
+        await openPage(driver, { path: '/ticket/create', ready: By.name('subject') });
+
+        const walk = await walkTabOrder(driver);
+
+        expect(walk.stops.some((stop) => stop.description.includes('Browse files'))).toBe(true);
+
+        await driver.findElement(By.css('input[type="file"]')).sendKeys(plainTextFile);
+        await waitForText(driver, 'notes.txt');
+
+        const remove = By.css('button[aria-label="Remove notes.txt"]');
+
+        await focus(remove);
+
+        const style = await driver.executeScript<{ boxShadow: string; outlineStyle: string; outlineWidth: string }>(
+            `const style = getComputedStyle(document.activeElement);
+            return { boxShadow: style.boxShadow, outlineStyle: style.outlineStyle, outlineWidth: style.outlineWidth };`
+        );
+
+        expect(style.outlineStyle !== 'none' || style.boxShadow !== 'none').toBe(true);
+
+        await pressKey(driver, Key.ENTER);
+        await driver.sleep(300);
+
+        expect(await driver.findElements(remove)).toHaveLength(0);
+    });
+
+    it('K15. after following a link to another page, the title changes and focus moves off the old link', async () => {
+        await openPage(driver, { path: '/', ready: dashboard });
+
+        const titleBefore = await driver.getTitle();
+
+        await driver.findElement(By.css('a[href="/ticket"]')).click();
+        await driver.wait(async () => (await driver.getCurrentUrl()).endsWith('/ticket'), 20 * 1000);
+        await driver.sleep(1000);
+
+        const focusedLink = await driver.executeScript<boolean>(
+            'return document.activeElement.tagName === "A" && document.activeElement.getAttribute("href") === "/ticket"'
+        );
+
+        expect(await driver.getTitle()).not.toBe(titleBefore);
+        expect(focusedLink).toBe(false);
+        expect(await focusedTag()).not.toBe('BODY');
+    });
+
+    it('K16. once the page has loaded, no loading screen is left over the content', async () => {
+        await openPage(driver, { path: '/', ready: dashboard });
+
+        const splash = await driver.findElements(By.id('ssr-splash'));
+        const overlays = await driver.executeScript<number>(
+            `return Array.from(document.querySelectorAll('[role="status"]')).filter((element) =>
+                element.getClientRects().length > 0 && !element.closest('[inert]')).length;`
+        );
+
+        expect(splash).toHaveLength(0);
+        expect(overlays).toBe(0);
+    });
+});

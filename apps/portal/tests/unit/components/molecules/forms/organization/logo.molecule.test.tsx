@@ -35,7 +35,13 @@ jest.mock('@heroui/react', () => ({
     ),
     Input: ({ placeholder, value, onClick, readOnly, endContent }: any) => (
         <div>
-            <input placeholder={placeholder} value={value} readOnly={readOnly} onClick={onClick} />
+            <input
+                aria-label='Logo file'
+                placeholder={placeholder}
+                value={value}
+                readOnly={readOnly}
+                onClick={onClick}
+            />
             {endContent}
         </div>
     )

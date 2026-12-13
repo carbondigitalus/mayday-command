@@ -9,7 +9,7 @@ import { AdminTemplate } from 'components/templates';
 export default class AdminTagCreatePage extends React.Component {
     render() {
         return (
-            <AdminTemplate pageTitle='Tag Administration'>
+            <AdminTemplate documentTitle='Create Tag | Admin' pageTitle='Tag Administration'>
                 <div className='mx-20 my-10'>
                     <h1 className='border-b-4 border-safetyYellow font-bold mb-6 pb-2 text-3xl text-black'>
                         Create Tag

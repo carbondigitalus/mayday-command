@@ -123,20 +123,20 @@ export default class MessageEditor extends React.Component<EditorProps, EditorSt
         return (
             <div aria-label='Formatting' className='flex flex-wrap gap-1 p-2' role='toolbar'>
                 {([1, 2, 3] as const).map((level) =>
-                    this.renderButton(`Heading ${level}`, `H${level}`, editor.isActive('heading', { level }), () =>
+                    this.renderButton(`H${level} heading`, `H${level}`, editor.isActive('heading', { level }), () =>
                         editor.chain().focus().toggleHeading({ level }).run()
                     )
                 )}
-                {this.renderButton('Bold', 'B', editor.isActive('bold'), () =>
+                {this.renderButton('Bold', 'Bold', editor.isActive('bold'), () =>
                     editor.chain().focus().toggleBold().run()
                 )}
-                {this.renderButton('Italic', 'I', editor.isActive('italic'), () =>
+                {this.renderButton('Italic', 'Italic', editor.isActive('italic'), () =>
                     editor.chain().focus().toggleItalic().run()
                 )}
                 {this.renderButton('Bulleted list', '• List', editor.isActive('bulletList'), () =>
                     editor.chain().focus().toggleBulletList().run()
                 )}
-                {this.renderButton('Numbered list', '1. List', editor.isActive('orderedList'), () =>
+                {this.renderButton('Numbered list', 'Numbered', editor.isActive('orderedList'), () =>
                     editor.chain().focus().toggleOrderedList().run()
                 )}
                 {this.renderButton('Code block', 'Code', editor.isActive('codeBlock'), () =>
@@ -179,7 +179,7 @@ export default class MessageEditor extends React.Component<EditorProps, EditorSt
                     <div className={`bg-default-100 rounded-medium ${errorMessage ? 'border-2 border-danger' : ''}`}>
                         {this.renderToolbar()}
                         <EditorContent
-                            className='[&_.tiptap]:min-h-40 [&_.tiptap_h1]:font-bold [&_.tiptap_h1]:text-2xl [&_.tiptap_h2]:font-bold [&_.tiptap_h2]:text-xl [&_.tiptap_h3]:font-bold [&_.tiptap_h3]:text-lg [&_.tiptap]:outline-none [&_.tiptap]:p-4 [&_.tiptap_a]:text-primary [&_.tiptap_a]:underline [&_.tiptap_ol]:list-decimal [&_.tiptap_ol]:pl-6 [&_.tiptap_pre]:bg-default-200 [&_.tiptap_pre]:p-2 [&_.tiptap_pre]:rounded-md [&_.tiptap_ul]:list-disc [&_.tiptap_ul]:pl-6'
+                            className='[&_.tiptap]:min-h-40 [&_.tiptap_h1]:font-bold [&_.tiptap_h1]:text-2xl [&_.tiptap_h2]:font-bold [&_.tiptap_h2]:text-xl [&_.tiptap_h3]:font-bold [&_.tiptap_h3]:text-lg [&_.tiptap]:outline-none [&_.tiptap]:p-4 [&_.tiptap:focus-visible]:ring-2 [&_.tiptap:focus-visible]:ring-black [&_.tiptap:focus-visible]:ring-inset [&_.tiptap_a]:text-primary [&_.tiptap_a]:underline [&_.tiptap_ol]:list-decimal [&_.tiptap_ol]:pl-6 [&_.tiptap_pre]:bg-default-200 [&_.tiptap_pre]:p-2 [&_.tiptap_pre]:rounded-md [&_.tiptap_ul]:list-disc [&_.tiptap_ul]:pl-6'
                             editor={this.editor}
                         />
                     </div>

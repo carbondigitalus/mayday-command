@@ -92,6 +92,30 @@ npm run test:integration
 
 Add or update tests for the behavior you change.
 
+### Accessibility Tests
+
+The portal and the website are tested against WCAG 2.2 AA and axe's best-practice rules. Each page is opened in headless Chrome, scanned with axe, and, where a person at a keyboard could get stuck, driven with the keyboard. The shared helpers are in `packages/a11y-testing`. Chrome must be installed. Run them with:
+
+```sh
+npm run test:a11y                              # the portal and the website
+npm run test:a11y --workspace=@mayday-command/portal
+npm run test:a11y --workspace=@mayday-command/web
+```
+
+The portal runs against a stub API, so it needs no Docker. The website is built and served as in production, so its Content-Security-Policy applies.
+
+**Reading a failure.** Each test names the page and its state. For each violation the report gives the rule, its impact, the WCAG criteria, a link that explains the fix, and the selector and HTML of every element involved. A violation fails the test like any other failing test. There is no allow list, and a test never changes the page. axe also lists results it could not decide, such as text over a photo. Those are printed under the test as "needs a human look" and don't fail it, so check them by eye.
+
+**Adding a page.** Add a `scanPage` test for the page and each state a visitor can reach, such as an error or an open menu, to the spec for its area in `apps/portal/tests/a11y` or `apps/web/tests/a11y`. Add the route to `apps/portal/tests/a11y/support/routes.ts`, so the 320 pixel reflow and page title tests visit it. The stub API's test switches (`POST /__role`, `/__account`, `/__ticket` and others) are listed at the top of `apps/portal/tests/e2e/support/stub-api.ts`.
+
+**What the tests can't check.** Automated checks find only a part of the real problems. Before a change that adds or reworks a page, also check these by hand:
+
+- Read the page with a screen reader, such as VoiceOver, and listen for what each control and message announces.
+- Zoom the browser to 200%, and turn on increased text spacing, and check that nothing is cut off or overlaps.
+- Check that headings, link text, button names and image descriptions make sense out of context.
+- Use the page with the keyboard only, and check that the order of focus follows the order of the page.
+- Check that nothing relies on colour alone, and that the page works with the system's reduced motion setting.
+
 ## Pull Requests
 
 1. Fill out the pull request template, and link the related issue (for example, `Closes #123`).

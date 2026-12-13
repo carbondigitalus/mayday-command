@@ -19,6 +19,7 @@
         "start:portal:prod": "npm run start:prod --workspace=@mayday-command/portal",
         "start:web:prod": "npm run start:prod --workspace=@mayday-command/web",
         "start:dev": "turbo start:dev",
+        "test:a11y": "turbo test:a11y",
         "test:e2e": "turbo test:e2e --filter=!@mayday-command/web",
         "test:integration": "turbo test:integration --concurrency=1 --filter=!@mayday-command/web",
         "test:unit": "turbo test:unit --filter=!@mayday-command/web",

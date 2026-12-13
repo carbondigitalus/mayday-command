@@ -114,7 +114,7 @@ export default class OrganizationDeleteForm extends React.Component<PageProps, P
                                 <p className='text-red-700 mb-4'>
                                     Are you sure you want to delete this organization? This action cannot be undone.
                                 </p>
-                                <p className='text-red-600 text-sm font-medium'>
+                                <p className='text-red-700 text-sm font-medium'>
                                     Organization: {this.props.organization.name}
                                 </p>
                             </div>

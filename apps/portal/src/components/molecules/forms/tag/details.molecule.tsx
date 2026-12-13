@@ -166,7 +166,7 @@ export default class TagDetailsForm extends React.Component<FormProps, FormState
                         Save Changes
                     </Button>
                     {isSaved && (
-                        <p className='font-bold text-success' role='status'>
+                        <p className='font-bold text-success-700' role='status'>
                             Tag saved.
                         </p>
                     )}

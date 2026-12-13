@@ -152,6 +152,23 @@ describe('RegisterForm', () => {
         });
     });
 
+    describe('pressed state', () => {
+        it.each(['toggle password visibility', 'toggle password confirmation visibility'])(
+            'says whether the password is shown, through the pressed state of "%s"',
+            (label) => {
+                render(<RegisterForm {...defaultProps} />);
+
+                const button = screen.getByRole('button', { name: label });
+
+                expect(button.getAttribute('aria-pressed')).toBe('false');
+
+                fireEvent.click(button);
+
+                expect(button.getAttribute('aria-pressed')).toBe('true');
+            }
+        );
+    });
+
     describe('togglePasswordVisibility', () => {
         it('toggles the password field icon', () => {
             render(<RegisterForm {...defaultProps} />);

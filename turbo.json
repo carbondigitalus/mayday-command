@@ -37,6 +37,10 @@
         "lint": {
             "dependsOn": ["^build"]
         },
+        "test:a11y": {
+            "cache": false,
+            "dependsOn": ["^build"]
+        },
         "test:unit": {
             "dependsOn": ["^build"],
             "outputs": ["coverage/**"]

@@ -303,6 +303,7 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
                 disallowEmptySelection={!canClear}
                 label={label}
                 labelPlacement='outside'
+                popoverProps={{ dialogProps: { 'aria-label': label } }}
                 onSelectionChange={(keys) => {
                     const selected = keys === 'all' ? undefined : String(Array.from(keys)[0]);
                     const option = options.find((candidate) => candidate.key === selected);
