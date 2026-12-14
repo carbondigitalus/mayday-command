@@ -8,6 +8,8 @@ import * as React from 'react';
 
 // Custom Modules
 import FormDataCreateByNameDTO from 'utils/dtos/form-createByName.interface';
+import { fieldErrorProps } from 'utils/helpers/field-error';
+import { focusFirstInvalidField } from 'utils/helpers/focus-invalid-field';
 
 interface PageProps {
     onFormResponseReceived: any;
@@ -81,13 +83,16 @@ export default class OrganizationCreateForm extends React.Component<PageProps, P
                     className='w-full flex flex-col gap-6'
                     onSubmit={(event) => {
                         event.preventDefault();
-                        const rawFormData = new FormData(event.currentTarget);
+                        const form = event.currentTarget;
+                        const rawFormData = new FormData(form);
                         const result = organizationCreateSchema.safeParse({
                             name: String(rawFormData.get('name') ?? '')
                         });
 
                         if (!result.success) {
-                            this.setState({ fieldErrors: flattenZodError(result.error) });
+                            this.setState({ fieldErrors: flattenZodError(result.error) }, () =>
+                                focusFirstInvalidField(form)
+                            );
                             return;
                         }
 
@@ -101,8 +106,7 @@ export default class OrganizationCreateForm extends React.Component<PageProps, P
                             label: 'font-bold text-greenDarkest! text-md',
                             inputWrapper: ['pl-6! py-6!']
                         }}
-                        errorMessage={this.state.fieldErrors.name}
-                        isInvalid={Boolean(this.state.fieldErrors.name)}
+                        {...fieldErrorProps(this.state.fieldErrors, 'name')}
                         label='Name'
                         labelPlacement='outside'
                         name='name'

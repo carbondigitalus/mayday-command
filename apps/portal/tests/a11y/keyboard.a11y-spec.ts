@@ -4,7 +4,7 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 
 // NPM Modules
-import { By, Key, WebDriver } from 'selenium-webdriver';
+import { By, Key, until, WebDriver } from 'selenium-webdriver';
 
 // Shared Modules
 import { describeFocused, pressKey, startBrowser, walkTabOrder } from '@mayday-command/a11y-testing';
@@ -13,6 +13,7 @@ import { describeFocused, pressKey, startBrowser, walkTabOrder } from '@mayday-c
 import { openPage } from './support/scan-page';
 import {
     pressButton,
+    openTab,
     resetTickets,
     seedTicket,
     setAdminExists,
@@ -223,6 +224,15 @@ describe('Keyboard and focus (accessibility)', () => {
         expect(failures).toEqual([]);
     });
 
+    /** Empties a field that already has a value, by typing, since a plain `clear()` leaves HeroUI's own copy of it. */
+    const emptyField = async (name: string) => {
+        const input = await driver.findElement(By.name(name));
+        const length = (await input.getAttribute('value')).length;
+
+        await input.click();
+        await input.sendKeys(Key.END, ...Array<string>(length).fill(Key.BACK_SPACE));
+    };
+
     /** The forms K7 submits empty: how to open each, the button that submits it, the required fields in page order, and the
      * one focus should land on. */
     const emptySubmitCases = [
@@ -284,6 +294,59 @@ describe('Keyboard and focus (accessibility)', () => {
             label: 'the setup verify form',
             open: () =>
                 openPage(driver, { path: '/setup/verify?token=verify-token', ready: By.name('oneTimePasscode') })
+        },
+        {
+            button: 'Submit',
+            fields: ['firstName', 'lastName'],
+            label: 'the account details form',
+            open: async () => {
+                await openPage(driver, { path: '/account', ready: By.name('firstName') });
+                await emptyField('firstName');
+                await emptyField('lastName');
+            }
+        },
+        {
+            button: 'Submit',
+            fields: ['currentPassword', 'password', 'passwordConfirm'],
+            label: 'the account security form',
+            open: () => openPage(driver, { path: '/account/security', ready: By.name('currentPassword') })
+        },
+        {
+            button: 'Submit',
+            fields: ['name'],
+            label: 'the create organization form',
+            open: async () => {
+                await openPage(driver, { path: '/organization', ready: By.css('h1, h2') });
+                await pressButton(driver, 'Add Organization');
+                await driver.wait(until.elementLocated(By.name('name')), 20 * 1000);
+            }
+        },
+        {
+            button: 'Update Organization',
+            fields: ['name'],
+            label: 'the organization details form',
+            open: async () => {
+                await openPage(driver, {
+                    account: { organizationRole: 'organization:admin' },
+                    path: '/organization/organization-1',
+                    ready: By.xpath('//*[@role="tab"][normalize-space(.)="Details"]')
+                });
+                await openTab(driver, 'Details');
+                await emptyField('name');
+            }
+        },
+        {
+            button: 'Send Invite',
+            fields: ['invitedEmail'],
+            label: 'the invite member form',
+            open: async () => {
+                await openPage(driver, {
+                    account: { organizationRole: 'organization:admin' },
+                    path: '/organization/organization-1',
+                    ready: By.xpath('//*[@role="tab"][normalize-space(.)="Members"]')
+                });
+                await openTab(driver, 'Members');
+            }
         }
     ];
 
@@ -295,7 +358,7 @@ describe('Keyboard and focus (accessibility)', () => {
             await driver.sleep(500);
 
             const required = await driver.executeScript<{ described: boolean; marked: boolean; name: string }[]>(
-                `return Array.from(document.querySelectorAll('input[aria-required="true"]')).map((input) => {
+                `return Array.from(document.querySelectorAll('input[aria-required="true"]:not([readonly]):not([disabled])')).map((input) => {
                     const ids = (input.getAttribute('aria-describedby') || '').split(' ').filter(Boolean);
                     const text = ids.map((id) => (document.getElementById(id) || {}).textContent || '').join('').trim();
 
@@ -307,7 +370,7 @@ describe('Keyboard and focus (accessibility)', () => {
                 });`
             );
             const announced = await driver.executeScript<boolean>(
-                `return Array.from(document.querySelectorAll('input[aria-required="true"]')).every((input) => {
+                `return Array.from(document.querySelectorAll('input[aria-required="true"]:not([readonly]):not([disabled])')).every((input) => {
                     const ids = (input.getAttribute('aria-describedby') || '').split(' ').filter(Boolean);
 
                     return ids.some((id) => {
