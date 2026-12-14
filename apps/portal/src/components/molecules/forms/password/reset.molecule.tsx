@@ -11,6 +11,8 @@ import EyeFilledIcon from 'components/atoms/icons/eye-filled.atom';
 import EyeSlashFilledIcon from 'components/atoms/icons/eye-slash-filled.atom';
 import FormDataPasswordReset from 'utils/dtos/form-password-reset.interface';
 import { getAPIErrorMessage } from 'utils/helpers/api-error-message';
+import { fieldErrorProps } from 'utils/helpers/field-error';
+import { focusFirstInvalidField } from 'utils/helpers/focus-invalid-field';
 
 interface PageProps {
     /** Called when the API answers, so the page can drop its spinner. */
@@ -136,14 +138,17 @@ export default class PasswordResetForm extends React.Component<PageProps, PageSt
                     className='w-full flex flex-col gap-4'
                     onSubmit={(event) => {
                         event.preventDefault();
-                        const rawFormData = new FormData(event.currentTarget);
+                        const form = event.currentTarget;
+                        const rawFormData = new FormData(form);
                         const result = resetPasswordSchema.safeParse({
                             password: String(rawFormData.get('password') ?? ''),
                             passwordConfirm: String(rawFormData.get('passwordConfirm') ?? '')
                         });
 
                         if (!result.success) {
-                            this.setState({ fieldErrors: flattenZodError(result.error) });
+                            this.setState({ fieldErrors: flattenZodError(result.error) }, () =>
+                                focusFirstInvalidField(form)
+                            );
                             return;
                         }
 
@@ -172,8 +177,7 @@ export default class PasswordResetForm extends React.Component<PageProps, PageSt
                                 )}
                             </button>
                         }
-                        errorMessage={this.state.fieldErrors.password}
-                        isInvalid={Boolean(this.state.fieldErrors.password)}
+                        {...fieldErrorProps(this.state.fieldErrors, 'password')}
                         label='Password'
                         labelPlacement='outside'
                         name='password'
@@ -201,8 +205,7 @@ export default class PasswordResetForm extends React.Component<PageProps, PageSt
                                 )}
                             </button>
                         }
-                        errorMessage={this.state.fieldErrors.passwordConfirm}
-                        isInvalid={Boolean(this.state.fieldErrors.passwordConfirm)}
+                        {...fieldErrorProps(this.state.fieldErrors, 'passwordConfirm')}
                         label='Password Confirmation'
                         labelPlacement='outside'
                         name='passwordConfirm'

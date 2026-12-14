@@ -11,6 +11,8 @@ import EyeFilledIcon from 'components/atoms/icons/eye-filled.atom';
 import EyeSlashFilledIcon from 'components/atoms/icons/eye-slash-filled.atom';
 import FormDataRegister from 'utils/dtos/form-register.interface';
 import { getAPIErrorMessage } from 'utils/helpers/api-error-message';
+import { fieldErrorProps } from 'utils/helpers/field-error';
+import { focusFirstInvalidField } from 'utils/helpers/focus-invalid-field';
 
 interface PageProps {
     /** A pending invitation, carried through to email verification and then login so it can be accepted once a
@@ -129,7 +131,8 @@ export default class RegisterForm extends React.Component<PageProps, PageState> 
                     className='w-full flex flex-col gap-4'
                     onSubmit={(event) => {
                         event.preventDefault();
-                        const rawFormData = new FormData(event.currentTarget);
+                        const form = event.currentTarget;
+                        const rawFormData = new FormData(form);
                         const result = registerSchema.safeParse({
                             email: this.state.email,
                             firstName: String(rawFormData.get('firstName') ?? ''),
@@ -139,7 +142,9 @@ export default class RegisterForm extends React.Component<PageProps, PageState> 
                         });
 
                         if (!result.success) {
-                            this.setState({ fieldErrors: flattenZodError(result.error) });
+                            this.setState({ fieldErrors: flattenZodError(result.error) }, () =>
+                                focusFirstInvalidField(form)
+                            );
                             return;
                         }
 
@@ -153,8 +158,7 @@ export default class RegisterForm extends React.Component<PageProps, PageState> 
                             label: 'text-white!',
                             inputWrapper: ['pl-6! py-6!']
                         }}
-                        errorMessage={this.state.fieldErrors.firstName}
-                        isInvalid={Boolean(this.state.fieldErrors.firstName)}
+                        {...fieldErrorProps(this.state.fieldErrors, 'firstName')}
                         label='First Name'
                         labelPlacement='outside'
                         name='firstName'
@@ -167,8 +171,7 @@ export default class RegisterForm extends React.Component<PageProps, PageState> 
                             label: 'text-white!',
                             inputWrapper: ['pl-6! py-6!']
                         }}
-                        errorMessage={this.state.fieldErrors.lastName}
-                        isInvalid={Boolean(this.state.fieldErrors.lastName)}
+                        {...fieldErrorProps(this.state.fieldErrors, 'lastName')}
                         label='Last Name'
                         labelPlacement='outside'
                         name='lastName'
@@ -188,8 +191,7 @@ export default class RegisterForm extends React.Component<PageProps, PageState> 
                         description={
                             this.props.prefillEmail ? 'This invitation was sent to this email address.' : undefined
                         }
-                        errorMessage={this.state.fieldErrors.email}
-                        isInvalid={Boolean(this.state.fieldErrors.email)}
+                        {...fieldErrorProps(this.state.fieldErrors, 'email')}
                         label='Email'
                         labelPlacement='outside'
                         name='email'
@@ -217,8 +219,7 @@ export default class RegisterForm extends React.Component<PageProps, PageState> 
                                 )}
                             </button>
                         }
-                        errorMessage={this.state.fieldErrors.password}
-                        isInvalid={Boolean(this.state.fieldErrors.password)}
+                        {...fieldErrorProps(this.state.fieldErrors, 'password')}
                         label='Password'
                         labelPlacement='outside'
                         name='password'
@@ -246,8 +247,7 @@ export default class RegisterForm extends React.Component<PageProps, PageState> 
                                 )}
                             </button>
                         }
-                        errorMessage={this.state.fieldErrors.passwordConfirm}
-                        isInvalid={Boolean(this.state.fieldErrors.passwordConfirm)}
+                        {...fieldErrorProps(this.state.fieldErrors, 'passwordConfirm')}
                         label='Password Confirmation'
                         labelPlacement='outside'
                         name='passwordConfirm'

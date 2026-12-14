@@ -11,7 +11,15 @@ import { describeFocused, pressKey, startBrowser, walkTabOrder } from '@mayday-c
 
 // Custom Modules
 import { openPage } from './support/scan-page';
-import { pressButton, resetTickets, seedTicket, type, validPassword, waitForText } from './support/page-helpers';
+import {
+    pressButton,
+    resetTickets,
+    seedTicket,
+    setAdminExists,
+    type,
+    validPassword,
+    waitForText
+} from './support/page-helpers';
 
 describe('Keyboard and focus (accessibility)', () => {
     let driver: WebDriver;
@@ -63,6 +71,10 @@ describe('Keyboard and focus (accessibility)', () => {
     afterAll(async () => {
         await resetTickets();
         await driver.quit();
+    });
+
+    afterEach(async () => {
+        await setAdminExists(true);
     });
 
     it('K1. the first Tab stop on every layout is a skip link that moves focus to the main content', async () => {
@@ -211,41 +223,108 @@ describe('Keyboard and focus (accessibility)', () => {
         expect(failures).toEqual([]);
     });
 
-    it('K7. an empty submit marks each field invalid, describes why, announces it, and focuses the first', async () => {
-        await openPage(driver, { path: '/login', ready: By.css('form') });
-        await pressButton(driver, 'Submit');
-        await driver.sleep(500);
+    /** The forms K7 submits empty: how to open each, the button that submits it, the required fields in page order, and the
+     * one focus should land on. */
+    const emptySubmitCases = [
+        {
+            button: 'Submit',
+            fields: ['email', 'password'],
+            label: 'the login form',
+            open: () => openPage(driver, { path: '/login', ready: By.css('form') })
+        },
+        {
+            button: 'Verify',
+            fields: ['oneTimePasscode'],
+            label: 'the second-factor form',
+            open: async () => {
+                await openPage(driver, { path: '/login', ready: By.css('form') });
+                await type(driver, 'email', 'mfa@example.com');
+                await type(driver, 'password', validPassword);
+                await pressButton(driver, 'Submit');
+                await waitForText(driver, 'm***@example.com');
+            }
+        },
+        {
+            button: 'Submit',
+            fields: ['firstName', 'lastName', 'email', 'password', 'passwordConfirm'],
+            label: 'the register form',
+            open: () => openPage(driver, { path: '/register', ready: By.name('firstName') })
+        },
+        {
+            button: 'Submit',
+            fields: ['email'],
+            label: 'the forgot password form',
+            open: () => openPage(driver, { path: '/password/forgot', ready: By.name('email') })
+        },
+        {
+            button: 'Submit',
+            fields: ['password', 'passwordConfirm'],
+            label: 'the reset password form',
+            open: () => openPage(driver, { path: '/password/reset?token=reset-token', ready: By.name('password') })
+        },
+        {
+            button: 'Verify',
+            fields: ['oneTimePasscode'],
+            label: 'the verify email form',
+            open: () =>
+                openPage(driver, { path: '/verify/email?token=verify-token', ready: By.name('oneTimePasscode') })
+        },
+        {
+            button: 'Submit',
+            fields: ['firstName', 'lastName', 'email', 'password', 'passwordConfirm'],
+            label: 'the setup register form',
+            open: async () => {
+                await setAdminExists(false);
+                await openPage(driver, { path: '/setup/register', ready: By.name('firstName') });
+            }
+        },
+        {
+            button: 'Verify',
+            fields: ['oneTimePasscode'],
+            label: 'the setup verify form',
+            open: () =>
+                openPage(driver, { path: '/setup/verify?token=verify-token', ready: By.name('oneTimePasscode') })
+        }
+    ];
 
-        const invalid = await driver.executeScript<{ described: boolean; marked: boolean; name: string }[]>(
-            `return Array.from(document.querySelectorAll('input[aria-required="true"]')).map((input) => {
-                const ids = (input.getAttribute('aria-describedby') || '').split(' ').filter(Boolean);
-                const text = ids.map((id) => (document.getElementById(id) || {}).textContent || '').join('').trim();
+    it.each(emptySubmitCases)(
+        'K7. an empty submit on $label marks each field invalid, describes why, announces it, and focuses the first',
+        async ({ button, fields, open }) => {
+            await open();
+            await pressButton(driver, button);
+            await driver.sleep(500);
 
-                return {
-                    described: text.length > 0,
-                    marked: input.getAttribute('aria-invalid') === 'true',
-                    name: input.getAttribute('name')
-                };
-            });`
-        );
-        const announced = await driver.executeScript<boolean>(
-            `return Array.from(document.querySelectorAll('input[aria-required="true"]')).every((input) => {
-                const ids = (input.getAttribute('aria-describedby') || '').split(' ').filter(Boolean);
+            const required = await driver.executeScript<{ described: boolean; marked: boolean; name: string }[]>(
+                `return Array.from(document.querySelectorAll('input[aria-required="true"]')).map((input) => {
+                    const ids = (input.getAttribute('aria-describedby') || '').split(' ').filter(Boolean);
+                    const text = ids.map((id) => (document.getElementById(id) || {}).textContent || '').join('').trim();
 
-                return ids.some((id) => {
-                    const element = document.getElementById(id);
+                    return {
+                        described: text.length > 0,
+                        marked: input.getAttribute('aria-invalid') === 'true',
+                        name: input.getAttribute('name')
+                    };
+                });`
+            );
+            const announced = await driver.executeScript<boolean>(
+                `return Array.from(document.querySelectorAll('input[aria-required="true"]')).every((input) => {
+                    const ids = (input.getAttribute('aria-describedby') || '').split(' ').filter(Boolean);
 
-                    return Boolean(element) && Boolean(element.closest('[role="alert"], [aria-live]') || element.querySelector('[role="alert"], [aria-live]'));
-                });
-            });`
-        );
+                    return ids.some((id) => {
+                        const element = document.getElementById(id);
 
-        expect(invalid.map((field) => field.name)).toEqual(['email', 'password']);
-        expect(invalid.filter((field) => !field.marked).map((field) => field.name)).toEqual([]);
-        expect(invalid.filter((field) => !field.described).map((field) => field.name)).toEqual([]);
-        expect(announced).toBe(true);
-        expect(await focusedName()).toBe('email');
-    });
+                        return Boolean(element) && Boolean(element.closest('[role="alert"], [aria-live]') || element.querySelector('[role="alert"], [aria-live]'));
+                    });
+                });`
+            );
+
+            expect(required.map((field) => field.name)).toEqual(fields);
+            expect(required.filter((field) => !field.marked).map((field) => field.name)).toEqual([]);
+            expect(required.filter((field) => !field.described).map((field) => field.name)).toEqual([]);
+            expect(announced).toBe(true);
+            expect(await focusedName()).toBe(fields[0]);
+        }
+    );
 
     it('K8. the onboarding modal takes focus, keeps it inside, and gives it back when it closes', async () => {
         await openPage(driver, { account: { hasOrganization: false }, path: '/', ready: By.css('[role="dialog"]') });

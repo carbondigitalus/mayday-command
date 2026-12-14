@@ -9,6 +9,8 @@ import * as React from 'react';
 // Custom Modules
 import FormDataEmailVerify from 'utils/dtos/form-email-verify.interface';
 import { getAPIErrorMessage, getRetryAfterSeconds } from 'utils/helpers/api-error-message';
+import { fieldErrorProps } from 'utils/helpers/field-error';
+import { focusFirstInvalidField } from 'utils/helpers/focus-invalid-field';
 
 interface PageProps {
     /** A pending invitation, carried through to login so it can be accepted once a session exists. */
@@ -206,13 +208,16 @@ export default class EmailVerifyForm extends React.Component<PageProps, PageStat
                     className='w-full flex flex-col gap-4'
                     onSubmit={(event) => {
                         event.preventDefault();
-                        const rawFormData = new FormData(event.currentTarget);
+                        const form = event.currentTarget;
+                        const rawFormData = new FormData(form);
                         const result = emailVerifySchema.safeParse({
                             oneTimePasscode: String(rawFormData.get('oneTimePasscode') ?? '')
                         });
 
                         if (!result.success) {
-                            this.setState({ fieldErrors: flattenZodError(result.error) });
+                            this.setState({ fieldErrors: flattenZodError(result.error) }, () =>
+                                focusFirstInvalidField(form)
+                            );
                             return;
                         }
 
@@ -227,9 +232,8 @@ export default class EmailVerifyForm extends React.Component<PageProps, PageStat
                             label: 'text-white!',
                             inputWrapper: ['pl-6! py-6!']
                         }}
-                        errorMessage={this.state.fieldErrors.oneTimePasscode}
+                        {...fieldErrorProps(this.state.fieldErrors, 'oneTimePasscode')}
                         inputMode='numeric'
-                        isInvalid={Boolean(this.state.fieldErrors.oneTimePasscode)}
                         label='6-Digit Code'
                         labelPlacement='outside'
                         maxLength={6}

@@ -10,6 +10,8 @@ import * as React from 'react';
 import FormDataMFA from 'utils/dtos/form-mfa.interface';
 import MFAChallengeDTO from 'utils/dtos/mfa-challenge.interface';
 import { getAPIErrorMessage } from 'utils/helpers/api-error-message';
+import { fieldErrorProps } from 'utils/helpers/field-error';
+import { focusFirstInvalidField } from 'utils/helpers/focus-invalid-field';
 
 /** How each method tells the user where their code went. A new method adds an entry here. */
 const destinationCopy: Record<MFAMethod, (destination: string) => string> = {
@@ -181,13 +183,16 @@ export default class MFAForm extends React.Component<PageProps, PageState> {
                     className='w-full flex flex-col gap-4'
                     onSubmit={(event) => {
                         event.preventDefault();
-                        const rawFormData = new FormData(event.currentTarget);
+                        const form = event.currentTarget;
+                        const rawFormData = new FormData(form);
                         const result = mfaCodeSchema.safeParse({
                             oneTimePasscode: String(rawFormData.get('oneTimePasscode') ?? '')
                         });
 
                         if (!result.success) {
-                            this.setState({ fieldErrors: flattenZodError(result.error) });
+                            this.setState({ fieldErrors: flattenZodError(result.error) }, () =>
+                                focusFirstInvalidField(form)
+                            );
                             return;
                         }
 
@@ -202,9 +207,8 @@ export default class MFAForm extends React.Component<PageProps, PageState> {
                             label: 'text-white!',
                             inputWrapper: ['pl-6! py-6!']
                         }}
-                        errorMessage={this.state.fieldErrors.oneTimePasscode}
+                        {...fieldErrorProps(this.state.fieldErrors, 'oneTimePasscode')}
                         inputMode='numeric'
-                        isInvalid={Boolean(this.state.fieldErrors.oneTimePasscode)}
                         label='6-Digit Code'
                         labelPlacement='outside'
                         maxLength={6}
