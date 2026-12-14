@@ -29,9 +29,12 @@ export default class AccountTemplate extends React.Component<PageProps> {
 
         return (
             <PortalTemplate documentTitle={`${section?.title} | My Account`} pageTitle='My Account'>
-                <div id='account-page' className='bg-greenDarkest m-20 p-10 rounded-2xl w-8/12'>
-                    <div className='bg-white flex rounded-2xl'>
-                        <nav aria-label='Account sections' className='flex flex-col gap-4 p-6 shrink-0 w-60'>
+                <div id='account-page' className='bg-greenDarkest lg:m-20 lg:p-10 lg:w-8/12 m-4 p-4 rounded-2xl'>
+                    <div className='bg-white flex flex-col lg:flex-row rounded-2xl'>
+                        <nav
+                            aria-label='Account sections'
+                            className='flex flex-wrap gap-2 lg:flex-col lg:gap-4 lg:p-6 lg:shrink-0 lg:w-60 p-4'
+                        >
                             {sections.map((section) => {
                                 const isActive = section.key === this.props.activeTab;
 
@@ -39,7 +42,7 @@ export default class AccountTemplate extends React.Component<PageProps> {
                                     <Link
                                         key={section.key}
                                         aria-current={isActive ? 'page' : undefined}
-                                        className={`py-1.5 rounded-xl text-center ${
+                                        className={`lg:px-0 px-3 py-1.5 rounded-xl text-center ${
                                             isActive
                                                 ? 'bg-safetyYellow text-black'
                                                 : 'bg-black hover:bg-safetyYellow hover:text-black text-white'
@@ -51,7 +54,7 @@ export default class AccountTemplate extends React.Component<PageProps> {
                                 );
                             })}
                         </nav>
-                        <div className='grow p-10'>
+                        <div className='grow lg:p-10 p-4'>
                             <h2 className='font-bold mb-5 text-2xl text-greenDarkest'>{this.props.heading}</h2>
                             {this.props.children}
                         </div>
