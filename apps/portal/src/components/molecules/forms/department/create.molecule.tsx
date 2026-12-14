@@ -10,6 +10,8 @@ import { flattenZodError } from '@mayday-command/utils/schema/shared/ZodErrorFor
 
 // Custom Modules
 import { getAPIErrorMessage } from 'utils/helpers/api-error-message';
+import { fieldErrorProps } from 'utils/helpers/field-error';
+import { focusFirstInvalidField } from 'utils/helpers/focus-invalid-field';
 
 /** The messages to show, and whether a create request is in flight. */
 interface FormState {
@@ -37,14 +39,17 @@ export default class DepartmentCreateForm extends React.Component<Record<string,
     private handleSubmit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
 
-        const formData = new FormData(event.currentTarget);
+        const form = event.currentTarget;
+        const formData = new FormData(form);
         const result = departmentCreateSchema.safeParse({
             code: String(formData.get('code') ?? ''),
             name: String(formData.get('name') ?? '')
         });
 
         if (!result.success) {
-            this.setState({ errorMessage: '', fieldErrors: flattenZodError(result.error) });
+            this.setState({ errorMessage: '', fieldErrors: flattenZodError(result.error) }, () =>
+                focusFirstInvalidField(form)
+            );
             return;
         }
 
@@ -94,12 +99,10 @@ export default class DepartmentCreateForm extends React.Component<Record<string,
                     aria-label='Create department'
                     className='flex flex-col gap-6 w-full'
                     onSubmit={this.handleSubmit}
-                    validationBehavior='aria'
                 >
                     <Input
                         classNames={inputClassNames}
-                        errorMessage={fieldErrors.name}
-                        isInvalid={Boolean(fieldErrors.name)}
+                        {...fieldErrorProps(fieldErrors, 'name')}
                         isRequired
                         label='Name'
                         labelPlacement='outside'
@@ -111,8 +114,7 @@ export default class DepartmentCreateForm extends React.Component<Record<string,
                     <Input
                         classNames={inputClassNames}
                         description='Lowercase letters, numbers and hyphens. It must be unique.'
-                        errorMessage={fieldErrors.code}
-                        isInvalid={Boolean(fieldErrors.code)}
+                        {...fieldErrorProps(fieldErrors, 'code')}
                         isRequired
                         label='Code'
                         labelPlacement='outside'

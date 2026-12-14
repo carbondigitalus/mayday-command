@@ -10,6 +10,7 @@ import { By, Key, until, WebDriver } from 'selenium-webdriver';
 import { describeFocused, pressKey, startBrowser, walkTabOrder } from '@mayday-command/a11y-testing';
 
 // Custom Modules
+import { stubAPIURL } from './support/constants';
 import { openPage } from './support/scan-page';
 import {
     pressButton,
@@ -347,6 +348,57 @@ describe('Keyboard and focus (accessibility)', () => {
                 });
                 await openTab(driver, 'Members');
             }
+        },
+        {
+            button: 'Create Department',
+            fields: ['name', 'code'],
+            label: 'the create department form',
+            open: () =>
+                openPage(driver, { path: '/admin/departments/create', ready: By.name('name'), role: 'platform:admin' })
+        },
+        {
+            button: 'Save Changes',
+            fields: ['name', 'code'],
+            label: 'the department details form',
+            open: async () => {
+                await openPage(driver, {
+                    path: '/admin/departments/department-1',
+                    ready: By.name('name'),
+                    role: 'platform:admin'
+                });
+                await emptyField('name');
+                await emptyField('code');
+            }
+        },
+        {
+            button: 'Create Tag',
+            fields: ['label', 'slug'],
+            label: 'the create tag form',
+            open: () =>
+                openPage(driver, { path: '/admin/tags/create', ready: By.name('label'), role: 'platform:admin' })
+        },
+        {
+            button: 'Save Changes',
+            fields: ['label', 'slug'],
+            label: 'the tag details form',
+            open: async () => {
+                const response = await fetch(`${stubAPIURL}/tag`, {
+                    body: JSON.stringify({ label: 'Billing', slug: 'billing' }),
+                    headers: { 'Content-Type': 'application/json' },
+                    method: 'POST'
+                });
+                const id = ((await response.json()) as { data: { id: string } }).data.id;
+
+                await openPage(driver, { path: `/admin/tags/${id}`, ready: By.name('label'), role: 'platform:admin' });
+                await emptyField('label');
+                await emptyField('slug');
+            }
+        },
+        {
+            button: 'Create Ticket',
+            fields: ['subject'],
+            label: 'the create ticket form',
+            open: () => openPage(driver, { path: '/ticket/create', ready: By.name('subject') })
         }
     ];
 
@@ -388,6 +440,27 @@ describe('Keyboard and focus (accessibility)', () => {
             expect(await focusedName()).toBe(fields[0]);
         }
     );
+
+    it('K7. an empty reply marks the message box invalid, describes why, announces it, and focuses it', async () => {
+        const id = await seedTicket('open');
+
+        await openPage(driver, { path: `/ticket/${id}`, ready: By.css('#reply-body') });
+        await pressButton(driver, 'Send Reply');
+        await driver.sleep(500);
+
+        const state = await driver.executeScript<{ announced: boolean; focused: string; marked: boolean }>(
+            `const editor = document.getElementById('reply-body');
+            const message = document.getElementById(editor.getAttribute('aria-describedby') || '');
+
+            return {
+                announced: Boolean(message) && message.getAttribute('role') === 'alert' && message.textContent.trim().length > 0,
+                focused: document.activeElement.id,
+                marked: editor.getAttribute('aria-invalid') === 'true'
+            };`
+        );
+
+        expect(state).toEqual({ announced: true, focused: 'reply-body', marked: true });
+    });
 
     it('K8. the onboarding modal takes focus, keeps it inside, and gives it back when it closes', async () => {
         await openPage(driver, { account: { hasOrganization: false }, path: '/', ready: By.css('[role="dialog"]') });

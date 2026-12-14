@@ -11,6 +11,8 @@ import { tagSchema } from '@mayday-command/utils/schema/tag.schema';
 
 // Custom Modules
 import { getAPIErrorMessage } from 'utils/helpers/api-error-message';
+import { fieldErrorProps } from 'utils/helpers/field-error';
+import { focusFirstInvalidField } from 'utils/helpers/focus-invalid-field';
 
 /** The tag being edited. */
 interface FormProps {
@@ -80,10 +82,13 @@ export default class TagDetailsForm extends React.Component<FormProps, FormState
     private async handleSubmit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
 
+        const form = event.currentTarget;
         const result = tagSchema.safeParse({ label: this.state.label, slug: this.state.slug });
 
         if (!result.success) {
-            this.setState({ errorMessage: '', fieldErrors: flattenZodError(result.error), isSaved: false });
+            this.setState({ errorMessage: '', fieldErrors: flattenZodError(result.error), isSaved: false }, () =>
+                focusFirstInvalidField(form)
+            );
             return;
         }
 
@@ -123,16 +128,10 @@ export default class TagDetailsForm extends React.Component<FormProps, FormState
                         variant='faded'
                     />
                 )}
-                <Form
-                    aria-label='Edit tag'
-                    className='flex flex-col gap-6 w-full'
-                    onSubmit={this.handleSubmit}
-                    validationBehavior='aria'
-                >
+                <Form aria-label='Edit tag' className='flex flex-col gap-6 w-full' onSubmit={this.handleSubmit}>
                     <Input
                         classNames={inputClassNames}
-                        errorMessage={fieldErrors.label}
-                        isInvalid={Boolean(fieldErrors.label)}
+                        {...fieldErrorProps(fieldErrors, 'label')}
                         isRequired
                         label='Label'
                         labelPlacement='outside'
@@ -146,8 +145,7 @@ export default class TagDetailsForm extends React.Component<FormProps, FormState
                     <Input
                         classNames={inputClassNames}
                         description='Ticket history keeps the old slug if you change it.'
-                        errorMessage={fieldErrors.slug}
-                        isInvalid={Boolean(fieldErrors.slug)}
+                        {...fieldErrorProps(fieldErrors, 'slug')}
                         isRequired
                         label='Slug'
                         labelPlacement='outside'

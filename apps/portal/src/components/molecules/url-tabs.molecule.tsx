@@ -88,7 +88,7 @@ class URLTabs extends React.Component<ComponentProps> {
 
         return (
             <div className={this.props.router.isReady ? 'contents' : 'invisible'}>
-                <HeroUIProvider navigate={this.handleNavigate}>
+                <HeroUIProvider navigate={this.handleNavigate} validationBehavior='aria'>
                     <Tabs {...tabsProps} selectedKey={this.selectedKey}>
                         {this.tabs}
                     </Tabs>

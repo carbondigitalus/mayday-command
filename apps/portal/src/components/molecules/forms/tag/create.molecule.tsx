@@ -10,6 +10,8 @@ import { TagForm, tagSchema } from '@mayday-command/utils/schema/tag.schema';
 
 // Custom Modules
 import { getAPIErrorMessage } from 'utils/helpers/api-error-message';
+import { fieldErrorProps } from 'utils/helpers/field-error';
+import { focusFirstInvalidField } from 'utils/helpers/focus-invalid-field';
 import { slugify } from 'utils/helpers/slugify';
 
 /** The field values, the messages to show, and whether a create request is in flight. */
@@ -51,10 +53,13 @@ export default class TagCreateForm extends React.Component<Record<string, never>
     private handleSubmit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
 
+        const form = event.currentTarget;
         const result = tagSchema.safeParse({ label: this.state.label, slug: this.state.slug });
 
         if (!result.success) {
-            this.setState({ errorMessage: '', fieldErrors: flattenZodError(result.error) });
+            this.setState({ errorMessage: '', fieldErrors: flattenZodError(result.error) }, () =>
+                focusFirstInvalidField(form)
+            );
             return;
         }
 
@@ -100,16 +105,10 @@ export default class TagCreateForm extends React.Component<Record<string, never>
                         variant='faded'
                     />
                 )}
-                <Form
-                    aria-label='Create tag'
-                    className='flex flex-col gap-6 w-full'
-                    onSubmit={this.handleSubmit}
-                    validationBehavior='aria'
-                >
+                <Form aria-label='Create tag' className='flex flex-col gap-6 w-full' onSubmit={this.handleSubmit}>
                     <Input
                         classNames={inputClassNames}
-                        errorMessage={fieldErrors.label}
-                        isInvalid={Boolean(fieldErrors.label)}
+                        {...fieldErrorProps(fieldErrors, 'label')}
                         isRequired
                         label='Label'
                         labelPlacement='outside'
@@ -122,8 +121,7 @@ export default class TagCreateForm extends React.Component<Record<string, never>
                     <Input
                         classNames={inputClassNames}
                         description='Lowercase letters, numbers and hyphens. It must be unique.'
-                        errorMessage={fieldErrors.slug}
-                        isInvalid={Boolean(fieldErrors.slug)}
+                        {...fieldErrorProps(fieldErrors, 'slug')}
                         isRequired
                         label='Slug'
                         labelPlacement='outside'
