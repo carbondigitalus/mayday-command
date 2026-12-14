@@ -25,6 +25,7 @@ describe('resetPasswordSchema', () => {
             'password',
             'Password must be 12-60 characters and include an uppercase letter, a lowercase letter, a number, and a special character.'
         ],
+        ['an empty confirmation', { passwordConfirm: '' }, 'passwordConfirm', 'Please confirm your password.'],
         [
             'a confirmation that differs',
             { passwordConfirm: 'Different-Pass-1!' },

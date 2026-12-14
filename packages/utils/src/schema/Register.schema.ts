@@ -10,7 +10,7 @@ export const registerSchema = z
         firstName: z.string().min(1, 'Your first name is required.'),
         lastName: z.string().min(1, 'Your last name is required.'),
         password: passwordSchema,
-        passwordConfirm: z.string()
+        passwordConfirm: z.string().min(1, 'Please confirm your password.')
     })
     .refine((data) => data.password === data.passwordConfirm, {
         message: 'Passwords do not match.',
