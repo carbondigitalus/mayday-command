@@ -72,7 +72,7 @@ class AdminTagPage extends React.Component<PageProps, PageState> {
 
         return (
             <AdminTemplate documentTitle='Tag Details | Admin' pageTitle='Tag Administration'>
-                <div className='mx-20 my-10'>
+                <div className='page-content'>
                     {errorMessage && (
                         <Alert
                             aria-live='assertive'
@@ -92,7 +92,7 @@ class AdminTagPage extends React.Component<PageProps, PageState> {
                             <h1 className='border-b-4 border-safetyYellow font-bold mb-6 pb-2 text-3xl text-black'>
                                 {tag.label}
                             </h1>
-                            <div className='w-2xl'>
+                            <div className='max-w-2xl w-full'>
                                 <TagDetailsForm
                                     key={tag.id}
                                     onSaved={(saved) => this.setState({ tag: { ...tag, ...saved } })}
