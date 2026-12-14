@@ -325,7 +325,7 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
             const { staffNotice, title } = viewDetails[this.props.view ?? 'all'];
 
             return (
-                <div className='mx-20 my-10'>
+                <div className='page-content'>
                     <div className='border-b-4 border-safetyYellow mb-6 pb-2'>
                         <h1 className='font-bold text-3xl text-black'>{title}</h1>
                     </div>
@@ -372,8 +372,8 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
         ];
 
         return (
-            <div className='mx-20 my-10'>
-                <div className='border-b-4 border-safetyYellow flex items-center justify-between mb-6 pb-2'>
+            <div className='page-content'>
+                <div className='border-b-4 border-safetyYellow flex flex-wrap gap-2 items-center justify-between mb-6 pb-2'>
                     <h1 className='font-bold text-3xl text-black'>{viewDetails[this.props.view ?? 'all'].title}</h1>
                     <Link
                         className='bg-safetyYellow font-bold px-4 py-2 rounded-lg text-black uppercase'
@@ -383,7 +383,7 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
                     </Link>
                 </div>
 
-                <div className='flex gap-8 items-start'>
+                <div className='flex flex-col gap-8 lg:flex-row lg:items-start'>
                     <div className='flex-1 min-w-0'>
                         {errorMessage && (
                             <Alert
@@ -447,7 +447,7 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
                             </div>
                         )}
                     </div>
-                    <aside aria-label='Search tickets' className='w-1/4'>
+                    <aside aria-label='Search tickets' className='lg:w-1/4 w-full'>
                         <Form
                             aria-label='Find tickets'
                             className='bg-black flex flex-col gap-6 p-6 rounded-2xl w-full'
