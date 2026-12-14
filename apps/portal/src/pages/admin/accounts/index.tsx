@@ -99,7 +99,7 @@ export default class AdminAccountsPage extends React.Component<Record<string, ne
 
         return (
             <AdminTemplate documentTitle='Accounts | Admin' pageTitle='Account Administration'>
-                <div className='mx-20 my-10'>
+                <div className='page-content'>
                     <h1 className='border-b-4 border-safetyYellow font-bold mb-6 pb-2 text-3xl text-black'>
                         Account Search
                     </h1>
@@ -117,7 +117,7 @@ export default class AdminAccountsPage extends React.Component<Record<string, ne
                     )}
 
                     <Form
-                        className='bg-black flex flex-wrap gap-4 items-end mb-6 p-6 rounded-2xl w-2xl'
+                        className='bg-black flex flex-wrap gap-4 items-end mb-6 p-6 rounded-2xl w-full max-w-2xl'
                         onSubmit={this.handleSearchSubmit}
                     >
                         <Input

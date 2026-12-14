@@ -441,4 +441,11 @@ describe('Keyboard and focus (accessibility)', () => {
         expect(splash).toHaveLength(0);
         expect(overlays).toBe(0);
     });
+
+    it('K17. on a desktop the menu is always shown, and the phone menu button is not', async () => {
+        await openPage(driver, { path: '/', ready: dashboard });
+
+        expect(await (await driver.findElement(By.id('portal-menu'))).isDisplayed()).toBe(true);
+        expect(await (await driver.findElement(By.css('button[aria-label="Menu"]'))).isDisplayed()).toBe(false);
+    });
 });

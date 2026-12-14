@@ -208,7 +208,7 @@ export default class AccountSecurityForm extends React.Component<PageProps, Page
                         type={this.state.showPasswordConfirmation ? 'text' : 'password'}
                     />
                     <Button
-                        className='bg-greenDarkest font-bold mt-2 ml-6 p-6 text-sandLight text-lg uppercase w-1/2'
+                        className='bg-greenDarkest font-bold mt-2 ml-6 p-6 text-sandLight text-lg uppercase w-full lg:w-1/2'
                         type='submit'
                     >
                         Submit

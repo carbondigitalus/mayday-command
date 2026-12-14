@@ -184,7 +184,7 @@ export default class TicketView extends React.Component<ViewProps, ViewState> {
         const { errorMessage, isLoading, ticket } = this.state;
 
         return (
-            <div className='mb-10 mt-2 mx-20'>
+            <div className='mb-10 mt-2 page-gutter'>
                 <Link className='font-bold inline-block mb-2 text-black' href='/ticket'>
                     ← Tickets
                 </Link>
@@ -205,7 +205,7 @@ export default class TicketView extends React.Component<ViewProps, ViewState> {
 
                 {ticket && (
                     <>
-                        <div className='border-b-4 border-safetyYellow flex items-end justify-between mb-6'>
+                        <div className='border-b-4 border-safetyYellow flex flex-wrap gap-x-4 items-end justify-between mb-6'>
                             <h2 className='font-bold pb-2 text-3xl text-black'>
                                 #{ticket.number} {ticket.subject}
                             </h2>
@@ -214,7 +214,7 @@ export default class TicketView extends React.Component<ViewProps, ViewState> {
                                 <Tab key='attachments' title={`Attachments (${this.attachmentCount})`} />
                             </URLTabs>
                         </div>
-                        <div className='flex gap-8 items-start'>
+                        <div className='flex flex-col gap-8 lg:flex-row lg:items-start'>
                             <div className='flex-1 min-w-0'>
                                 {/** Both panels stay mounted, so switching tabs keeps a reply that is being written. */}
                                 <section aria-label='Details' hidden={this.isAttachmentsTab}>

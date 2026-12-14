@@ -24,6 +24,7 @@ import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
 
 // Custom Modules
 import ChevronDownIcon from 'components/atoms/icons/chevron-down.atom';
+import MenuIcon from 'components/atoms/icons/menu.atom';
 import Spinner from 'components/atoms/spinner.atom';
 import SkipLink, { mainContentID } from 'components/atoms/skip-link.atom';
 import { OnboardingModal } from 'components/organisms';
@@ -69,6 +70,9 @@ const organizationCookieName = 'mayday-command-organizationID';
 export default class PortalTemplate extends React.Component<PageProps, PageState> {
     static contextType = AccountContext;
 
+    /** The button that opens the menu on a phone, so Escape can give focus back to it. */
+    private menuButtonRef = React.createRef<HTMLButtonElement>();
+
     constructor(props: PageProps) {
         super(props);
         this.state = {
@@ -85,13 +89,20 @@ export default class PortalTemplate extends React.Component<PageProps, PageState
         };
 
         this.handleClickLogout = this.handleClickLogout.bind(this);
+        this.handleKeyDown = this.handleKeyDown.bind(this);
+        this.handleMenuToggle = this.handleMenuToggle.bind(this);
         this.handleOnboardingClose = this.handleOnboardingClose.bind(this);
         this.handleOnboardingStepComplete = this.handleOnboardingStepComplete.bind(this);
         this.openCreateOrganizationModal = this.openCreateOrganizationModal.bind(this);
     }
 
     componentDidMount(): void {
+        document.addEventListener('keydown', this.handleKeyDown);
         this.onLoadAccountRetrieve();
+    }
+
+    componentWillUnmount(): void {
+        document.removeEventListener('keydown', this.handleKeyDown);
     }
 
     /** The page's `<title>`, set in both of the render's branches so the server-rendered page has it too. */
@@ -101,6 +112,19 @@ export default class PortalTemplate extends React.Component<PageProps, PageState
                 <title>{`${this.props.documentTitle ?? this.props.pageTitle} | Mayday Command`}</title>
             </Head>
         );
+    }
+
+    /** Closes the phone menu when Escape is pressed, and gives focus back to the button that opened it. */
+    private handleKeyDown(event: KeyboardEvent) {
+        if (event.key === 'Escape' && this.state.isMenuOpen) {
+            this.setState({ isMenuOpen: false });
+            this.menuButtonRef.current?.focus();
+        }
+    }
+
+    /** Opens or closes the menu on a phone. From the `lg` width up the menu is always shown beside the page. */
+    private handleMenuToggle() {
+        this.setState((state) => ({ isMenuOpen: !state.isMenuOpen }));
     }
 
     /** Closes the onboarding modal without creating an org. Only the
@@ -228,24 +252,49 @@ export default class PortalTemplate extends React.Component<PageProps, PageState
                 <AccountContext.Provider value={this.state.account}>
                     {this.documentTitleTag}
                     <SkipLink />
-                    <Navbar className='bg-sandLight' maxWidth='full'>
-                        <NavbarBrand>
+                    <Navbar
+                        className='bg-sandLight'
+                        classNames={{
+                            wrapper:
+                                'gap-x-2 gap-y-1 grid grid-cols-[auto_minmax(0,1fr)_auto] lg:flex lg:px-6 px-3 py-2'
+                        }}
+                        height='auto'
+                        maxWidth='full'
+                    >
+                        <button
+                            aria-controls='portal-menu'
+                            aria-expanded={this.state.isMenuOpen}
+                            aria-label='Menu'
+                            className='cursor-pointer lg:hidden order-1 p-1'
+                            onClick={this.handleMenuToggle}
+                            ref={this.menuButtonRef}
+                            type='button'
+                        >
+                            <MenuIcon />
+                        </button>
+                        <NavbarBrand className='lg:order-none order-2'>
                             <Link href='/'>
                                 <img
                                     src='/img/logo/logo-horizontal-black.png'
                                     alt='Mayday Command Logo'
-                                    className='p-4'
+                                    className='lg:p-4 p-0 lg:w-[180px] w-28'
                                     loading='lazy'
                                     width={180}
                                 />
                             </Link>
                         </NavbarBrand>
-                        <NavbarContent as='div' className='bg-sandLight' justify='center'>
-                            <h1 className='font-bold p-3 text-2xl text-greenDarkest'>{this.props.pageTitle}</h1>
+                        <NavbarContent
+                            as='div'
+                            className='bg-sandLight col-span-2 lg:col-span-1 lg:order-none min-w-0 order-4'
+                            justify='center'
+                        >
+                            <h1 className='font-bold lg:p-3 lg:text-2xl p-1 text-greenDarkest text-xl'>
+                                {this.props.pageTitle}
+                            </h1>
                         </NavbarContent>
-                        <NavbarContent as='div' justify='end'>
+                        <NavbarContent as='div' className='contents lg:flex' justify='end'>
                             {this.props.isAdminArea && (
-                                <span className='bg-black font-bold mr-4 px-3 py-1 rounded-lg text-safetyYellow uppercase'>
+                                <span className='bg-black font-bold lg:mr-4 lg:order-none order-5 px-3 py-1 rounded-lg text-safetyYellow uppercase'>
                                     Admin
                                 </span>
                             )}
@@ -253,10 +302,12 @@ export default class PortalTemplate extends React.Component<PageProps, PageState
                                 <Dropdown dialogProps={{ 'aria-label': 'Organization' }} placement='bottom-end'>
                                     <DropdownTrigger>
                                         <button
-                                            className='bg-greenDarkest cursor-pointer flex font-bold gap-2 items-center mr-4 px-4 py-2 rounded-lg text-sandLight'
+                                            className='bg-greenDarkest cursor-pointer flex font-bold gap-2 items-center lg:mr-4 lg:order-none max-w-40 lg:max-w-none order-5 px-4 py-2 rounded-lg text-sandLight'
                                             type='button'
                                         >
-                                            {this.state.organization?.name ?? 'Select Organization'}
+                                            <span className='truncate'>
+                                                {this.state.organization?.name ?? 'Select Organization'}
+                                            </span>
                                             <ChevronDownIcon />
                                         </button>
                                     </DropdownTrigger>
@@ -282,7 +333,7 @@ export default class PortalTemplate extends React.Component<PageProps, PageState
                                         isBordered
                                         aria-label='Profile menu'
                                         as='button'
-                                        className='transition-transform'
+                                        className='lg:ml-0 lg:order-none ml-auto order-3 transition-transform'
                                         color='danger'
                                         name=''
                                         size='sm'
@@ -317,11 +368,15 @@ export default class PortalTemplate extends React.Component<PageProps, PageState
                             </Dropdown>
                         </NavbarContent>
                     </Navbar>
-                    <section className='flex w-full'>
-                        <aside aria-label='Menu' className='mt-5 w-56'>
+                    <section className='flex flex-col lg:flex-row w-full'>
+                        <aside
+                            aria-label='Menu'
+                            id='portal-menu'
+                            className={`${this.state.isMenuOpen ? 'block' : 'hidden'} lg:block lg:mt-5 lg:pb-0 lg:px-0 lg:w-56 pb-3 px-3`}
+                        >
                             {this.props.isAdminArea ? <AdminMenu /> : <MainMenu />}
                         </aside>
-                        <main className='outline-none w-full' id={mainContentID} tabIndex={-1}>
+                        <main className='min-w-0 outline-none w-full' id={mainContentID} tabIndex={-1}>
                             <OrganizationContext.Provider
                                 value={{
                                     organization: this.state.organization,

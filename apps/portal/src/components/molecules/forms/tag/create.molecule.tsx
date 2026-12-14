@@ -134,7 +134,7 @@ export default class TagCreateForm extends React.Component<Record<string, never>
                         value={slug}
                     />
                     <Button
-                        className='bg-safetyYellow font-bold p-6 text-black text-lg uppercase w-1/2'
+                        className='bg-safetyYellow font-bold p-6 text-black text-lg uppercase w-full lg:w-1/2'
                         isLoading={isSaving}
                         type='submit'
                     >

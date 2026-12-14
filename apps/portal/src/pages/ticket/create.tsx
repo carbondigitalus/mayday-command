@@ -10,11 +10,11 @@ export default class TicketCreatePage extends React.Component {
     render() {
         return (
             <PortalTemplate pageTitle='Create Ticket'>
-                <div className='mx-20 my-10'>
+                <div className='page-content'>
                     <h1 className='border-b-4 border-safetyYellow font-bold mb-6 pb-2 text-3xl text-black'>
                         Create Ticket
                     </h1>
-                    <div className='w-2xl'>
+                    <div className='max-w-2xl w-full'>
                         <TicketCreateForm />
                     </div>
                 </div>

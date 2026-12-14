@@ -74,7 +74,7 @@ class AdminDepartmentPage extends React.Component<PageProps, PageState> {
 
         return (
             <AdminTemplate documentTitle='Department Details | Admin' pageTitle='Department Administration'>
-                <div className='mx-20 my-10'>
+                <div className='page-content'>
                     {errorMessage && (
                         <Alert
                             aria-live='assertive'
@@ -97,7 +97,7 @@ class AdminDepartmentPage extends React.Component<PageProps, PageState> {
                             {/** Both panels stay mounted, so switching tabs keeps edits and the member list. */}
                             <URLTabs aria-label='Department sections' className='mb-4' destroyInactiveTabPanel={false}>
                                 <Tab key='details' title='Details'>
-                                    <div className='w-2xl'>
+                                    <div className='max-w-2xl w-full'>
                                         <DepartmentDetailsForm
                                             department={department}
                                             key={department.id}
@@ -108,7 +108,7 @@ class AdminDepartmentPage extends React.Component<PageProps, PageState> {
                                     </div>
                                 </Tab>
                                 <Tab key='members' title='Members'>
-                                    <div className='w-2xl'>
+                                    <div className='max-w-2xl w-full'>
                                         <DepartmentMembersForm
                                             departmentID={this.departmentID}
                                             key={department.id}

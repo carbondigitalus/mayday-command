@@ -63,7 +63,7 @@ export default class OrganizationDetailsForm extends React.Component<PageProps, 
 
         if (!isEditable) {
             return (
-                <div className='w-4/5'>
+                <div className='lg:w-4/5 w-full'>
                     <Form className='w-full flex flex-col gap-4'>
                         <Input
                             isDisabled
@@ -82,7 +82,7 @@ export default class OrganizationDetailsForm extends React.Component<PageProps, 
         }
 
         return (
-            <div className='w-4/5'>
+            <div className='lg:w-4/5 w-full'>
                 {this.state.isError && (
                     <Alert
                         color='danger'

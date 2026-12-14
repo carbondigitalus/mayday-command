@@ -344,6 +344,100 @@ describe('PortalTemplate', () => {
             expect(title.parentElement?.tagName).not.toBe('OL');
         });
 
+        describe('the menu on a phone', () => {
+            const renderPage = async () => {
+                mockedGetCookie.mockReturnValue('token123');
+                mockedAxios.mockResolvedValue({ data: { data: account } });
+
+                await act(async () => {
+                    render(
+                        <PortalTemplate pageTitle='Dashboard'>
+                            <div />
+                        </PortalTemplate>
+                    );
+                });
+
+                return {
+                    button: screen.getByRole('button', { name: 'Menu' }),
+                    menu: document.getElementById('portal-menu')
+                };
+            };
+
+            it('starts closed, and the button names the menu it controls', async () => {
+                const { button, menu } = await renderPage();
+
+                expect(button.getAttribute('aria-controls')).toBe('portal-menu');
+                expect(button.getAttribute('aria-expanded')).toBe('false');
+                expect(menu?.className).toContain('hidden');
+            });
+
+            it('opens and closes with the button', async () => {
+                const { button, menu } = await renderPage();
+
+                fireEvent.click(button);
+
+                expect(button.getAttribute('aria-expanded')).toBe('true');
+                expect(menu?.className).toContain('block');
+                expect(menu?.className).not.toMatch(/(^| )hidden( |$)/);
+
+                fireEvent.click(button);
+
+                expect(button.getAttribute('aria-expanded')).toBe('false');
+                expect(menu?.className).toMatch(/(^| )hidden( |$)/);
+            });
+
+            it('closes with Escape, and gives focus back to the button', async () => {
+                const { button } = await renderPage();
+
+                fireEvent.click(button);
+                fireEvent.keyDown(document, { key: 'Escape' });
+
+                expect(button.getAttribute('aria-expanded')).toBe('false');
+                expect(document.activeElement).toBe(button);
+            });
+
+            it('leaves focus alone when Escape is pressed with the menu closed', async () => {
+                const { button } = await renderPage();
+
+                fireEvent.keyDown(document, { key: 'Escape' });
+
+                expect(button.getAttribute('aria-expanded')).toBe('false');
+                expect(document.activeElement).not.toBe(button);
+            });
+
+            it('ignores other keys while the menu is open', async () => {
+                const { button } = await renderPage();
+
+                fireEvent.click(button);
+                fireEvent.keyDown(document, { key: 'a' });
+
+                expect(button.getAttribute('aria-expanded')).toBe('true');
+            });
+
+            it('stops listening for Escape once the page is gone', async () => {
+                const removeListener = jest.spyOn(document, 'removeEventListener');
+
+                mockedGetCookie.mockReturnValue('token123');
+                mockedAxios.mockResolvedValue({ data: { data: account } });
+
+                let view: ReturnType<typeof render> | undefined;
+
+                await act(async () => {
+                    view = render(
+                        <PortalTemplate pageTitle='Dashboard'>
+                            <div />
+                        </PortalTemplate>
+                    );
+                });
+
+                view?.unmount();
+
+                expect(removeListener).toHaveBeenCalledWith('keydown', expect.any(Function));
+
+                removeListener.mockRestore();
+            });
+        });
+
         it('still renders the sidebar when the account has no qualifying access role', async () => {
             mockedGetCookie.mockReturnValue('token123');
             mockedAxios.mockResolvedValue({
@@ -407,7 +501,7 @@ describe('PortalTemplate', () => {
             });
 
             const selector = screen.getByRole('button', { name: 'Acme Org' });
-            expect(selector).toHaveClass('bg-greenDarkest', 'text-sandLight', 'rounded-lg', 'mr-4');
+            expect(selector).toHaveClass('bg-greenDarkest', 'text-sandLight', 'rounded-lg', 'lg:mr-4');
         });
 
         it('hides the organization selector when the account has no organization access', async () => {

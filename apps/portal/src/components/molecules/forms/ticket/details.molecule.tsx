@@ -238,7 +238,10 @@ export default class TicketDetailsForm extends React.Component<DetailsProps, Det
         const canClose = !isReadOnly && !isLocked && ticket.status !== TicketStatus.Closed;
 
         return (
-            <aside aria-label='Ticket details' className='border-2 border-greenDarkest/20 p-4 rounded-lg w-80'>
+            <aside
+                aria-label='Ticket details'
+                className='border-2 border-greenDarkest/20 lg:shrink-0 lg:w-80 p-4 rounded-lg w-full'
+            >
                 {errorMessage && (
                     <Alert
                         aria-live='assertive'

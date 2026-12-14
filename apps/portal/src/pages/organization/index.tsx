@@ -22,12 +22,12 @@ export default class OrganizationArchivePage extends React.Component {
     render() {
         return (
             <PortalTemplate pageTitle='Organizations'>
-                <div className='flex justify-between w-3/4'>
-                    <h1 className='font-bold m-10 text-3xl text-greenDarkest'>Organizations</h1>
+                <div className='flex flex-wrap justify-between lg:w-3/4'>
+                    <h1 className='font-bold lg:m-10 m-4 text-3xl text-greenDarkest'>Organizations</h1>
                     <OrganizationContext.Consumer>
                         {({ openCreateOrganizationModal }) => (
                             <Button
-                                className='bg-greenDarkest font-bold m-10 p-6 text-lg uppercase text-sandLight'
+                                className='bg-greenDarkest font-bold lg:m-10 m-4 p-6 text-lg uppercase text-sandLight'
                                 onPress={openCreateOrganizationModal}
                             >
                                 Add Organization
@@ -39,8 +39,12 @@ export default class OrganizationArchivePage extends React.Component {
                     <AccountContext.Consumer>
                         {(context) =>
                             getAccessibleOrganizations(context).map((item: OrganizationDTO) => (
-                                <Link href={`/organization/${item.id}`} key={`organization-${item.id}`}>
-                                    <Card className='bg-greenDarkest min-h-40 justify-center m-3 py-4 w-xs'>
+                                <Link
+                                    className='block max-w-xs w-full'
+                                    href={`/organization/${item.id}`}
+                                    key={`organization-${item.id}`}
+                                >
+                                    <Card className='bg-greenDarkest min-h-40 justify-center m-3 py-4'>
                                         <CardBody className='gap-3 items-center py-2'>
                                             <img
                                                 alt={`${item.name} Logo`}

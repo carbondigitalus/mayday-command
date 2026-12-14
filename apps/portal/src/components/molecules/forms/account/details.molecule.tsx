@@ -142,7 +142,7 @@ export default class AccountDetailsForm extends React.Component<PageProps, PageS
                                 Please submit a support ticket to change your email address.
                             </p>
                             <Button
-                                className='bg-greenDarkest font-bold mt-2 ml-5 p-6 text-sandLight text-lg uppercase w-1/2'
+                                className='bg-greenDarkest font-bold mt-2 ml-5 p-6 text-sandLight text-lg uppercase w-full lg:w-1/2'
                                 type='submit'
                             >
                                 Submit
