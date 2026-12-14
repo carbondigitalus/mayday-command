@@ -213,7 +213,7 @@ export default class OrganizationMembersForm extends React.Component<PageProps, 
 
     render() {
         return (
-            <div className='w-4/5'>
+            <div className='lg:w-4/5 w-full'>
                 {this.state.isError && (
                     <Alert
                         color='danger'

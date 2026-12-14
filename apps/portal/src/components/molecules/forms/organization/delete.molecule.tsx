@@ -77,7 +77,7 @@ export default class OrganizationDeleteForm extends React.Component<PageProps, P
 
     render() {
         return (
-            <div className='w-4/5'>
+            <div className='lg:w-4/5 w-full'>
                 {this.state.isError && (
                     <Alert
                         color='danger'

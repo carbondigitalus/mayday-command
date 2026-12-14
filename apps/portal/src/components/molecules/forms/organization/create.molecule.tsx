@@ -110,7 +110,7 @@ export default class OrganizationCreateForm extends React.Component<PageProps, P
                         type='text'
                     />
                     <Button
-                        className='bg-greenDarkest font-bold mt-2 p-6 text-sandLight text-lg uppercase w-1/2'
+                        className='bg-greenDarkest font-bold mt-2 p-6 text-sandLight text-lg uppercase w-full lg:w-1/2'
                         type='submit'
                     >
                         Submit
