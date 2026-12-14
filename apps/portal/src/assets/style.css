@@ -20,6 +20,26 @@
     --font-body: var(--font-roboto);
 }
 
+/*--- Page Spacing ---*/
+/* The space around a page's content: small on a phone, wide from the lg width up, where the menu sits beside it. */
+@utility page-gutter {
+    margin-inline: 1rem;
+
+    @variant lg {
+        margin-inline: 5rem;
+    }
+}
+
+@utility page-content {
+    margin-block: 1.5rem;
+    margin-inline: 1rem;
+
+    @variant lg {
+        margin-block: 2.5rem;
+        margin-inline: 5rem;
+    }
+}
+
 /* HeroUI Setup */
 @plugin '../utils/plugins/hero-ui.ts';
 @source '../../../../node_modules/@heroui/theme/dist/**/*.{js,ts,jsx,tsx}';
