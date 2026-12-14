@@ -11,6 +11,8 @@ import EyeSlashFilledIcon from 'components/atoms/icons/eye-slash-filled.atom';
 import FormDataLogin from 'utils/dtos/form-login.interface';
 import MFAChallengeDTO from 'utils/dtos/mfa-challenge.interface';
 import { getAPIErrorMessage, getRetryAfterSeconds } from 'utils/helpers/api-error-message';
+import { fieldErrorProps } from 'utils/helpers/field-error';
+import { focusFirstInvalidField } from 'utils/helpers/focus-invalid-field';
 
 interface PageProps {
     /** Called when the API answers with an error or a second-factor challenge, so the page can drop its spinner. */
@@ -145,14 +147,17 @@ export default class LoginForm extends React.Component<PageProps, PageState> {
                     className='w-full flex flex-col gap-4'
                     onSubmit={(event) => {
                         event.preventDefault();
-                        const rawFormData = new FormData(event.currentTarget);
+                        const form = event.currentTarget;
+                        const rawFormData = new FormData(form);
                         const result = loginSchema.safeParse({
                             email: String(rawFormData.get('email') ?? ''),
                             password: String(rawFormData.get('password') ?? '')
                         });
 
                         if (!result.success) {
-                            this.setState({ fieldErrors: flattenZodError(result.error) });
+                            this.setState({ fieldErrors: flattenZodError(result.error) }, () =>
+                                focusFirstInvalidField(form)
+                            );
                             return;
                         }
 
@@ -166,8 +171,7 @@ export default class LoginForm extends React.Component<PageProps, PageState> {
                             label: 'text-white!',
                             inputWrapper: ['pl-6! py-6!']
                         }}
-                        errorMessage={this.state.fieldErrors.email}
-                        isInvalid={Boolean(this.state.fieldErrors.email)}
+                        {...fieldErrorProps(this.state.fieldErrors, 'email')}
                         label='Email'
                         labelPlacement='outside'
                         name='email'
@@ -195,8 +199,7 @@ export default class LoginForm extends React.Component<PageProps, PageState> {
                                 )}
                             </button>
                         }
-                        errorMessage={this.state.fieldErrors.password}
-                        isInvalid={Boolean(this.state.fieldErrors.password)}
+                        {...fieldErrorProps(this.state.fieldErrors, 'password')}
                         label='Password'
                         labelPlacement='outside'
                         name='password'

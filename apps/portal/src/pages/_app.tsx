@@ -64,7 +64,7 @@ export default class App extends React.Component<AppProps, State> {
         const { routeLoading, initialLoading } = this.state;
 
         return (
-            <HeroUIProvider>
+            <HeroUIProvider validationBehavior='aria'>
                 {/** On `:root`, so that overlays rendered outside the page's tree get the fonts too. */}
                 <style>{`
                     :root {

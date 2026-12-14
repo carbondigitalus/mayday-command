@@ -34,7 +34,7 @@ export default class PublicTemplate extends React.Component<PageProps> {
                     tabIndex={-1}
                 >
                     <div className='px-4 py-8 w-full sm:py-12'>
-                        <Card className='bg-black mx-auto p-2 shadow-2xl w-full max-w-xl sm:p-5'>
+                        <Card className='bg-black mx-auto p-2 shadow-2xl w-full max-w-xl sm:p-5 [&_[data-slot=error-message]]:text-danger-300'>
                             <CardHeader className='flex flex-col gap-3'>
                                 <Image
                                     alt='Mayday Command Logo'

@@ -211,13 +211,13 @@ describe('Keyboard and focus (accessibility)', () => {
         expect(failures).toEqual([]);
     });
 
-    it('K7. an empty submit marks each field invalid, describes why, and announces it', async () => {
+    it('K7. an empty submit marks each field invalid, describes why, announces it, and focuses the first', async () => {
         await openPage(driver, { path: '/login', ready: By.css('form') });
         await pressButton(driver, 'Submit');
         await driver.sleep(500);
 
         const invalid = await driver.executeScript<{ described: boolean; marked: boolean; name: string }[]>(
-            `return Array.from(document.querySelectorAll('input:invalid')).map((input) => {
+            `return Array.from(document.querySelectorAll('input[aria-required="true"]')).map((input) => {
                 const ids = (input.getAttribute('aria-describedby') || '').split(' ').filter(Boolean);
                 const text = ids.map((id) => (document.getElementById(id) || {}).textContent || '').join('').trim();
 
@@ -229,13 +229,13 @@ describe('Keyboard and focus (accessibility)', () => {
             });`
         );
         const announced = await driver.executeScript<boolean>(
-            `return Array.from(document.querySelectorAll('input:invalid')).every((input) => {
+            `return Array.from(document.querySelectorAll('input[aria-required="true"]')).every((input) => {
                 const ids = (input.getAttribute('aria-describedby') || '').split(' ').filter(Boolean);
 
                 return ids.some((id) => {
                     const element = document.getElementById(id);
 
-                    return Boolean(element) && Boolean(element.closest('[role="alert"], [aria-live]'));
+                    return Boolean(element) && Boolean(element.closest('[role="alert"], [aria-live]') || element.querySelector('[role="alert"], [aria-live]'));
                 });
             });`
         );
@@ -244,6 +244,7 @@ describe('Keyboard and focus (accessibility)', () => {
         expect(invalid.filter((field) => !field.marked).map((field) => field.name)).toEqual([]);
         expect(invalid.filter((field) => !field.described).map((field) => field.name)).toEqual([]);
         expect(announced).toBe(true);
+        expect(await focusedName()).toBe('email');
     });
 
     it('K8. the onboarding modal takes focus, keeps it inside, and gives it back when it closes', async () => {
