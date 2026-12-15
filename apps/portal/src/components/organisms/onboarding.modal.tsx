@@ -6,6 +6,7 @@ import * as React from 'react';
 import AccountDTO from '@mayday-command/utils/dtos/Account.dto';
 
 // Custom Modules
+import { mainContentID } from 'components/atoms/skip-link.atom';
 import Spinner from 'components/atoms/spinner.atom';
 import OnboardingStepper from 'components/molecules/onboarding-stepper.molecule';
 import EmailStep from './onboarding/email.step';
@@ -46,12 +47,38 @@ interface PageState {
  * by the registry, not here, so this component never changes when a step is
  * added. */
 export default class OnboardingModal extends React.Component<PageProps, PageState> {
+    /** The pending animation frame of the wait to focus the main content. */
+    private frame = 0;
+
     constructor(props: PageProps) {
         super(props);
 
         this.state = { isBusy: false };
 
         this.handleBusyChange = this.handleBusyChange.bind(this);
+    }
+
+    /** The modal opens by itself with no control to hand focus back to, so when it closes focus goes to the page's
+     * main content rather than being lost to the top of the document. The modal takes its focus back only once it has
+     * left the page, so this waits for that. */
+    componentDidUpdate(previous: PageProps) {
+        if (previous.isOpen && !this.props.isOpen) {
+            this.focusMainWhenClosed(0);
+        }
+    }
+
+    componentWillUnmount() {
+        window.cancelAnimationFrame(this.frame);
+    }
+
+    /** Waits for the dialog to leave the page, up to about two seconds, then focuses the main content. */
+    private focusMainWhenClosed(frames: number) {
+        if (document.querySelector('[role="dialog"]') && frames < 120) {
+            this.frame = window.requestAnimationFrame(() => this.focusMainWhenClosed(frames + 1));
+            return;
+        }
+
+        document.getElementById(mainContentID)?.focus();
     }
 
     private handleBusyChange(isBusy: boolean) {
