@@ -99,6 +99,27 @@ describe('OnboardingModal', () => {
             await waitFor(() => expect(document.activeElement).toBe(main));
         });
 
+        it('leaves focus on the button the modal gave it back to', async () => {
+            const main = document.createElement('main');
+            const trigger = document.createElement('button');
+            const dialog = document.createElement('div');
+
+            main.id = 'main-content';
+            main.tabIndex = -1;
+            dialog.setAttribute('role', 'dialog');
+            document.body.append(main, trigger, dialog);
+
+            const { rerender } = render(<OnboardingModal {...defaultProps} />);
+
+            rerender(<OnboardingModal {...defaultProps} isOpen={false} />);
+            trigger.focus();
+            dialog.remove();
+
+            await new Promise((resolve) => setTimeout(resolve, 100));
+
+            expect(document.activeElement).toBe(trigger);
+        });
+
         it('leaves focus alone while the modal stays open', () => {
             const main = document.createElement('main');
 
