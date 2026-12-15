@@ -631,32 +631,129 @@ describe('Keyboard and focus (accessibility)', () => {
         expect(await select.getAttribute('aria-expanded')).toBe('false');
     });
 
-    it('K12. the ticket tabs switch with the arrow keys, and each panel is labelled by its tab', async () => {
+    /** The selected tab, and the panel it controls, by what the page says about them. */
+    const readTabPanel = () =>
+        driver.executeScript<{ controlled: boolean; labelledBy: string | null; selected: string; visible: number }>(
+            `const tab = document.querySelector('[role="tab"][aria-selected="true"]');
+            const panel = document.getElementById(tab.getAttribute('aria-controls') || '');
+
+            return {
+                controlled: Boolean(panel) && panel.getAttribute('role') === 'tabpanel',
+                labelledBy: panel ? panel.getAttribute('aria-labelledby') : null,
+                selected: tab.id,
+                visible: document.querySelectorAll('[role="tabpanel"]:not([hidden])').length
+            };`
+        );
+
+    /** The pages that have tabs, the key that moves to the next tab, and the one that moves back. */
+    const tabPages = [
+        {
+            label: 'a ticket',
+            next: Key.ARROW_RIGHT,
+            open: async () => {
+                await openTicket();
+            },
+            previous: Key.ARROW_LEFT
+        },
+        {
+            label: 'a department',
+            next: Key.ARROW_RIGHT,
+            open: () =>
+                openPage(driver, {
+                    path: '/admin/departments/department-1',
+                    ready: By.css('[role="tab"]'),
+                    role: 'platform:admin'
+                }),
+            previous: Key.ARROW_LEFT
+        },
+        {
+            label: 'an organization',
+            next: Key.ARROW_DOWN,
+            open: () =>
+                openPage(driver, {
+                    account: { organizationRole: 'organization:admin' },
+                    path: '/organization/organization-1',
+                    ready: By.css('[role="tab"]')
+                }),
+            previous: Key.ARROW_UP
+        }
+    ];
+
+    it.each(tabPages)(
+        'K12. the tabs on $label switch with the arrow keys, and each panel is labelled by its tab',
+        async ({ next, open, previous }) => {
+            await open();
+
+            const selectedTab = By.css('[role="tab"][aria-selected="true"]');
+
+            await focus(selectedTab);
+
+            const firstTab = await driver.findElement(selectedTab).getText();
+            const first = await readTabPanel();
+
+            expect(first.controlled).toBe(true);
+            expect(first.labelledBy).toBe(first.selected);
+            expect(first.visible).toBe(1);
+
+            await pressKey(driver, next);
+            await driver.sleep(500);
+
+            const second = await readTabPanel();
+
+            expect(await driver.findElement(selectedTab).getText()).not.toBe(firstTab);
+            expect(second.controlled).toBe(true);
+            expect(second.labelledBy).toBe(second.selected);
+            expect(second.selected).not.toBe(first.selected);
+            expect(second.visible).toBe(1);
+
+            await pressKey(driver, previous);
+            await driver.sleep(500);
+
+            expect(await driver.findElement(selectedTab).getText()).toBe(firstTab);
+            expect((await readTabPanel()).selected).toBe(first.selected);
+        }
+    );
+
+    it('K12. a reply being written is still there after switching to Attachments and back', async () => {
         await openTicket();
+        await driver.findElement(By.css('#reply-body')).click();
+        await driver.findElement(By.css('#reply-body')).sendKeys('Half written reply');
+        await openTab(driver, 'Attachments');
+        await openTab(driver, 'Details');
 
-        const selectedTab = By.css('[role="tab"][aria-selected="true"]');
+        expect(await driver.findElement(By.css('#reply-body')).getText()).toContain('Half written reply');
+    });
 
-        await focus(selectedTab);
+    it('K12. the tab is in the address, and a reload on it opens that tab', async () => {
+        await resetTickets();
 
-        const firstTab = await driver.findElement(selectedTab).getText();
+        const ticketID = await seedTicket();
 
-        await pressKey(driver, Key.ARROW_RIGHT);
-        await driver.sleep(500);
+        await openPage(driver, { path: `/ticket/${ticketID}`, ready: By.css('[role="tab"]') });
+        await openTab(driver, 'Attachments');
+        await driver.wait(async () => (await driver.getCurrentUrl()).includes('tab=attachments'), 20 * 1000);
+        await openPage(driver, { path: `/ticket/${ticketID}?tab=attachments`, ready: By.css('[role="tab"]') });
 
-        const secondTab = await driver.findElement(selectedTab).getText();
+        const selected = await driver.findElement(By.css('[role="tab"][aria-selected="true"]')).getText();
+        const panel = await readTabPanel();
 
-        expect(secondTab).not.toBe(firstTab);
+        expect(selected.startsWith('Attachments')).toBe(true);
+        expect(panel.controlled).toBe(true);
+        expect(panel.labelledBy).toBe(panel.selected);
+    });
 
-        await pressKey(driver, Key.ARROW_LEFT);
-        await driver.sleep(500);
+    it('K12. Tab moves from the selected ticket tab into its panel', async () => {
+        await openTicket();
+        await focus(By.css('[role="tab"][aria-selected="true"]'));
+        await pressKey(driver, Key.TAB);
 
-        expect(await driver.findElement(selectedTab).getText()).toBe(firstTab);
+        const inside = await driver.executeScript<boolean>(
+            `const panel = document.querySelector('[role="tabpanel"]:not([hidden])');
 
-        const tabID = await driver.findElement(selectedTab).getAttribute('id');
-        const panels = await driver.findElements(By.css('[role="tabpanel"]:not([hidden])'));
+            return panel.contains(document.activeElement);`
+        );
 
-        expect(panels).toHaveLength(1);
-        expect(await panels[0].getAttribute('aria-labelledby')).toBe(tabID);
+        expect(inside).toBe(true);
     });
 
     it('K13. Tab leaves the reply editor, and its toolbar buttons are named and reachable', async () => {
