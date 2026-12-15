@@ -462,6 +462,66 @@ describe('Keyboard and focus (accessibility)', () => {
         expect(state).toEqual({ announced: true, focused: 'reply-body', marked: true });
     });
 
+    it('K7. a weak password is marked invalid, described, announced, and focused on the register form', async () => {
+        await openPage(driver, { path: '/register', ready: By.name('firstName') });
+        await type(driver, 'firstName', 'Ada');
+        await type(driver, 'lastName', 'Lovelace');
+        await type(driver, 'email', 'ada@example.com');
+        await type(driver, 'password', 'abc');
+        await type(driver, 'passwordConfirm', 'abc');
+        await pressButton(driver, 'Submit');
+        await driver.sleep(500);
+
+        const state = await driver.executeScript<{ announced: boolean; focused: string; marked: string[] }>(
+            `const marked = Array.from(document.querySelectorAll('input[aria-invalid="true"]'));
+            const message = document.getElementById((document.activeElement.getAttribute('aria-describedby') || '').split(' ')[0]);
+
+            return {
+                announced: Boolean(message) && Boolean(message.querySelector('[role="alert"]')) && message.textContent.trim().length > 0,
+                focused: document.activeElement.name,
+                marked: marked.map((input) => input.name)
+            };`
+        );
+
+        expect(state).toEqual({ announced: true, focused: 'password', marked: ['password'] });
+    });
+
+    it('K7. a missing role on the invite form is announced, and focus goes to the role button', async () => {
+        await openPage(driver, {
+            account: { organizationRole: 'organization:admin' },
+            path: '/organization/organization-1',
+            ready: By.xpath('//*[@role="tab"][normalize-space(.)="Members"]')
+        });
+        await openTab(driver, 'Members');
+        await type(driver, 'invitedEmail', 'new.member@example.com');
+        await pressButton(driver, 'Send Invite');
+        await driver.sleep(500);
+
+        const state = await driver.executeScript<{ announced: boolean; focusedInRole: boolean }>(
+            `const select = document.querySelector('select[name="role"]');
+            const wrapper = select.closest('[data-slot="base"]') || select.parentElement.parentElement;
+            const trigger = wrapper.querySelector('button[aria-haspopup="listbox"]');
+
+            return {
+                announced: Boolean(wrapper.querySelector('[data-slot="error-message"] [role="alert"]')),
+                focusedInRole: document.activeElement === trigger
+            };`
+        );
+
+        expect(state).toEqual({ announced: true, focusedInRole: true });
+    });
+
+    it('K7. a valid submit goes through without any field marked invalid', async () => {
+        await openPage(driver, { path: '/admin/departments/create', ready: By.name('name'), role: 'platform:admin' });
+        await type(driver, 'name', 'Facilities');
+        await type(driver, 'code', 'facilities');
+        await pressButton(driver, 'Create Department');
+        await driver.wait(until.urlContains('/admin/departments'), 20 * 1000);
+        await driver.wait(async () => !(await driver.getCurrentUrl()).includes('/create'), 20 * 1000);
+
+        expect(await driver.findElements(By.css('[aria-invalid="true"]'))).toHaveLength(0);
+    });
+
     it('K8. the onboarding modal takes focus, keeps it inside, and gives it back when it closes', async () => {
         await openPage(driver, { account: { hasOrganization: false }, path: '/', ready: By.css('[role="dialog"]') });
 

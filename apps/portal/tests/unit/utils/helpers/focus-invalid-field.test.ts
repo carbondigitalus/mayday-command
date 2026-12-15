@@ -32,6 +32,16 @@ describe('focusFirstInvalidField', () => {
         expect(document.activeElement).toBe(form.querySelector('[name="b"]'));
     });
 
+    it('focuses the visible button of a select whose hidden native copy is marked invalid', () => {
+        const form = buildForm(
+            '<input name="a" /><div data-slot="base"><div aria-hidden="true"><select name="role" aria-invalid="true"></select></div><button aria-haspopup="listbox" type="button">Role</button></div>'
+        );
+
+        focusFirstInvalidField(form);
+
+        expect(document.activeElement).toBe(form.querySelector('button'));
+    });
+
     it('does nothing when no field is invalid', () => {
         const form = buildForm('<input name="a" />');
 
