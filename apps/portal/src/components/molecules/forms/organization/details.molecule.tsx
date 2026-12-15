@@ -7,6 +7,8 @@ import * as React from 'react';
 
 // Custom Modules
 import OrganizationDTO from '@mayday-command/utils/dtos/Organization.dto';
+import { fieldErrorProps } from 'utils/helpers/field-error';
+import { focusFirstInvalidField } from 'utils/helpers/focus-invalid-field';
 
 interface PageProps {
     isEditable: boolean;
@@ -98,13 +100,16 @@ export default class OrganizationDetailsForm extends React.Component<PageProps, 
                     className='w-full flex flex-col gap-4'
                     onSubmit={(event) => {
                         event.preventDefault();
-                        const rawFormData = new FormData(event.currentTarget);
+                        const form = event.currentTarget;
+                        const rawFormData = new FormData(form);
                         const result = organizationDetailsSchema.safeParse({
                             name: String(rawFormData.get('name') ?? '')
                         });
 
                         if (!result.success) {
-                            this.setState({ fieldErrors: flattenZodError(result.error) });
+                            this.setState({ fieldErrors: flattenZodError(result.error) }, () =>
+                                focusFirstInvalidField(form)
+                            );
                             return;
                         }
 
@@ -119,8 +124,7 @@ export default class OrganizationDetailsForm extends React.Component<PageProps, 
                             inputWrapper: ['pl-6! py-6!']
                         }}
                         defaultValue={organization?.name}
-                        errorMessage={this.state.fieldErrors.name}
-                        isInvalid={Boolean(this.state.fieldErrors.name)}
+                        {...fieldErrorProps(this.state.fieldErrors, 'name')}
                         label='Name'
                         labelPlacement='outside'
                         name='name'

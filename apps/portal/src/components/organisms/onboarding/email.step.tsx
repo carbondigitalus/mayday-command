@@ -6,6 +6,8 @@ import axios from 'axios';
 import * as React from 'react';
 
 // Custom Modules
+import { fieldErrorProps } from 'utils/helpers/field-error';
+import { focusFirstInvalidField } from 'utils/helpers/focus-invalid-field';
 import OnboardingStepProps from 'utils/interfaces/onboarding-step-props.interface';
 
 interface PageState {
@@ -177,13 +179,16 @@ export default class EmailStep extends React.Component<OnboardingStepProps, Page
                         className='flex flex-col gap-4 w-full'
                         onSubmit={(event) => {
                             event.preventDefault();
-                            const rawFormData = new FormData(event.currentTarget);
+                            const form = event.currentTarget;
+                            const rawFormData = new FormData(form);
                             const result = emailVerifySchema.safeParse({
                                 oneTimePasscode: String(rawFormData.get('oneTimePasscode') ?? '')
                             });
 
                             if (!result.success) {
-                                this.setState({ fieldErrors: flattenZodError(result.error) });
+                                this.setState({ fieldErrors: flattenZodError(result.error) }, () =>
+                                    focusFirstInvalidField(form)
+                                );
                                 return;
                             }
 
@@ -195,9 +200,8 @@ export default class EmailStep extends React.Component<OnboardingStepProps, Page
                             isRequired
                             autoComplete='one-time-code'
                             classNames={{ inputWrapper: ['pl-6! py-6!'] }}
-                            errorMessage={this.state.fieldErrors.oneTimePasscode}
+                            {...fieldErrorProps(this.state.fieldErrors, 'oneTimePasscode')}
                             inputMode='numeric'
-                            isInvalid={Boolean(this.state.fieldErrors.oneTimePasscode)}
                             label='6-Digit Code'
                             labelPlacement='outside'
                             maxLength={6}

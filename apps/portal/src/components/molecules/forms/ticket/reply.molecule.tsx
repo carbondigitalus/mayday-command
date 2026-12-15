@@ -14,6 +14,7 @@ import MessageEditor from 'components/molecules/message-editor.molecule';
 import { hasAnyRole } from 'utils/access/hasRole';
 import AccountContext from 'utils/context/account.context';
 import { getAPIErrorMessage } from 'utils/helpers/api-error-message';
+import { focusFirstInvalidField } from 'utils/helpers/focus-invalid-field';
 
 /** The ticket to reply to, and what to do once the reply is sent. */
 interface ReplyProps {
@@ -51,6 +52,7 @@ export default class TicketReplyForm extends React.Component<ReplyProps, ReplySt
     private handleSubmit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
 
+        const form = event.currentTarget;
         const { body, fileList, isInternal } = this.state;
         const result = ticketMessageSchema.safeParse({
             body,
@@ -58,7 +60,9 @@ export default class TicketReplyForm extends React.Component<ReplyProps, ReplySt
         });
 
         if (!result.success) {
-            this.setState({ errorMessage: '', fieldErrors: flattenZodError(result.error) });
+            this.setState({ errorMessage: '', fieldErrors: flattenZodError(result.error) }, () =>
+                focusFirstInvalidField(form)
+            );
             return;
         }
 
@@ -111,12 +115,7 @@ export default class TicketReplyForm extends React.Component<ReplyProps, ReplySt
                         variant='faded'
                     />
                 )}
-                <Form
-                    aria-label='Reply to ticket'
-                    className='flex flex-col gap-4 w-full'
-                    onSubmit={this.handleSubmit}
-                    validationBehavior='aria'
-                >
+                <Form aria-label='Reply to ticket' className='flex flex-col gap-4 w-full' onSubmit={this.handleSubmit}>
                     <MessageEditor
                         errorMessage={fieldErrors.body}
                         id='reply-body'

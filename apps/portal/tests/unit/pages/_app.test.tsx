@@ -1,16 +1,18 @@
 // NPM Modules
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
 // Custom Modules
 import App from '@/pages/_app';
 
+const mockPush = jest.fn();
 const mockRouterEvents = {
     on: jest.fn(),
     off: jest.fn()
 };
 
 jest.mock('next/router', () => ({
+    push: (...args: any[]) => mockPush(...args),
     events: {
         on: (...args: any[]) => mockRouterEvents.on(...args),
         off: (...args: any[]) => mockRouterEvents.off(...args)
@@ -18,7 +20,14 @@ jest.mock('next/router', () => ({
 }));
 
 jest.mock('@heroui/react', () => ({
-    HeroUIProvider: ({ children }: any) => <div data-testid='heroui-provider'>{children}</div>
+    HeroUIProvider: ({ children, navigate }: any) => (
+        <div data-testid='heroui-provider'>
+            <button onClick={() => navigate('/ticket')} type='button'>
+                follow a link
+            </button>
+            {children}
+        </div>
+    )
 }));
 
 jest.mock('next-seo/pages', () => ({
@@ -201,6 +210,63 @@ describe('App', () => {
             });
 
             expect(screen.queryByTestId('spinner')).toBeNull();
+        });
+    });
+
+    describe('handleNavigate', () => {
+        it('follows a link through the router instead of a full page load', async () => {
+            await act(async () => {
+                render(<App {...defaultProps} />);
+            });
+
+            fireEvent.click(screen.getByRole('button', { name: 'follow a link' }));
+
+            expect(mockPush).toHaveBeenCalledWith('/ticket');
+        });
+    });
+
+    describe('handleComplete', () => {
+        const completeHandler = () =>
+            mockRouterEvents.on.mock.calls.find((call) => call[0] === 'routeChangeComplete')?.[1];
+
+        const addMain = () => {
+            const main = document.createElement('main');
+
+            main.id = 'main-content';
+            main.tabIndex = -1;
+            document.body.appendChild(main);
+
+            return main;
+        };
+
+        afterEach(() => {
+            document.getElementById('main-content')?.remove();
+        });
+
+        it('moves focus to the main content when a page has been loaded', async () => {
+            const main = addMain();
+
+            await act(async () => {
+                render(<App {...defaultProps} />);
+            });
+            await act(async () => {
+                completeHandler()('/ticket', { shallow: false });
+            });
+
+            expect(document.activeElement).toBe(main);
+        });
+
+        it('leaves focus alone for a shallow change, such as switching a tab', async () => {
+            const main = addMain();
+
+            await act(async () => {
+                render(<App {...defaultProps} />);
+            });
+            await act(async () => {
+                completeHandler()('/ticket/1?tab=attachments', { shallow: true });
+            });
+
+            expect(document.activeElement).not.toBe(main);
         });
     });
 });

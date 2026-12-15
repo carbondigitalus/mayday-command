@@ -10,6 +10,8 @@ import * as React from 'react';
 import AccountContext from 'utils/context/account.context';
 import FormDataAccountDetailsDTO from 'utils/dtos/form-account-detailts.interface';
 import { getAPIErrorMessage } from 'utils/helpers/api-error-message';
+import { fieldErrorProps } from 'utils/helpers/field-error';
+import { focusFirstInvalidField } from 'utils/helpers/focus-invalid-field';
 
 interface PageProps {
     onFormResponseReceived: any;
@@ -80,14 +82,17 @@ export default class AccountDetailsForm extends React.Component<PageProps, PageS
                             className='w-full flex flex-col gap-0'
                             onSubmit={(event) => {
                                 event.preventDefault();
-                                const rawFormData = new FormData(event.currentTarget);
+                                const form = event.currentTarget;
+                                const rawFormData = new FormData(form);
                                 const result = accountDetailsSchema.safeParse({
                                     firstName: String(rawFormData.get('firstName') ?? ''),
                                     lastName: String(rawFormData.get('lastName') ?? '')
                                 });
 
                                 if (!result.success) {
-                                    this.setState({ fieldErrors: flattenZodError(result.error) });
+                                    this.setState({ fieldErrors: flattenZodError(result.error) }, () =>
+                                        focusFirstInvalidField(form)
+                                    );
                                     return;
                                 }
 
@@ -102,8 +107,7 @@ export default class AccountDetailsForm extends React.Component<PageProps, PageS
                                     inputWrapper: ['pl-6! py-6!']
                                 }}
                                 defaultValue={context.firstName}
-                                errorMessage={this.state.fieldErrors.firstName}
-                                isInvalid={Boolean(this.state.fieldErrors.firstName)}
+                                {...fieldErrorProps(this.state.fieldErrors, 'firstName')}
                                 label='First Name'
                                 labelPlacement='outside'
                                 name='firstName'
@@ -117,8 +121,7 @@ export default class AccountDetailsForm extends React.Component<PageProps, PageS
                                     inputWrapper: ['pl-6! py-6!']
                                 }}
                                 defaultValue={context.lastName}
-                                errorMessage={this.state.fieldErrors.lastName}
-                                isInvalid={Boolean(this.state.fieldErrors.lastName)}
+                                {...fieldErrorProps(this.state.fieldErrors, 'lastName')}
                                 label='Last Name'
                                 labelPlacement='outside'
                                 name='lastName'

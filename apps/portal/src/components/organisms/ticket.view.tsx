@@ -23,10 +23,8 @@ import { getAPIErrorMessage } from 'utils/helpers/api-error-message';
 import { describeEvent, personName } from 'utils/helpers/ticket-events';
 import { formatSize, formatTime } from 'utils/helpers/ticket-format';
 
-/** The ID of the ticket to show, and the tab the address names. Both are empty until the page's router knows the
- * address, and the tab is empty when the address names none, which shows Details. */
+/** The ID of the ticket to show. It is empty until the page's router knows the address. */
 interface ViewProps {
-    tab?: string;
     ticketID: string;
 }
 
@@ -65,11 +63,6 @@ export default class TicketView extends React.Component<ViewProps, ViewState> {
         if (previousProps.ticketID !== this.props.ticketID) {
             this.onLoadTicket();
         }
-    }
-
-    /** Whether the address names the Attachments tab. Any other tab, or none, shows Details. */
-    private get isAttachmentsTab(): boolean {
-        return this.props.tab === 'attachments';
     }
 
     /** How many files the conversation holds. */
@@ -205,27 +198,23 @@ export default class TicketView extends React.Component<ViewProps, ViewState> {
 
                 {ticket && (
                     <>
-                        <div className='border-b-4 border-safetyYellow flex flex-wrap gap-x-4 items-end justify-between mb-6'>
-                            <h2 className='font-bold pb-2 text-3xl text-black'>
-                                #{ticket.number} {ticket.subject}
-                            </h2>
-                            <URLTabs aria-label='Ticket sections' classNames={{ base: 'pb-2' }}>
-                                <Tab key='details' title='Details' />
-                                <Tab key='attachments' title={`Attachments (${this.attachmentCount})`} />
-                            </URLTabs>
-                        </div>
+                        <h2 className='border-b-4 border-safetyYellow font-bold mb-6 pb-2 text-3xl text-black'>
+                            #{ticket.number} {ticket.subject}
+                        </h2>
                         <div className='flex flex-col gap-8 lg:flex-row lg:items-start'>
                             <div className='flex-1 min-w-0'>
                                 {/** Both panels stay mounted, so switching tabs keeps a reply that is being written. */}
-                                <section aria-label='Details' hidden={this.isAttachmentsTab}>
-                                    <ol aria-label='Conversation' className='flex flex-col gap-4 mb-8'>
-                                        {this.timeline.map((entry) => this.renderEntry(entry))}
-                                    </ol>
-                                    {this.renderReply(ticket)}
-                                </section>
-                                <section aria-label='Attachments' hidden={!this.isAttachmentsTab}>
-                                    <TicketAttachments messageList={ticket.messageList ?? []} />
-                                </section>
+                                <URLTabs aria-label='Ticket sections' destroyInactiveTabPanel={false}>
+                                    <Tab key='details' title='Details'>
+                                        <ol aria-label='Conversation' className='flex flex-col gap-4 mb-8'>
+                                            {this.timeline.map((entry) => this.renderEntry(entry))}
+                                        </ol>
+                                        {this.renderReply(ticket)}
+                                    </Tab>
+                                    <Tab key='attachments' title={`Attachments (${this.attachmentCount})`}>
+                                        <TicketAttachments messageList={ticket.messageList ?? []} />
+                                    </Tab>
+                                </URLTabs>
                             </div>
                             <TicketDetailsForm onSaved={(saved) => this.setState({ ticket: saved })} ticket={ticket} />
                         </div>

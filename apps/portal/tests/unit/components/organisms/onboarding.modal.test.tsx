@@ -1,5 +1,5 @@
 // NPM Modules
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import * as React from 'react';
 
 // Custom Modules
@@ -78,6 +78,40 @@ const defaultProps = {
 describe('OnboardingModal', () => {
     beforeEach(() => {
         jest.clearAllMocks();
+    });
+
+    describe('focus', () => {
+        afterEach(() => {
+            document.body.innerHTML = '';
+        });
+
+        it('moves focus to the main content when the modal closes', async () => {
+            const main = document.createElement('main');
+
+            main.id = 'main-content';
+            main.tabIndex = -1;
+            document.body.appendChild(main);
+
+            const { rerender } = render(<OnboardingModal {...defaultProps} />);
+
+            rerender(<OnboardingModal {...defaultProps} isOpen={false} />);
+
+            await waitFor(() => expect(document.activeElement).toBe(main));
+        });
+
+        it('leaves focus alone while the modal stays open', () => {
+            const main = document.createElement('main');
+
+            main.id = 'main-content';
+            main.tabIndex = -1;
+            document.body.appendChild(main);
+
+            const { rerender } = render(<OnboardingModal {...defaultProps} />);
+
+            rerender(<OnboardingModal {...defaultProps} activeStep={stepByID('organization')} />);
+
+            expect(document.activeElement).not.toBe(main);
+        });
     });
 
     describe('render', () => {

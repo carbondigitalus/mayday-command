@@ -8,6 +8,8 @@ import * as React from 'react';
 // Custom Modules
 import FormDataPasswordForgot from 'utils/dtos/form-password-forgot.interface';
 import { getAPIErrorMessage } from 'utils/helpers/api-error-message';
+import { fieldErrorProps } from 'utils/helpers/field-error';
+import { focusFirstInvalidField } from 'utils/helpers/focus-invalid-field';
 
 interface PageProps {
     /** Called when the API answers, so the page can drop its spinner. */
@@ -98,13 +100,16 @@ export default class PasswordForgotForm extends React.Component<PageProps, PageS
                     className='w-full flex flex-col gap-4'
                     onSubmit={(event) => {
                         event.preventDefault();
-                        const rawFormData = new FormData(event.currentTarget);
+                        const form = event.currentTarget;
+                        const rawFormData = new FormData(form);
                         const result = forgotPasswordSchema.safeParse({
                             email: String(rawFormData.get('email') ?? '')
                         });
 
                         if (!result.success) {
-                            this.setState({ fieldErrors: flattenZodError(result.error) });
+                            this.setState({ fieldErrors: flattenZodError(result.error) }, () =>
+                                focusFirstInvalidField(form)
+                            );
                             return;
                         }
 
@@ -118,8 +123,7 @@ export default class PasswordForgotForm extends React.Component<PageProps, PageS
                             label: 'text-white!',
                             inputWrapper: ['pl-6! py-6!']
                         }}
-                        errorMessage={this.state.fieldErrors.email}
-                        isInvalid={Boolean(this.state.fieldErrors.email)}
+                        {...fieldErrorProps(this.state.fieldErrors, 'email')}
                         label='Email'
                         labelPlacement='outside'
                         name='email'

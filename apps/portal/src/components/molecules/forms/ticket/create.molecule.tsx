@@ -21,6 +21,8 @@ import MessageEditor from 'components/molecules/message-editor.molecule';
 import { hasAnyRole } from 'utils/access/hasRole';
 import AccountContext from 'utils/context/account.context';
 import { getAPIErrorMessage } from 'utils/helpers/api-error-message';
+import { fieldErrorProps } from 'utils/helpers/field-error';
+import { focusFirstInvalidField } from 'utils/helpers/focus-invalid-field';
 import { priorityDetails, typeDetails } from 'utils/helpers/ticket-labels';
 
 /** The choices, the values picked so far, the files chosen, and the messages to show. */
@@ -117,7 +119,8 @@ export default class TicketCreateForm extends React.Component<Record<string, nev
     private handleSubmit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
 
-        const formData = new FormData(event.currentTarget);
+        const form = event.currentTarget;
+        const formData = new FormData(form);
         const {
             assignedAccountID,
             body: message,
@@ -147,7 +150,7 @@ export default class TicketCreateForm extends React.Component<Record<string, nev
         }
 
         if (!result.success || Object.keys(fieldErrors).length) {
-            this.setState({ errorMessage: '', fieldErrors });
+            this.setState({ errorMessage: '', fieldErrors }, () => focusFirstInvalidField(form));
             return;
         }
 
@@ -245,8 +248,7 @@ export default class TicketCreateForm extends React.Component<Record<string, nev
         return (
             <Select
                 classNames={selectClassNames}
-                errorMessage={this.state.fieldErrors[field]}
-                isInvalid={Boolean(this.state.fieldErrors[field])}
+                {...fieldErrorProps(this.state.fieldErrors, field)}
                 isRequired={isRequired}
                 label={label}
                 labelPlacement='outside'
@@ -341,12 +343,7 @@ export default class TicketCreateForm extends React.Component<Record<string, nev
                         variant='faded'
                     />
                 )}
-                <Form
-                    aria-label='Create ticket'
-                    className='flex flex-col gap-6 w-full'
-                    onSubmit={this.handleSubmit}
-                    validationBehavior='aria'
-                >
+                <Form aria-label='Create ticket' className='flex flex-col gap-6 w-full' onSubmit={this.handleSubmit}>
                     {this.renderSelect(
                         'organizationID',
                         'Organization',
@@ -358,8 +355,7 @@ export default class TicketCreateForm extends React.Component<Record<string, nev
                     )}
                     <Input
                         classNames={inputClassNames}
-                        errorMessage={fieldErrors.subject}
-                        isInvalid={Boolean(fieldErrors.subject)}
+                        {...fieldErrorProps(fieldErrors, 'subject')}
                         isRequired
                         label='Subject'
                         labelPlacement='outside'

@@ -9,7 +9,7 @@ export const accountSecuritySchema = z
         /** Not held to the strength rule: an older account may have a weaker password than is allowed today. */
         currentPassword: z.string().min(1, 'Please enter your current password.'),
         password: passwordSchema,
-        passwordConfirm: z.string()
+        passwordConfirm: z.string().min(1, 'Please confirm your password.')
     })
     .refine((data) => data.password === data.passwordConfirm, {
         message: 'Passwords do not match.',

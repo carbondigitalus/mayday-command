@@ -194,6 +194,24 @@ describe('MessageEditor', () => {
         expect(screen.getByRole('alert').textContent).toBe('Please write a message.');
     });
 
+    it('marks the editing area invalid and described by the message while there is an error', async () => {
+        render(<Holder />);
+        await screen.findByRole('toolbar', { name: 'Formatting' });
+
+        expect(editingArea().getAttribute('aria-invalid')).toBeNull();
+
+        fireEvent.click(screen.getByRole('button', { name: 'make it bad' }));
+
+        await waitFor(() => expect(editingArea().getAttribute('aria-invalid')).toBe('true'));
+        expect(editingArea().getAttribute('aria-describedby')).toBe('message-error');
+        expect(document.getElementById('message-error')?.textContent).toBe('Please write a message.');
+
+        fireEvent.click(screen.getByRole('button', { name: 'empty it' }));
+
+        await waitFor(() => expect(editingArea().getAttribute('aria-invalid')).toBeNull());
+        expect(editingArea().getAttribute('aria-describedby')).toBeNull();
+    });
+
     it('can be removed from the page', async () => {
         const { unmount } = render(<Holder />);
 

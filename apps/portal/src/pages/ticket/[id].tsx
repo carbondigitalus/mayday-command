@@ -17,10 +17,7 @@ class TicketPage extends React.Component<PageProps> {
     render() {
         return (
             <PortalTemplate pageTitle='Ticket'>
-                <TicketView
-                    tab={String(this.props.router.query.tab ?? '')}
-                    ticketID={String(this.props.router.query.id ?? '')}
-                />
+                <TicketView ticketID={String(this.props.router.query.id ?? '')} />
             </PortalTemplate>
         );
     }

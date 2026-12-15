@@ -10,6 +10,8 @@ import * as React from 'react';
 // Custom Modules
 import FormDataAccountSecurityDTO from 'utils/dtos/form-account-security.interface';
 import { getAPIErrorMessage } from 'utils/helpers/api-error-message';
+import { fieldErrorProps } from 'utils/helpers/field-error';
+import { focusFirstInvalidField } from 'utils/helpers/focus-invalid-field';
 
 // Custom Modules
 interface PageProps {
@@ -102,7 +104,8 @@ export default class AccountSecurityForm extends React.Component<PageProps, Page
                     className='w-full flex flex-col gap-4'
                     onSubmit={(event) => {
                         event.preventDefault();
-                        const rawFormData = new FormData(event.currentTarget);
+                        const form = event.currentTarget;
+                        const rawFormData = new FormData(form);
                         const result = accountSecuritySchema.safeParse({
                             currentPassword: String(rawFormData.get('currentPassword') ?? ''),
                             password: String(rawFormData.get('password') ?? ''),
@@ -110,7 +113,9 @@ export default class AccountSecurityForm extends React.Component<PageProps, Page
                         });
 
                         if (!result.success) {
-                            this.setState({ fieldErrors: flattenZodError(result.error) });
+                            this.setState({ fieldErrors: flattenZodError(result.error) }, () =>
+                                focusFirstInvalidField(form)
+                            );
                             return;
                         }
 
@@ -139,8 +144,7 @@ export default class AccountSecurityForm extends React.Component<PageProps, Page
                                 )}
                             </button>
                         }
-                        errorMessage={this.state.fieldErrors.currentPassword}
-                        isInvalid={Boolean(this.state.fieldErrors.currentPassword)}
+                        {...fieldErrorProps(this.state.fieldErrors, 'currentPassword')}
                         label='Current Password'
                         labelPlacement='outside'
                         name='currentPassword'
@@ -168,8 +172,7 @@ export default class AccountSecurityForm extends React.Component<PageProps, Page
                                 )}
                             </button>
                         }
-                        errorMessage={this.state.fieldErrors.password}
-                        isInvalid={Boolean(this.state.fieldErrors.password)}
+                        {...fieldErrorProps(this.state.fieldErrors, 'password')}
                         label='New Password'
                         labelPlacement='outside'
                         name='password'
@@ -199,8 +202,7 @@ export default class AccountSecurityForm extends React.Component<PageProps, Page
                                 )}
                             </button>
                         }
-                        errorMessage={this.state.fieldErrors.passwordConfirm}
-                        isInvalid={Boolean(this.state.fieldErrors.passwordConfirm)}
+                        {...fieldErrorProps(this.state.fieldErrors, 'passwordConfirm')}
                         label='New Password Confirmation'
                         labelPlacement='outside'
                         name='passwordConfirm'

@@ -44,14 +44,7 @@ export default class MessageEditor extends React.Component<EditorProps, EditorSt
         this.editor = new Editor({
             content: this.props.value,
             contentType: 'markdown',
-            editorProps: {
-                attributes: {
-                    'aria-label': this.props.label,
-                    'aria-multiline': 'true',
-                    'id': this.props.id,
-                    'role': 'textbox'
-                }
-            },
+            editorProps: { attributes: this.editorAttributes() },
             extensions: [
                 StarterKit.configure({ heading: { levels: [1, 2, 3] }, link: { openOnClick: false } }),
                 Markdown
@@ -65,7 +58,11 @@ export default class MessageEditor extends React.Component<EditorProps, EditorSt
         this.setState((state) => ({ revision: state.revision + 1 }));
     }
 
-    componentDidUpdate(): void {
+    componentDidUpdate(previous: EditorProps): void {
+        if (this.editor && Boolean(previous.errorMessage) !== Boolean(this.props.errorMessage)) {
+            this.editor.setOptions({ editorProps: { attributes: this.editorAttributes() } });
+        }
+
         if (this.editor && this.props.value !== this.lastMarkdown) {
             /** Not reported back, or the editor's tidier spelling of the Markdown would replace what the person is typing
              * in the Markdown box. */
@@ -76,6 +73,25 @@ export default class MessageEditor extends React.Component<EditorProps, EditorSt
 
     componentWillUnmount(): void {
         this.editor?.destroy();
+    }
+
+    /** The attributes of the editing area. It is marked invalid and described by the message while there is one, so a
+     * screen reader reads it, and focus can be sent here. */
+    private editorAttributes(): Record<string, string> {
+        const { errorMessage, id, label } = this.props;
+        const attributes: Record<string, string> = {
+            'aria-label': label,
+            'aria-multiline': 'true',
+            id,
+            'role': 'textbox'
+        };
+
+        if (errorMessage) {
+            attributes['aria-describedby'] = `${id}-error`;
+            attributes['aria-invalid'] = 'true';
+        }
+
+        return attributes;
     }
 
     /** Asks for an address and links the selected text to it. An empty answer removes the link. */
@@ -185,7 +201,7 @@ export default class MessageEditor extends React.Component<EditorProps, EditorSt
                     </div>
                 )}
                 {errorMessage && (
-                    <p className='text-danger text-sm' role='alert'>
+                    <p className='text-danger text-sm' id={`${id}-error`} role='alert'>
                         {errorMessage}
                     </p>
                 )}

@@ -4,14 +4,24 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 
 // NPM Modules
-import { By, Key, WebDriver } from 'selenium-webdriver';
+import { By, Key, until, WebDriver } from 'selenium-webdriver';
 
 // Shared Modules
 import { describeFocused, pressKey, startBrowser, walkTabOrder } from '@mayday-command/a11y-testing';
 
 // Custom Modules
+import { stubAPIURL } from './support/constants';
 import { openPage } from './support/scan-page';
-import { pressButton, resetTickets, seedTicket, type, validPassword, waitForText } from './support/page-helpers';
+import {
+    pressButton,
+    openTab,
+    resetTickets,
+    seedTicket,
+    setAdminExists,
+    type,
+    validPassword,
+    waitForText
+} from './support/page-helpers';
 
 describe('Keyboard and focus (accessibility)', () => {
     let driver: WebDriver;
@@ -63,6 +73,10 @@ describe('Keyboard and focus (accessibility)', () => {
     afterAll(async () => {
         await resetTickets();
         await driver.quit();
+    });
+
+    afterEach(async () => {
+        await setAdminExists(true);
     });
 
     it('K1. the first Tab stop on every layout is a skip link that moves focus to the main content', async () => {
@@ -211,39 +225,301 @@ describe('Keyboard and focus (accessibility)', () => {
         expect(failures).toEqual([]);
     });
 
-    it('K7. an empty submit marks each field invalid, describes why, and announces it', async () => {
-        await openPage(driver, { path: '/login', ready: By.css('form') });
+    /** Empties a field that already has a value, by typing, since a plain `clear()` leaves HeroUI's own copy of it. */
+    const emptyField = async (name: string) => {
+        const input = await driver.findElement(By.name(name));
+        const length = (await input.getAttribute('value')).length;
+
+        await input.click();
+        await input.sendKeys(Key.END, ...Array<string>(length).fill(Key.BACK_SPACE));
+    };
+
+    /** The forms K7 submits empty: how to open each, the button that submits it, the required fields in page order, and the
+     * one focus should land on. */
+    const emptySubmitCases = [
+        {
+            button: 'Submit',
+            fields: ['email', 'password'],
+            label: 'the login form',
+            open: () => openPage(driver, { path: '/login', ready: By.css('form') })
+        },
+        {
+            button: 'Verify',
+            fields: ['oneTimePasscode'],
+            label: 'the second-factor form',
+            open: async () => {
+                await openPage(driver, { path: '/login', ready: By.css('form') });
+                await type(driver, 'email', 'mfa@example.com');
+                await type(driver, 'password', validPassword);
+                await pressButton(driver, 'Submit');
+                await waitForText(driver, 'm***@example.com');
+            }
+        },
+        {
+            button: 'Submit',
+            fields: ['firstName', 'lastName', 'email', 'password', 'passwordConfirm'],
+            label: 'the register form',
+            open: () => openPage(driver, { path: '/register', ready: By.name('firstName') })
+        },
+        {
+            button: 'Submit',
+            fields: ['email'],
+            label: 'the forgot password form',
+            open: () => openPage(driver, { path: '/password/forgot', ready: By.name('email') })
+        },
+        {
+            button: 'Submit',
+            fields: ['password', 'passwordConfirm'],
+            label: 'the reset password form',
+            open: () => openPage(driver, { path: '/password/reset?token=reset-token', ready: By.name('password') })
+        },
+        {
+            button: 'Verify',
+            fields: ['oneTimePasscode'],
+            label: 'the verify email form',
+            open: () =>
+                openPage(driver, { path: '/verify/email?token=verify-token', ready: By.name('oneTimePasscode') })
+        },
+        {
+            button: 'Submit',
+            fields: ['firstName', 'lastName', 'email', 'password', 'passwordConfirm'],
+            label: 'the setup register form',
+            open: async () => {
+                await setAdminExists(false);
+                await openPage(driver, { path: '/setup/register', ready: By.name('firstName') });
+            }
+        },
+        {
+            button: 'Verify',
+            fields: ['oneTimePasscode'],
+            label: 'the setup verify form',
+            open: () =>
+                openPage(driver, { path: '/setup/verify?token=verify-token', ready: By.name('oneTimePasscode') })
+        },
+        {
+            button: 'Submit',
+            fields: ['firstName', 'lastName'],
+            label: 'the account details form',
+            open: async () => {
+                await openPage(driver, { path: '/account', ready: By.name('firstName') });
+                await emptyField('firstName');
+                await emptyField('lastName');
+            }
+        },
+        {
+            button: 'Submit',
+            fields: ['currentPassword', 'password', 'passwordConfirm'],
+            label: 'the account security form',
+            open: () => openPage(driver, { path: '/account/security', ready: By.name('currentPassword') })
+        },
+        {
+            button: 'Submit',
+            fields: ['name'],
+            label: 'the create organization form',
+            open: async () => {
+                await openPage(driver, { path: '/organization', ready: By.css('h1, h2') });
+                await pressButton(driver, 'Add Organization');
+                await driver.wait(until.elementLocated(By.name('name')), 20 * 1000);
+            }
+        },
+        {
+            button: 'Update Organization',
+            fields: ['name'],
+            label: 'the organization details form',
+            open: async () => {
+                await openPage(driver, {
+                    account: { organizationRole: 'organization:admin' },
+                    path: '/organization/organization-1',
+                    ready: By.xpath('//*[@role="tab"][normalize-space(.)="Details"]')
+                });
+                await openTab(driver, 'Details');
+                await emptyField('name');
+            }
+        },
+        {
+            button: 'Send Invite',
+            fields: ['invitedEmail'],
+            label: 'the invite member form',
+            open: async () => {
+                await openPage(driver, {
+                    account: { organizationRole: 'organization:admin' },
+                    path: '/organization/organization-1',
+                    ready: By.xpath('//*[@role="tab"][normalize-space(.)="Members"]')
+                });
+                await openTab(driver, 'Members');
+            }
+        },
+        {
+            button: 'Create Department',
+            fields: ['name', 'code'],
+            label: 'the create department form',
+            open: () =>
+                openPage(driver, { path: '/admin/departments/create', ready: By.name('name'), role: 'platform:admin' })
+        },
+        {
+            button: 'Save Changes',
+            fields: ['name', 'code'],
+            label: 'the department details form',
+            open: async () => {
+                await openPage(driver, {
+                    path: '/admin/departments/department-1',
+                    ready: By.name('name'),
+                    role: 'platform:admin'
+                });
+                await emptyField('name');
+                await emptyField('code');
+            }
+        },
+        {
+            button: 'Create Tag',
+            fields: ['label', 'slug'],
+            label: 'the create tag form',
+            open: () =>
+                openPage(driver, { path: '/admin/tags/create', ready: By.name('label'), role: 'platform:admin' })
+        },
+        {
+            button: 'Save Changes',
+            fields: ['label', 'slug'],
+            label: 'the tag details form',
+            open: async () => {
+                const response = await fetch(`${stubAPIURL}/tag`, {
+                    body: JSON.stringify({ label: 'Billing', slug: 'billing' }),
+                    headers: { 'Content-Type': 'application/json' },
+                    method: 'POST'
+                });
+                const id = ((await response.json()) as { data: { id: string } }).data.id;
+
+                await openPage(driver, { path: `/admin/tags/${id}`, ready: By.name('label'), role: 'platform:admin' });
+                await emptyField('label');
+                await emptyField('slug');
+            }
+        },
+        {
+            button: 'Create Ticket',
+            fields: ['subject'],
+            label: 'the create ticket form',
+            open: () => openPage(driver, { path: '/ticket/create', ready: By.name('subject') })
+        }
+    ];
+
+    it.each(emptySubmitCases)(
+        'K7. an empty submit on $label marks each field invalid, describes why, announces it, and focuses the first',
+        async ({ button, fields, open }) => {
+            await open();
+            await pressButton(driver, button);
+            await driver.sleep(500);
+
+            const required = await driver.executeScript<{ described: boolean; marked: boolean; name: string }[]>(
+                `return Array.from(document.querySelectorAll('input[aria-required="true"]:not([readonly]):not([disabled])')).map((input) => {
+                    const ids = (input.getAttribute('aria-describedby') || '').split(' ').filter(Boolean);
+                    const text = ids.map((id) => (document.getElementById(id) || {}).textContent || '').join('').trim();
+
+                    return {
+                        described: text.length > 0,
+                        marked: input.getAttribute('aria-invalid') === 'true',
+                        name: input.getAttribute('name')
+                    };
+                });`
+            );
+            const announced = await driver.executeScript<boolean>(
+                `return Array.from(document.querySelectorAll('input[aria-required="true"]:not([readonly]):not([disabled])')).every((input) => {
+                    const ids = (input.getAttribute('aria-describedby') || '').split(' ').filter(Boolean);
+
+                    return ids.some((id) => {
+                        const element = document.getElementById(id);
+
+                        return Boolean(element) && Boolean(element.closest('[role="alert"], [aria-live]') || element.querySelector('[role="alert"], [aria-live]'));
+                    });
+                });`
+            );
+
+            expect(required.map((field) => field.name)).toEqual(fields);
+            expect(required.filter((field) => !field.marked).map((field) => field.name)).toEqual([]);
+            expect(required.filter((field) => !field.described).map((field) => field.name)).toEqual([]);
+            expect(announced).toBe(true);
+            expect(await focusedName()).toBe(fields[0]);
+        }
+    );
+
+    it('K7. an empty reply marks the message box invalid, describes why, announces it, and focuses it', async () => {
+        const id = await seedTicket('open');
+
+        await openPage(driver, { path: `/ticket/${id}`, ready: By.css('#reply-body') });
+        await pressButton(driver, 'Send Reply');
+        await driver.sleep(500);
+
+        const state = await driver.executeScript<{ announced: boolean; focused: string; marked: boolean }>(
+            `const editor = document.getElementById('reply-body');
+            const message = document.getElementById(editor.getAttribute('aria-describedby') || '');
+
+            return {
+                announced: Boolean(message) && message.getAttribute('role') === 'alert' && message.textContent.trim().length > 0,
+                focused: document.activeElement.id,
+                marked: editor.getAttribute('aria-invalid') === 'true'
+            };`
+        );
+
+        expect(state).toEqual({ announced: true, focused: 'reply-body', marked: true });
+    });
+
+    it('K7. a weak password is marked invalid, described, announced, and focused on the register form', async () => {
+        await openPage(driver, { path: '/register', ready: By.name('firstName') });
+        await type(driver, 'firstName', 'Ada');
+        await type(driver, 'lastName', 'Lovelace');
+        await type(driver, 'email', 'ada@example.com');
+        await type(driver, 'password', 'abc');
+        await type(driver, 'passwordConfirm', 'abc');
         await pressButton(driver, 'Submit');
         await driver.sleep(500);
 
-        const invalid = await driver.executeScript<{ described: boolean; marked: boolean; name: string }[]>(
-            `return Array.from(document.querySelectorAll('input:invalid')).map((input) => {
-                const ids = (input.getAttribute('aria-describedby') || '').split(' ').filter(Boolean);
-                const text = ids.map((id) => (document.getElementById(id) || {}).textContent || '').join('').trim();
+        const state = await driver.executeScript<{ announced: boolean; focused: string; marked: string[] }>(
+            `const marked = Array.from(document.querySelectorAll('input[aria-invalid="true"]'));
+            const message = document.getElementById((document.activeElement.getAttribute('aria-describedby') || '').split(' ')[0]);
 
-                return {
-                    described: text.length > 0,
-                    marked: input.getAttribute('aria-invalid') === 'true',
-                    name: input.getAttribute('name')
-                };
-            });`
-        );
-        const announced = await driver.executeScript<boolean>(
-            `return Array.from(document.querySelectorAll('input:invalid')).every((input) => {
-                const ids = (input.getAttribute('aria-describedby') || '').split(' ').filter(Boolean);
-
-                return ids.some((id) => {
-                    const element = document.getElementById(id);
-
-                    return Boolean(element) && Boolean(element.closest('[role="alert"], [aria-live]'));
-                });
-            });`
+            return {
+                announced: Boolean(message) && Boolean(message.querySelector('[role="alert"]')) && message.textContent.trim().length > 0,
+                focused: document.activeElement.name,
+                marked: marked.map((input) => input.name)
+            };`
         );
 
-        expect(invalid.map((field) => field.name)).toEqual(['email', 'password']);
-        expect(invalid.filter((field) => !field.marked).map((field) => field.name)).toEqual([]);
-        expect(invalid.filter((field) => !field.described).map((field) => field.name)).toEqual([]);
-        expect(announced).toBe(true);
+        expect(state).toEqual({ announced: true, focused: 'password', marked: ['password'] });
+    });
+
+    it('K7. a missing role on the invite form is announced, and focus goes to the role button', async () => {
+        await openPage(driver, {
+            account: { organizationRole: 'organization:admin' },
+            path: '/organization/organization-1',
+            ready: By.xpath('//*[@role="tab"][normalize-space(.)="Members"]')
+        });
+        await openTab(driver, 'Members');
+        await type(driver, 'invitedEmail', 'new.member@example.com');
+        await pressButton(driver, 'Send Invite');
+        await driver.sleep(500);
+
+        const state = await driver.executeScript<{ announced: boolean; focusedInRole: boolean }>(
+            `const select = document.querySelector('select[name="role"]');
+            const wrapper = select.closest('[data-slot="base"]') || select.parentElement.parentElement;
+            const trigger = wrapper.querySelector('button[aria-haspopup="listbox"]');
+
+            return {
+                announced: Boolean(wrapper.querySelector('[data-slot="error-message"] [role="alert"]')),
+                focusedInRole: document.activeElement === trigger
+            };`
+        );
+
+        expect(state).toEqual({ announced: true, focusedInRole: true });
+    });
+
+    it('K7. a valid submit goes through without any field marked invalid', async () => {
+        await openPage(driver, { path: '/admin/departments/create', ready: By.name('name'), role: 'platform:admin' });
+        await type(driver, 'name', 'Facilities');
+        await type(driver, 'code', 'facilities');
+        await pressButton(driver, 'Create Department');
+        await driver.wait(until.urlContains('/admin/departments'), 20 * 1000);
+        await driver.wait(async () => !(await driver.getCurrentUrl()).includes('/create'), 20 * 1000);
+
+        expect(await driver.findElements(By.css('[aria-invalid="true"]'))).toHaveLength(0);
     });
 
     it('K8. the onboarding modal takes focus, keeps it inside, and gives it back when it closes', async () => {

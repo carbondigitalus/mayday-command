@@ -18,6 +18,8 @@ import { flattenZodError } from '@mayday-command/utils/schema/shared/ZodErrorFor
 // Custom Modules
 import MemberRoleButton from './member-role.molecule';
 import AccountContext from 'utils/context/account.context';
+import { fieldErrorProps } from 'utils/helpers/field-error';
+import { focusFirstInvalidField } from 'utils/helpers/focus-invalid-field';
 
 /** The organization whose members are managed. */
 interface PageProps {
@@ -246,14 +248,17 @@ export default class OrganizationMembersForm extends React.Component<PageProps, 
                             className='flex gap-4 items-end mb-8'
                             onSubmit={(event) => {
                                 event.preventDefault();
-                                const rawFormData = new FormData(event.currentTarget);
+                                const form = event.currentTarget;
+                                const rawFormData = new FormData(form);
                                 const result = organizationMembersSchema.safeParse({
                                     invitedEmail: String(rawFormData.get('invitedEmail') ?? ''),
                                     role: String(rawFormData.get('role') ?? '')
                                 });
 
                                 if (!result.success) {
-                                    this.setState({ fieldErrors: flattenZodError(result.error) });
+                                    this.setState({ fieldErrors: flattenZodError(result.error) }, () =>
+                                        focusFirstInvalidField(form)
+                                    );
                                     return;
                                 }
 
@@ -267,8 +272,7 @@ export default class OrganizationMembersForm extends React.Component<PageProps, 
                                     label: 'font-bold text-greenDarkest! text-md',
                                     inputWrapper: ['pl-6! py-6!']
                                 }}
-                                errorMessage={this.state.fieldErrors.invitedEmail}
-                                isInvalid={Boolean(this.state.fieldErrors.invitedEmail)}
+                                {...fieldErrorProps(this.state.fieldErrors, 'invitedEmail')}
                                 label='Email'
                                 labelPlacement='outside'
                                 name='invitedEmail'
@@ -280,8 +284,7 @@ export default class OrganizationMembersForm extends React.Component<PageProps, 
                                 classNames={{
                                     label: 'font-bold text-greenDarkest! text-md'
                                 }}
-                                errorMessage={this.state.fieldErrors.role}
-                                isInvalid={Boolean(this.state.fieldErrors.role)}
+                                {...fieldErrorProps(this.state.fieldErrors, 'role')}
                                 label='Role'
                                 labelPlacement='outside'
                                 name='role'

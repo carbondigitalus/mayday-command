@@ -10,6 +10,8 @@ import { flattenZodError } from '@mayday-command/utils/schema/shared/ZodErrorFor
 
 // Custom Modules
 import { getAPIErrorMessage } from 'utils/helpers/api-error-message';
+import { fieldErrorProps } from 'utils/helpers/field-error';
+import { focusFirstInvalidField } from 'utils/helpers/focus-invalid-field';
 
 /** The department being edited. */
 interface FormProps {
@@ -67,7 +69,8 @@ export default class DepartmentDetailsForm extends React.Component<FormProps, Fo
     private handleSubmit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
 
-        const data = this.validate();
+        const form = event.currentTarget;
+        const data = this.validate(form);
         if (!data) {
             return;
         }
@@ -107,12 +110,17 @@ export default class DepartmentDetailsForm extends React.Component<FormProps, Fo
             });
     }
 
-    /** The values to send, or null after showing what is missing. */
-    private validate(): DepartmentUpdate | null {
+    /** The values to send, or null after showing what is missing. Given the `form`, focus moves to the first field
+     * that is missing. */
+    private validate(form?: HTMLFormElement): DepartmentUpdate | null {
         const { code, isActive, name } = this.state;
         const result = departmentUpdateSchema.safeParse({ code, isActive, name });
 
-        this.setState({ fieldErrors: result.success ? {} : flattenZodError(result.error) });
+        this.setState({ fieldErrors: result.success ? {} : flattenZodError(result.error) }, () => {
+            if (!result.success && form) {
+                focusFirstInvalidField(form);
+            }
+        });
 
         return result.success ? result.data : null;
     }
@@ -133,16 +141,10 @@ export default class DepartmentDetailsForm extends React.Component<FormProps, Fo
                         variant='faded'
                     />
                 )}
-                <Form
-                    aria-label='Edit department'
-                    className='flex flex-col gap-6 w-full'
-                    onSubmit={this.handleSubmit}
-                    validationBehavior='aria'
-                >
+                <Form aria-label='Edit department' className='flex flex-col gap-6 w-full' onSubmit={this.handleSubmit}>
                     <Input
                         classNames={inputClassNames}
-                        errorMessage={fieldErrors.name}
-                        isInvalid={Boolean(fieldErrors.name)}
+                        {...fieldErrorProps(fieldErrors, 'name')}
                         isRequired
                         label='Name'
                         labelPlacement='outside'
@@ -156,8 +158,7 @@ export default class DepartmentDetailsForm extends React.Component<FormProps, Fo
                     <Input
                         classNames={inputClassNames}
                         description='Changing it affects anything that uses the old code, such as email subject triggers.'
-                        errorMessage={fieldErrors.code}
-                        isInvalid={Boolean(fieldErrors.code)}
+                        {...fieldErrorProps(fieldErrors, 'code')}
                         isRequired
                         label='Code'
                         labelPlacement='outside'
