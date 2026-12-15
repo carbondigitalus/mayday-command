@@ -18,7 +18,7 @@ jest.mock('axios', () => ({
     default: (...args: unknown[]) => mockAxios(...args)
 }));
 
-/** The tabs, which have their own tests, as plain labels. */
+/** The tabs, which have their own tests, as plain panels. */
 jest.mock('@/components/molecules/url-tabs.molecule', () => ({
     __esModule: true,
     default: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>
@@ -26,7 +26,11 @@ jest.mock('@/components/molecules/url-tabs.molecule', () => ({
 
 jest.mock('@heroui/react', () => ({
     ...jest.requireActual('@heroui/react'),
-    Tab: ({ title }: { title?: string }) => <span>{title}</span>
+    Tab: ({ children, title }: { children?: React.ReactNode; title?: string }) => (
+        <section aria-label={title} role='tabpanel'>
+            {children}
+        </section>
+    )
 }));
 
 /** The Markdown renderer, which has its own tests, as plain text. */
@@ -177,34 +181,26 @@ describe('TicketView', () => {
     it('names the tabs, counting the files on the Attachments one', async () => {
         render(<TicketView ticketID='ticket-1' />);
 
-        expect(await screen.findByText('Details')).toBeTruthy();
-        expect(screen.getByText('Attachments (2)')).toBeTruthy();
+        expect(await screen.findByRole('tabpanel', { name: 'Details' })).toBeTruthy();
+        expect(screen.getByRole('tabpanel', { name: 'Attachments (2)' })).toBeTruthy();
     });
 
-    it('shows the conversation and reply box on the Details tab, and not the file list', async () => {
+    it('puts the conversation and reply box in the Details panel', async () => {
         render(<TicketView ticketID='ticket-1' />);
 
-        const details = await screen.findByRole('region', { name: 'Details' });
+        const details = await screen.findByRole('tabpanel', { name: 'Details' });
 
         expect(within(details).getByRole('list', { name: 'Conversation' })).toBeTruthy();
-        expect(screen.queryByRole('region', { name: 'Attachments' })).toBeNull();
+        expect(within(details).getByRole('button', { name: 'reply form for ticket-1' })).toBeTruthy();
     });
 
-    it('shows the file list on the Attachments tab, keeping the reply box mounted', async () => {
-        render(<TicketView tab='attachments' ticketID='ticket-1' />);
+    it('puts the file list in the Attachments panel', async () => {
+        render(<TicketView ticketID='ticket-1' />);
 
-        const attachments = await screen.findByRole('region', { name: 'Attachments' });
+        const attachments = await screen.findByRole('tabpanel', { name: 'Attachments (2)' });
 
         expect(within(attachments).getByRole('grid', { name: 'All attachments' })).toBeTruthy();
         expect(within(attachments).getByRole('link', { name: 'log.txt' })).toBeTruthy();
-        expect(screen.queryByRole('region', { name: 'Details' })).toBeNull();
-        expect(screen.getByRole('button', { hidden: true, name: 'reply form for ticket-1' })).toBeTruthy();
-    });
-
-    it('shows Details for a tab it does not know', async () => {
-        render(<TicketView tab='nonsense' ticketID='ticket-1' />);
-
-        expect(await screen.findByRole('region', { name: 'Details' })).toBeTruthy();
     });
 
     it('shows the reply form, and reloads the ticket when a reply is sent', async () => {
