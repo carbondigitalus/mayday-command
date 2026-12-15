@@ -6,7 +6,16 @@ import { scan, startBrowser } from '@mayday-command/a11y-testing';
 
 // Custom Modules
 import { openPage, setRole } from './support/scan-page';
-import { openMenu, openTab, pressButton, seedTag, setDelay, type, waitForText } from './support/page-helpers';
+import {
+    openMenu,
+    openTab,
+    pressButton,
+    seedTag,
+    seedTicket,
+    setDelay,
+    type,
+    waitForText
+} from './support/page-helpers';
 import { appURL } from './support/constants';
 
 describe('Menus and transient states (accessibility)', () => {
@@ -106,5 +115,100 @@ describe('Menus and transient states (accessibility)', () => {
         await waitForText(driver, 'Error Received');
         await driver.sleep(700);
         await scan(driver, { label: 'error alert' });
+    });
+
+    /** The names of the elements this selector finds, from `aria-label` or the elements `aria-labelledby` points at. */
+    const namesOf = (selector: string) =>
+        driver.executeScript<string[]>(
+            `return Array.from(document.querySelectorAll(arguments[0])).map((element) => {
+                const ids = (element.getAttribute('aria-labelledby') || '').split(' ').filter(Boolean);
+
+                return element.getAttribute('aria-label') || ids.map((id) => (document.getElementById(id) || {}).textContent || '').join(' ').trim();
+            });`,
+            selector
+        );
+
+    /** The widgets HeroUI also copies the name of onto a wrapper that has no role. Each name has to stay on the element
+     * that has the role, since that is the one a screen reader announces. */
+    const namedWidgets = [
+        {
+            label: 'the profile menu',
+            names: ['Profile Actions'],
+            open: async () => {
+                await openPage(driver, { path: '/', ready: dashboard });
+                await openMenu(driver, profileMenu, menu);
+            },
+            selector: '[role="menu"]'
+        },
+        {
+            label: 'the organization menu',
+            names: ['Organization Selection'],
+            open: async () => {
+                await openPage(driver, { path: '/', ready: dashboard });
+                await openMenu(
+                    driver,
+                    By.xpath('//nav//button[contains(normalize-space(.), "Example Organization")]'),
+                    menu
+                );
+            },
+            selector: '[role="menu"]'
+        },
+        {
+            label: 'the ticket tabs',
+            names: ['Ticket sections'],
+            open: async () => {
+                const id = await seedTicket();
+
+                await openPage(driver, { path: `/ticket/${id}`, ready: By.css('[role="tab"]') });
+            },
+            selector: '[role="tablist"]'
+        },
+        {
+            label: 'the department tabs',
+            names: ['Department sections'],
+            open: () =>
+                openPage(driver, {
+                    path: '/admin/departments/department-1',
+                    ready: By.css('[role="tab"]'),
+                    role: 'platform:admin'
+                }),
+            selector: '[role="tablist"]'
+        },
+        {
+            label: 'the organization tabs',
+            names: ['Options'],
+            open: () =>
+                openPage(driver, {
+                    account: { organizationRole: 'organization:admin' },
+                    path: '/organization/organization-1',
+                    ready: By.css('[role="tab"]')
+                }),
+            selector: '[role="tablist"]'
+        },
+        {
+            label: 'a select list',
+            names: ['Organization'],
+            open: async () => {
+                await openPage(driver, { path: '/ticket/create', ready: By.name('subject') });
+                await openMenu(driver, selectButton, listbox);
+            },
+            selector: '[role="listbox"]'
+        }
+    ];
+
+    it.each(namedWidgets)('E9. $label is named on the element that has the role', async ({ names, open, selector }) => {
+        await open();
+
+        expect(await namesOf(selector)).toEqual(names);
+    });
+
+    it('E9. the sidebar sections are buttons named by their text', async () => {
+        await openPage(driver, { path: '/', ready: dashboard, role: 'platform:admin' });
+
+        const sections = await driver.findElements(
+            By.xpath('//nav//button[@aria-expanded][normalize-space(.)="Tickets"]')
+        );
+
+        expect(sections).toHaveLength(1);
     });
 });
