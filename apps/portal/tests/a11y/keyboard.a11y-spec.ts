@@ -18,6 +18,7 @@ import {
     resetTickets,
     seedTicket,
     setAdminExists,
+    setDelay,
     type,
     validPassword,
     waitForText
@@ -540,6 +541,35 @@ describe('Keyboard and focus (accessibility)', () => {
         expect(await focusedTag()).not.toBe('BODY');
     });
 
+    it('K8. a modal opened by a button gives focus back to that button when it closes', async () => {
+        await openPage(driver, { path: '/organization', ready: By.css('h1, h2') });
+        await pressButton(driver, 'Add Organization');
+        await driver.wait(until.elementLocated(By.css('[role="dialog"]')), 20 * 1000);
+        await pressKey(driver, Key.ESCAPE);
+        await driver.sleep(1000);
+
+        expect(await driver.findElements(By.css('[role="dialog"]'))).toHaveLength(0);
+        expect(await focusedName()).toBe('Add Organization');
+    });
+
+    it('K8. focus stays inside the onboarding modal when it moves to its next step', async () => {
+        await openPage(driver, { account: { hasOrganization: false }, path: '/', ready: By.css('[role="dialog"]') });
+        await pressButton(driver, 'Create an Organization');
+        await driver.wait(until.elementLocated(By.name('name')), 20 * 1000);
+        await driver.sleep(500);
+
+        expect(await isFocusInside('[role="dialog"]')).toBe(true);
+    });
+
+    it('K8. Escape does not close the onboarding modal while the email is unverified', async () => {
+        await openPage(driver, { account: { isEmailVerified: false }, path: '/', ready: By.css('[role="dialog"]') });
+        await pressKey(driver, Key.ESCAPE);
+        await driver.sleep(700);
+
+        expect(await driver.findElements(By.css('[role="dialog"]'))).toHaveLength(1);
+        expect(await isFocusInside('[role="dialog"]')).toBe(true);
+    });
+
     it('K9. the profile menu opens with Enter and ArrowDown, moves with the arrows, and Escape returns focus', async () => {
         await openPage(driver, { path: '/', ready: dashboard });
         await focus(profileMenu);
@@ -800,6 +830,58 @@ describe('Keyboard and focus (accessibility)', () => {
         expect(await driver.getTitle()).not.toBe(titleBefore);
         expect(focusedLink).toBe(false);
         expect(await focusedTag()).not.toBe('BODY');
+    });
+
+    /** Whether the element that has focus is the page's main content. */
+    const isMainFocused = () => driver.executeScript<boolean>('return document.activeElement.id === "main-content"');
+
+    it('K15. after a form sends the visitor to another page, focus is on that page, not on the page behind', async () => {
+        await openPage(driver, { path: '/admin/departments/create', ready: By.name('name'), role: 'platform:admin' });
+        await type(driver, 'name', 'Reception');
+        await type(driver, 'code', 'reception');
+        await pressButton(driver, 'Create Department');
+        await driver.wait(async () => (await driver.getCurrentUrl()).endsWith('/admin/departments'), 20 * 1000);
+        await driver.sleep(1000);
+
+        expect(await isMainFocused()).toBe(true);
+    });
+
+    it('K15. after browser Back, focus is on the page that comes back, not on the body', async () => {
+        await openPage(driver, { path: '/', ready: dashboard });
+        await driver.findElement(By.css('a[href="/ticket"]')).click();
+        await driver.wait(async () => (await driver.getCurrentUrl()).endsWith('/ticket'), 20 * 1000);
+        await driver.sleep(1000);
+        await driver.navigate().back();
+        await driver.wait(async () => !(await driver.getCurrentUrl()).endsWith('/ticket'), 20 * 1000);
+        await driver.sleep(1000);
+
+        expect(await isMainFocused()).toBe(true);
+    });
+
+    it('K15. switching a tab keeps focus on the tab', async () => {
+        await openTicket();
+        await openTab(driver, 'Attachments');
+
+        const focused = await driver.executeScript<{ role: string | null; selected: string | null }>(
+            'return { role: document.activeElement.getAttribute("role"), selected: document.activeElement.getAttribute("aria-selected") };'
+        );
+
+        expect(focused).toEqual({ role: 'tab', selected: 'true' });
+    });
+
+    it('K15. a slow page still ends with focus on its main content', async () => {
+        await openPage(driver, { path: '/', ready: dashboard });
+
+        try {
+            await setDelay(1500);
+            await driver.findElement(By.css('a[href="/ticket"]')).click();
+            await driver.wait(async () => (await driver.getCurrentUrl()).endsWith('/ticket'), 20 * 1000);
+            await driver.sleep(4000);
+
+            expect(await isMainFocused()).toBe(true);
+        } finally {
+            await setDelay();
+        }
     });
 
     it('K16. once the page has loaded, no loading screen is left over the content', async () => {

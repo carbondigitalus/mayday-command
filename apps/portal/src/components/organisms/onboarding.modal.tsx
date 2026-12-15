@@ -6,11 +6,11 @@ import * as React from 'react';
 import AccountDTO from '@mayday-command/utils/dtos/Account.dto';
 
 // Custom Modules
-import { mainContentID } from 'components/atoms/skip-link.atom';
 import Spinner from 'components/atoms/spinner.atom';
 import OnboardingStepper from 'components/molecules/onboarding-stepper.molecule';
 import EmailStep from './onboarding/email.step';
 import OrganizationStep from './onboarding/organization.step';
+import { focusMainContent } from 'utils/helpers/focus-main-content';
 import OnboardingStepProps from 'utils/interfaces/onboarding-step-props.interface';
 import { OnboardingStep, OnboardingStepID } from 'utils/onboarding/steps';
 
@@ -47,8 +47,8 @@ interface PageState {
  * by the registry, not here, so this component never changes when a step is
  * added. */
 export default class OnboardingModal extends React.Component<PageProps, PageState> {
-    /** The pending animation frame of the wait to focus the main content. */
-    private frame = 0;
+    /** Cancels the wait to focus the main content, while one is running. */
+    private cancelFocus: () => void = () => undefined;
 
     constructor(props: PageProps) {
         super(props);
@@ -59,26 +59,17 @@ export default class OnboardingModal extends React.Component<PageProps, PageStat
     }
 
     /** The modal opens by itself with no control to hand focus back to, so when it closes focus goes to the page's
-     * main content rather than being lost to the top of the document. The modal takes its focus back only once it has
-     * left the page, so this waits for that. */
+     * main content rather than being lost to the top of the document. When a button opened it, the modal gives focus
+     * back to that button as it leaves, and the helper leaves that alone. */
     componentDidUpdate(previous: PageProps) {
         if (previous.isOpen && !this.props.isOpen) {
-            this.focusMainWhenClosed(0);
+            this.cancelFocus();
+            this.cancelFocus = focusMainContent({ waitForDialogToClose: true });
         }
     }
 
     componentWillUnmount() {
-        window.cancelAnimationFrame(this.frame);
-    }
-
-    /** Waits for the dialog to leave the page, up to about two seconds, then focuses the main content. */
-    private focusMainWhenClosed(frames: number) {
-        if (document.querySelector('[role="dialog"]') && frames < 120) {
-            this.frame = window.requestAnimationFrame(() => this.focusMainWhenClosed(frames + 1));
-            return;
-        }
-
-        document.getElementById(mainContentID)?.focus();
+        this.cancelFocus();
     }
 
     private handleBusyChange(isBusy: boolean) {

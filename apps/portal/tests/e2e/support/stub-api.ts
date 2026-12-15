@@ -26,6 +26,8 @@ interface StubState {
     hasOrganization: boolean;
     /** Whether the organization and the account have a pending invitation each. */
     hasPendingInvitations: boolean;
+    /** Whether the signed-in account has verified its email. False is an account that is held at the verify step. */
+    isEmailVerified: boolean;
     /** The role the signed-in account holds in its organization. */
     organizationRole: string;
     /** The signed-in account's role, if it has one. */
@@ -99,9 +101,9 @@ export interface RecordedRequest {
  *                                (403); anything else creates the admin, sets `adminExists`, and returns an email
  *                                verification token
  *
- * `POST /__account` (`{ hasOrganization, hasPendingInvitations, organizationRole }`) sets who the signed-in account
- * is in its organization: the role it holds there (`organization:member` to start), whether it has an organization at
- * all (true to start), and whether `GET /invitation/account` and `GET /invitation/organization/:id` list a pending
+ * `POST /__account` (`{ hasOrganization, hasPendingInvitations, isEmailVerified, organizationRole }`) sets who the
+ * signed-in account is in its organization: the role it holds there (`organization:member` to start), whether it has
+ * an organization at all (true to start), whether its email is verified (true to start), and whether `GET /invitation/account` and `GET /invitation/organization/:id` list a pending
  * invitation (false to start). It isn't recorded. `POST /__ticket` (`{ isAssignedToMe, status }`) adds a ticket, in the first department, with a customer
  * message that has an attachment, a reply from an agent, and an event, in that status (`open` to start), and answers
  * its ID, assigned to the signed-in account when `isAssignedToMe` is true. `POST /__reset-tickets` empties the tickets. Neither is recorded.
@@ -169,6 +171,7 @@ export function startStubAPI(port: number = stubAPIPort, portalURL: string = app
         delayMS: 0,
         hasOrganization: true,
         hasPendingInvitations: false,
+        isEmailVerified: true,
         organizationRole: 'organization:member',
         departments: [{ ...listedDepartment }],
         memberOf: [],
@@ -582,6 +585,7 @@ async function handle(
     if (path === '/__account') {
         state.hasOrganization = body.hasOrganization !== false;
         state.hasPendingInvitations = body.hasPendingInvitations === true;
+        state.isEmailVerified = body.isEmailVerified !== false;
         state.organizationRole =
             typeof body.organizationRole === 'string' ? body.organizationRole : 'organization:member';
         res.writeHead(204);
@@ -641,7 +645,8 @@ async function handle(
             data: {
                 ...signedInAccount,
                 membershipList: state.hasOrganization ? [signedInMembership(state.organizationRole)] : [],
-                role: state.role
+                role: state.role,
+                verifications: state.isEmailVerified ? signedInAccount.verifications : {}
             }
         });
     }

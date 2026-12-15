@@ -256,6 +256,19 @@ describe('App', () => {
             expect(document.activeElement).toBe(main);
         });
 
+        it('leaves focus alone when only the query changes on the same page', async () => {
+            const main = addMain();
+
+            await act(async () => {
+                render(<App {...defaultProps} />);
+            });
+            await act(async () => {
+                completeHandler()(`${window.location.pathname}?filter=open`, { shallow: false });
+            });
+
+            expect(document.activeElement).not.toBe(main);
+        });
+
         it('leaves focus alone for a shallow change, such as switching a tab', async () => {
             const main = addMain();
 
