@@ -12,8 +12,8 @@ import SEOConfig from '../../seo.config';
 import 'assets/style.css';
 
 // Your existing spinner atom
-import { mainContentID } from 'components/atoms/skip-link.atom';
 import Spinner from 'components/atoms/spinner.atom';
+import { focusMainContent } from 'utils/helpers/focus-main-content';
 
 /** The brand fonts, downloaded at build time and served by the portal itself, so the page asks no other site for them. */
 const openSans = Open_Sans({ subsets: ['latin'], weight: '400' });
@@ -25,6 +25,11 @@ type State = {
 };
 
 export default class App extends React.Component<AppProps, State> {
+    /** Cancels the wait to focus the main content, while one is running. */
+    private cancelFocus: () => void = () => undefined;
+    /** The path of the page showing, to tell a change of page from a change that stays on it. */
+    private path = '';
+
     state: State = {
         routeLoading: false,
         initialLoading: true
@@ -39,6 +44,8 @@ export default class App extends React.Component<AppProps, State> {
             this.setState({ initialLoading: false });
         });
 
+        this.path = window.location.pathname;
+
         // Wire up route change spinner
         Router.events.on('routeChangeStart', this.handleStart);
         Router.events.on('routeChangeComplete', this.handleComplete);
@@ -52,27 +59,38 @@ export default class App extends React.Component<AppProps, State> {
     }
 
     componentWillUnmount() {
+        this.cancelFocus();
         Router.events.off('routeChangeStart', this.handleStart);
         Router.events.off('routeChangeComplete', this.handleComplete);
         Router.events.off('routeChangeError', this.handleDone);
     }
 
     /** Ends the spinner, and moves focus to the page's main content, as a browser would after loading a new page. A
-     * link that was followed would otherwise keep focus, or lose it to the top of the document. A change that only
-     * switches a tab or updates the address (`shallow`) leaves focus where it is. */
-    handleComplete = (_url?: string, options?: { shallow?: boolean }) => {
+     * link that was followed would otherwise keep focus, or lose it to the top of the document. A change that stays on
+     * the same page, such as switching a tab (`shallow`) or adding to the query, leaves focus where it is. */
+    handleComplete = (url?: string, options?: { shallow?: boolean }) => {
+        const path = url?.split(/[?#]/)[0];
+        const isSamePage = Boolean(options?.shallow) || path === this.path;
+
         this.handleDone();
 
-        if (!options?.shallow) {
-            /** Two frames on, once the new page has drawn its own main content in place of the old one. */
-            requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(mainContentID)?.focus()));
+        if (path !== undefined) {
+            this.path = path;
+        }
+
+        if (!isSamePage) {
+            this.cancelFocus();
+            this.cancelFocus = focusMainContent();
         }
     };
     /** Follows a HeroUI link through Next's router, so the page changes without a full load and the route events fire. */
     handleNavigate = (href: string) => {
         Router.push(href);
     };
-    handleStart = () => this.setState({ routeLoading: true });
+    handleStart = () => {
+        this.cancelFocus();
+        this.setState({ routeLoading: true });
+    };
     handleDone = () => this.setState({ routeLoading: false });
 
     render() {
