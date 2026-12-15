@@ -4,6 +4,10 @@ import { mainContentID } from 'components/atoms/skip-link.atom';
 /** How many animation frames to wait for the main content, about two seconds. */
 const maxFrames = 120;
 
+/** How many animation frames to wait after a dialog has left, since it hands focus back to the button that opened it a
+ * frame or two after it goes. */
+const settleFrames = 3;
+
 /** What to wait for before moving focus. */
 interface FocusMainOptions {
     /** Also wait until no dialog is on the page, since a closing dialog takes its focus back as it leaves. */
@@ -27,12 +31,19 @@ function isFocusNowhere(origin: Element | null): boolean {
 export function focusMainContent(options: FocusMainOptions = {}): () => void {
     const origin = document.activeElement;
     let frame = 0;
+    let settled = options.waitForDialogToClose ? 0 : settleFrames;
 
     const attempt = (frames: number) => {
         const main = document.getElementById(mainContentID);
         const isDialogOpen = options.waitForDialogToClose && Boolean(document.querySelector('[role="dialog"]'));
 
-        if ((!main || isDialogOpen) && frames < maxFrames) {
+        if (isDialogOpen) {
+            settled = 0;
+        } else if (main && settled < settleFrames) {
+            settled += 1;
+        }
+
+        if ((!main || isDialogOpen || settled < settleFrames) && frames < maxFrames) {
             frame = window.requestAnimationFrame(() => attempt(frames + 1));
             return;
         }

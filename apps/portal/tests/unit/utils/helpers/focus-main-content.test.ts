@@ -11,6 +11,13 @@ describe('focusMainContent', () => {
         callbacks.forEach((callback) => callback?.(0));
     };
 
+    /** Runs this many rounds of frames. */
+    const runFrames = (count: number) => {
+        for (let frame = 0; frame < count; frame += 1) {
+            runFrame();
+        }
+    };
+
     const addMain = () => {
         const main = document.createElement('main');
 
@@ -78,7 +85,7 @@ describe('focusMainContent', () => {
         document.body.appendChild(dialog);
         input.focus();
         dialog.remove();
-        runFrame();
+        runFrames(5);
 
         expect(document.activeElement).toBe(input);
         expect(document.activeElement).not.toBe(main);
@@ -100,20 +107,41 @@ describe('focusMainContent', () => {
         expect(document.activeElement).toBe(main);
     });
 
-    it('waits for a dialog to leave the page when asked to', () => {
+    it('waits for a dialog to leave the page, and a few frames more, when asked to', () => {
         const dialog = document.createElement('div');
         const main = addMain();
 
         dialog.setAttribute('role', 'dialog');
         document.body.appendChild(dialog);
         focusMainContent({ waitForDialogToClose: true });
+        runFrames(5);
 
         expect(document.activeElement).not.toBe(main);
 
         dialog.remove();
         runFrame();
 
+        expect(document.activeElement).not.toBe(main);
+
+        runFrames(4);
+
         expect(document.activeElement).toBe(main);
+    });
+
+    it('leaves focus on the button a dialog hands it back to as it leaves', () => {
+        const dialog = document.createElement('div');
+        const trigger = document.createElement('button');
+
+        addMain();
+        dialog.setAttribute('role', 'dialog');
+        document.body.append(trigger, dialog);
+        focusMainContent({ waitForDialogToClose: true });
+        dialog.remove();
+        runFrame();
+        trigger.focus();
+        runFrames(5);
+
+        expect(document.activeElement).toBe(trigger);
     });
 
     it('does not wait for a dialog unless asked to', () => {
