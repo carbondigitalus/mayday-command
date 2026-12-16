@@ -37,10 +37,11 @@ export interface TextContrast {
     required: number;
 }
 
-/** Finds each element in the container that has text of its own and takes up room on the page (text for screen
- * readers only is skipped), notes its colour and size, marks it so it can be found again, and makes the fill of all
- * text on the page see-through so a screenshot shows only what is behind it. Only the fill is hidden, so anything
- * drawn in the text colour, such as a border, stays. Answers `null` when the container is not on the page. */
+/** Finds the container and each element inside it that has text of its own and takes up room on the page (text for
+ * screen readers only, and text clipped away by a parent that is a pixel or two wide, is skipped), notes its colour
+ * and size, marks it so it can be found again, and makes the fill of all text on the page see-through so a screenshot
+ * shows only what is behind it. Only the fill is hidden, so anything drawn in the text colour, such as a border,
+ * stays. Answers `null` when the container is not on the page. */
 const collectScript = `
     const container = document.querySelector(arguments[0]);
 
@@ -50,7 +51,7 @@ const collectScript = `
 
     const found = [];
 
-    container.querySelectorAll('*').forEach((element) => {
+    [container, ...container.querySelectorAll('*')].forEach((element) => {
         const text = Array.from(element.childNodes)
             .filter((node) => node.nodeType === 3 && node.textContent.trim())
             .map((node) => node.textContent.trim())
@@ -60,6 +61,14 @@ const collectScript = `
 
         if (!text || box.width <= 1 || box.height <= 1 || getComputedStyle(element).visibility === 'hidden') {
             return;
+        }
+
+        for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+            const room = parent.getBoundingClientRect();
+
+            if (getComputedStyle(parent).overflow !== 'visible' && (room.width <= 2 || room.height <= 2)) {
+                return;
+            }
         }
 
         const style = getComputedStyle(element);
