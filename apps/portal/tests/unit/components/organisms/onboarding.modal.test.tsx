@@ -135,6 +135,50 @@ describe('OnboardingModal', () => {
         });
     });
 
+    describe('app root', () => {
+        const isInert = () => document.getElementById('__next')?.hasAttribute('inert');
+
+        beforeEach(() => {
+            document.body.innerHTML = '<div id="__next"></div>';
+        });
+
+        afterEach(() => {
+            document.body.innerHTML = '';
+        });
+
+        it('is inert while the modal is open', () => {
+            render(<OnboardingModal {...defaultProps} />, {
+                container: document.body.appendChild(document.createElement('div'))
+            });
+
+            expect(isInert()).toBe(true);
+        });
+
+        it('is not inert when the modal starts closed', () => {
+            render(<OnboardingModal {...defaultProps} isOpen={false} />);
+
+            expect(isInert()).toBe(false);
+        });
+
+        it('becomes inert when the modal opens and is cleared when it closes', () => {
+            const { rerender } = render(<OnboardingModal {...defaultProps} isOpen={false} />);
+
+            rerender(<OnboardingModal {...defaultProps} />);
+            expect(isInert()).toBe(true);
+
+            rerender(<OnboardingModal {...defaultProps} isOpen={false} />);
+            expect(isInert()).toBe(false);
+        });
+
+        it('is cleared when the modal unmounts while open', () => {
+            const { unmount } = render(<OnboardingModal {...defaultProps} />);
+
+            unmount();
+
+            expect(isInert()).toBe(false);
+        });
+    });
+
     describe('render', () => {
         it('renders nothing when closed', () => {
             render(<OnboardingModal {...defaultProps} isOpen={false} />);

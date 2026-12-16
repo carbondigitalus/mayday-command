@@ -10,6 +10,7 @@ import Spinner from 'components/atoms/spinner.atom';
 import OnboardingStepper from 'components/molecules/onboarding-stepper.molecule';
 import EmailStep from './onboarding/email.step';
 import OrganizationStep from './onboarding/organization.step';
+import { setAppInert } from 'utils/helpers/set-app-inert';
 import { focusMainContent } from 'utils/helpers/focus-main-content';
 import OnboardingStepProps from 'utils/interfaces/onboarding-step-props.interface';
 import { OnboardingStep, OnboardingStepID } from 'utils/onboarding/steps';
@@ -58,17 +59,28 @@ export default class OnboardingModal extends React.Component<PageProps, PageStat
         this.handleBusyChange = this.handleBusyChange.bind(this);
     }
 
+    componentDidMount() {
+        setAppInert(this.props.isOpen);
+    }
+
     /** The modal opens by itself with no control to hand focus back to, so when it closes focus goes to the page's
      * main content rather than being lost to the top of the document. When a button opened it, the modal gives focus
      * back to that button as it leaves, and the helper leaves that alone. */
     componentDidUpdate(previous: PageProps) {
-        if (previous.isOpen && !this.props.isOpen) {
+        if (previous.isOpen === this.props.isOpen) {
+            return;
+        }
+
+        setAppInert(this.props.isOpen);
+
+        if (!this.props.isOpen) {
             this.cancelFocus();
             this.cancelFocus = focusMainContent({ waitForDialogToClose: true });
         }
     }
 
     componentWillUnmount() {
+        setAppInert(false);
         this.cancelFocus();
     }
 

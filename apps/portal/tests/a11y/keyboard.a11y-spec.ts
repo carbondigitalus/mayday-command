@@ -4,6 +4,7 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 
 // NPM Modules
+import AxeBuilder from '@axe-core/webdriverjs';
 import { By, Key, until, WebDriver } from 'selenium-webdriver';
 
 // Shared Modules
@@ -539,6 +540,25 @@ describe('Keyboard and focus (accessibility)', () => {
 
         expect(await driver.findElements(By.css('[role="dialog"]'))).toHaveLength(0);
         expect(await focusedTag()).not.toBe('BODY');
+    });
+
+    it('K8. the app behind the onboarding modal is inert, and axe finds no hidden focusable controls', async () => {
+        await openPage(driver, { account: { hasOrganization: false }, path: '/', ready: By.css('[role="dialog"]') });
+
+        expect(await driver.executeScript<boolean>(`return document.getElementById('__next').inert`)).toBe(true);
+
+        const results = await new AxeBuilder(driver)
+            .withRules(['aria-hidden-focus'])
+            .exclude('nextjs-portal')
+            .analyze();
+
+        expect(results.violations).toEqual([]);
+        expect(results.incomplete).toEqual([]);
+
+        await pressKey(driver, Key.ESCAPE);
+        await driver.sleep(700);
+
+        expect(await driver.executeScript<boolean>(`return document.getElementById('__next').inert`)).toBe(false);
     });
 
     it('K8. a modal opened by a button gives focus back to that button when it closes', async () => {
