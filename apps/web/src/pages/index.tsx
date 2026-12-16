@@ -113,7 +113,7 @@ export default class HomePage extends React.Component {
                                 className='bg-black bg-center bg-cover min-h-96 overflow-hidden relative rounded-lg'
                                 style={{ backgroundImage: `url('/img/content/mayday-command-support-handoff.jpg')` }}
                             >
-                                <div className='absolute bg-linear-to-b from-transparent inset-0 to-black/95 via-transparent' />
+                                <div className='absolute bg-linear-to-b from-transparent inset-0 md:via-transparent to-black/95 via-black/40' />
                                 <div className='absolute bottom-0 left-0 p-8 right-0'>
                                     <div className='flex flex-col'>
                                         <p className='font-bold mb-4 text-white text-sm tracking-widest uppercase'>
