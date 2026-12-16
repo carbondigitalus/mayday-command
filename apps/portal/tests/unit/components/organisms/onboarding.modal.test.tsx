@@ -99,6 +99,27 @@ describe('OnboardingModal', () => {
             await waitFor(() => expect(document.activeElement).toBe(main));
         });
 
+        it('leaves focus on the button the modal gave it back to', async () => {
+            const main = document.createElement('main');
+            const trigger = document.createElement('button');
+            const dialog = document.createElement('div');
+
+            main.id = 'main-content';
+            main.tabIndex = -1;
+            dialog.setAttribute('role', 'dialog');
+            document.body.append(main, trigger, dialog);
+
+            const { rerender } = render(<OnboardingModal {...defaultProps} />);
+
+            rerender(<OnboardingModal {...defaultProps} isOpen={false} />);
+            trigger.focus();
+            dialog.remove();
+
+            await new Promise((resolve) => setTimeout(resolve, 100));
+
+            expect(document.activeElement).toBe(trigger);
+        });
+
         it('leaves focus alone while the modal stays open', () => {
             const main = document.createElement('main');
 
@@ -111,6 +132,50 @@ describe('OnboardingModal', () => {
             rerender(<OnboardingModal {...defaultProps} activeStep={stepByID('organization')} />);
 
             expect(document.activeElement).not.toBe(main);
+        });
+    });
+
+    describe('app root', () => {
+        const isInert = () => document.getElementById('__next')?.hasAttribute('inert');
+
+        beforeEach(() => {
+            document.body.innerHTML = '<div id="__next"></div>';
+        });
+
+        afterEach(() => {
+            document.body.innerHTML = '';
+        });
+
+        it('is inert while the modal is open', () => {
+            render(<OnboardingModal {...defaultProps} />, {
+                container: document.body.appendChild(document.createElement('div'))
+            });
+
+            expect(isInert()).toBe(true);
+        });
+
+        it('is not inert when the modal starts closed', () => {
+            render(<OnboardingModal {...defaultProps} isOpen={false} />);
+
+            expect(isInert()).toBe(false);
+        });
+
+        it('becomes inert when the modal opens and is cleared when it closes', () => {
+            const { rerender } = render(<OnboardingModal {...defaultProps} isOpen={false} />);
+
+            rerender(<OnboardingModal {...defaultProps} />);
+            expect(isInert()).toBe(true);
+
+            rerender(<OnboardingModal {...defaultProps} isOpen={false} />);
+            expect(isInert()).toBe(false);
+        });
+
+        it('is cleared when the modal unmounts while open', () => {
+            const { unmount } = render(<OnboardingModal {...defaultProps} />);
+
+            unmount();
+
+            expect(isInert()).toBe(false);
         });
     });
 

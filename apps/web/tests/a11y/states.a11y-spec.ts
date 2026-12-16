@@ -1,5 +1,5 @@
 // NPM Modules
-import { WebDriver } from 'selenium-webdriver';
+import { By, WebDriver } from 'selenium-webdriver';
 
 // Shared Modules
 import { assertNoHorizontalScroll, scan } from '@mayday-command/a11y-testing';
@@ -24,6 +24,16 @@ describe('Home page states accessibility (browser, production build)', () => {
         driver = await openPage('/', { height: 900, width: 1280 });
         await openProjectMenu(driver);
         await scan(driver, { label: 'home, desktop 1280x900, Project menu open' });
+    });
+
+    it('W16. names the Project menu on the element that has the role', async () => {
+        driver = await openPage('/', { height: 900, width: 1280 });
+        await openProjectMenu(driver);
+
+        const menus = await driver.findElements(By.css('[role="menu"]'));
+
+        expect(menus).toHaveLength(1);
+        expect(await menus[0].getAttribute('aria-label')).toBe('Project');
     });
 
     it('W6. has no violations on the page for an unknown address', async () => {

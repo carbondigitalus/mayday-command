@@ -4,6 +4,7 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 
 // NPM Modules
+import AxeBuilder from '@axe-core/webdriverjs';
 import { By, Key, until, WebDriver } from 'selenium-webdriver';
 
 // Shared Modules
@@ -18,6 +19,7 @@ import {
     resetTickets,
     seedTicket,
     setAdminExists,
+    setDelay,
     type,
     validPassword,
     waitForText
@@ -540,6 +542,54 @@ describe('Keyboard and focus (accessibility)', () => {
         expect(await focusedTag()).not.toBe('BODY');
     });
 
+    it('K8. the app behind the onboarding modal is inert, and axe finds no hidden focusable controls', async () => {
+        await openPage(driver, { account: { hasOrganization: false }, path: '/', ready: By.css('[role="dialog"]') });
+
+        expect(await driver.executeScript<boolean>(`return document.getElementById('__next').inert`)).toBe(true);
+
+        const results = await new AxeBuilder(driver)
+            .withRules(['aria-hidden-focus'])
+            .exclude('nextjs-portal')
+            .analyze();
+
+        expect(results.violations).toEqual([]);
+        expect(results.incomplete).toEqual([]);
+
+        await pressKey(driver, Key.ESCAPE);
+        await driver.sleep(700);
+
+        expect(await driver.executeScript<boolean>(`return document.getElementById('__next').inert`)).toBe(false);
+    });
+
+    it('K8. a modal opened by a button gives focus back to that button when it closes', async () => {
+        await openPage(driver, { path: '/organization', ready: By.css('h1, h2') });
+        await pressButton(driver, 'Add Organization');
+        await driver.wait(until.elementLocated(By.css('[role="dialog"]')), 20 * 1000);
+        await pressKey(driver, Key.ESCAPE);
+        await driver.sleep(1000);
+
+        expect(await driver.findElements(By.css('[role="dialog"]'))).toHaveLength(0);
+        expect(await focusedName()).toBe('Add Organization');
+    });
+
+    it('K8. focus stays inside the onboarding modal when it moves to its next step', async () => {
+        await openPage(driver, { account: { hasOrganization: false }, path: '/', ready: By.css('[role="dialog"]') });
+        await pressButton(driver, 'Create an Organization');
+        await driver.wait(until.elementLocated(By.name('name')), 20 * 1000);
+        await driver.sleep(500);
+
+        expect(await isFocusInside('[role="dialog"]')).toBe(true);
+    });
+
+    it('K8. Escape does not close the onboarding modal while the email is unverified', async () => {
+        await openPage(driver, { account: { isEmailVerified: false }, path: '/', ready: By.css('[role="dialog"]') });
+        await pressKey(driver, Key.ESCAPE);
+        await driver.sleep(700);
+
+        expect(await driver.findElements(By.css('[role="dialog"]'))).toHaveLength(1);
+        expect(await isFocusInside('[role="dialog"]')).toBe(true);
+    });
+
     it('K9. the profile menu opens with Enter and ArrowDown, moves with the arrows, and Escape returns focus', async () => {
         await openPage(driver, { path: '/', ready: dashboard });
         await focus(profileMenu);
@@ -601,32 +651,129 @@ describe('Keyboard and focus (accessibility)', () => {
         expect(await select.getAttribute('aria-expanded')).toBe('false');
     });
 
-    it('K12. the ticket tabs switch with the arrow keys, and each panel is labelled by its tab', async () => {
+    /** The selected tab, and the panel it controls, by what the page says about them. */
+    const readTabPanel = () =>
+        driver.executeScript<{ controlled: boolean; labelledBy: string | null; selected: string; visible: number }>(
+            `const tab = document.querySelector('[role="tab"][aria-selected="true"]');
+            const panel = document.getElementById(tab.getAttribute('aria-controls') || '');
+
+            return {
+                controlled: Boolean(panel) && panel.getAttribute('role') === 'tabpanel',
+                labelledBy: panel ? panel.getAttribute('aria-labelledby') : null,
+                selected: tab.id,
+                visible: document.querySelectorAll('[role="tabpanel"]:not([hidden])').length
+            };`
+        );
+
+    /** The pages that have tabs, the key that moves to the next tab, and the one that moves back. */
+    const tabPages = [
+        {
+            label: 'a ticket',
+            next: Key.ARROW_RIGHT,
+            open: async () => {
+                await openTicket();
+            },
+            previous: Key.ARROW_LEFT
+        },
+        {
+            label: 'a department',
+            next: Key.ARROW_RIGHT,
+            open: () =>
+                openPage(driver, {
+                    path: '/admin/departments/department-1',
+                    ready: By.css('[role="tab"]'),
+                    role: 'platform:admin'
+                }),
+            previous: Key.ARROW_LEFT
+        },
+        {
+            label: 'an organization',
+            next: Key.ARROW_DOWN,
+            open: () =>
+                openPage(driver, {
+                    account: { organizationRole: 'organization:admin' },
+                    path: '/organization/organization-1',
+                    ready: By.css('[role="tab"]')
+                }),
+            previous: Key.ARROW_UP
+        }
+    ];
+
+    it.each(tabPages)(
+        'K12. the tabs on $label switch with the arrow keys, and each panel is labelled by its tab',
+        async ({ next, open, previous }) => {
+            await open();
+
+            const selectedTab = By.css('[role="tab"][aria-selected="true"]');
+
+            await focus(selectedTab);
+
+            const firstTab = await driver.findElement(selectedTab).getText();
+            const first = await readTabPanel();
+
+            expect(first.controlled).toBe(true);
+            expect(first.labelledBy).toBe(first.selected);
+            expect(first.visible).toBe(1);
+
+            await pressKey(driver, next);
+            await driver.sleep(500);
+
+            const second = await readTabPanel();
+
+            expect(await driver.findElement(selectedTab).getText()).not.toBe(firstTab);
+            expect(second.controlled).toBe(true);
+            expect(second.labelledBy).toBe(second.selected);
+            expect(second.selected).not.toBe(first.selected);
+            expect(second.visible).toBe(1);
+
+            await pressKey(driver, previous);
+            await driver.sleep(500);
+
+            expect(await driver.findElement(selectedTab).getText()).toBe(firstTab);
+            expect((await readTabPanel()).selected).toBe(first.selected);
+        }
+    );
+
+    it('K12. a reply being written is still there after switching to Attachments and back', async () => {
         await openTicket();
+        await driver.findElement(By.css('#reply-body')).click();
+        await driver.findElement(By.css('#reply-body')).sendKeys('Half written reply');
+        await openTab(driver, 'Attachments');
+        await openTab(driver, 'Details');
 
-        const selectedTab = By.css('[role="tab"][aria-selected="true"]');
+        expect(await driver.findElement(By.css('#reply-body')).getText()).toContain('Half written reply');
+    });
 
-        await focus(selectedTab);
+    it('K12. the tab is in the address, and a reload on it opens that tab', async () => {
+        await resetTickets();
 
-        const firstTab = await driver.findElement(selectedTab).getText();
+        const ticketID = await seedTicket();
 
-        await pressKey(driver, Key.ARROW_RIGHT);
-        await driver.sleep(500);
+        await openPage(driver, { path: `/ticket/${ticketID}`, ready: By.css('[role="tab"]') });
+        await openTab(driver, 'Attachments');
+        await driver.wait(async () => (await driver.getCurrentUrl()).includes('tab=attachments'), 20 * 1000);
+        await openPage(driver, { path: `/ticket/${ticketID}?tab=attachments`, ready: By.css('[role="tab"]') });
 
-        const secondTab = await driver.findElement(selectedTab).getText();
+        const selected = await driver.findElement(By.css('[role="tab"][aria-selected="true"]')).getText();
+        const panel = await readTabPanel();
 
-        expect(secondTab).not.toBe(firstTab);
+        expect(selected.startsWith('Attachments')).toBe(true);
+        expect(panel.controlled).toBe(true);
+        expect(panel.labelledBy).toBe(panel.selected);
+    });
 
-        await pressKey(driver, Key.ARROW_LEFT);
-        await driver.sleep(500);
+    it('K12. Tab moves from the selected ticket tab into its panel', async () => {
+        await openTicket();
+        await focus(By.css('[role="tab"][aria-selected="true"]'));
+        await pressKey(driver, Key.TAB);
 
-        expect(await driver.findElement(selectedTab).getText()).toBe(firstTab);
+        const inside = await driver.executeScript<boolean>(
+            `const panel = document.querySelector('[role="tabpanel"]:not([hidden])');
 
-        const tabID = await driver.findElement(selectedTab).getAttribute('id');
-        const panels = await driver.findElements(By.css('[role="tabpanel"]:not([hidden])'));
+            return panel.contains(document.activeElement);`
+        );
 
-        expect(panels).toHaveLength(1);
-        expect(await panels[0].getAttribute('aria-labelledby')).toBe(tabID);
+        expect(inside).toBe(true);
     });
 
     it('K13. Tab leaves the reply editor, and its toolbar buttons are named and reachable', async () => {
@@ -703,6 +850,58 @@ describe('Keyboard and focus (accessibility)', () => {
         expect(await driver.getTitle()).not.toBe(titleBefore);
         expect(focusedLink).toBe(false);
         expect(await focusedTag()).not.toBe('BODY');
+    });
+
+    /** Whether the element that has focus is the page's main content. */
+    const isMainFocused = () => driver.executeScript<boolean>('return document.activeElement.id === "main-content"');
+
+    it('K15. after a form sends the visitor to another page, focus is on that page, not on the page behind', async () => {
+        await openPage(driver, { path: '/admin/departments/create', ready: By.name('name'), role: 'platform:admin' });
+        await type(driver, 'name', 'Reception');
+        await type(driver, 'code', 'reception');
+        await pressButton(driver, 'Create Department');
+        await driver.wait(async () => (await driver.getCurrentUrl()).endsWith('/admin/departments'), 20 * 1000);
+        await driver.sleep(1000);
+
+        expect(await isMainFocused()).toBe(true);
+    });
+
+    it('K15. after browser Back, focus is on the page that comes back, not on the body', async () => {
+        await openPage(driver, { path: '/', ready: dashboard });
+        await driver.findElement(By.css('a[href="/ticket"]')).click();
+        await driver.wait(async () => (await driver.getCurrentUrl()).endsWith('/ticket'), 20 * 1000);
+        await driver.sleep(1000);
+        await driver.navigate().back();
+        await driver.wait(async () => !(await driver.getCurrentUrl()).endsWith('/ticket'), 20 * 1000);
+        await driver.sleep(1000);
+
+        expect(await isMainFocused()).toBe(true);
+    });
+
+    it('K15. switching a tab keeps focus on the tab', async () => {
+        await openTicket();
+        await openTab(driver, 'Attachments');
+
+        const focused = await driver.executeScript<{ role: string | null; selected: string | null }>(
+            'return { role: document.activeElement.getAttribute("role"), selected: document.activeElement.getAttribute("aria-selected") };'
+        );
+
+        expect(focused).toEqual({ role: 'tab', selected: 'true' });
+    });
+
+    it('K15. a slow page still ends with focus on its main content', async () => {
+        await openPage(driver, { path: '/', ready: dashboard });
+
+        try {
+            await setDelay(1500);
+            await driver.findElement(By.css('a[href="/ticket"]')).click();
+            await driver.wait(async () => (await driver.getCurrentUrl()).endsWith('/ticket'), 20 * 1000);
+            await driver.sleep(4000);
+
+            expect(await isMainFocused()).toBe(true);
+        } finally {
+            await setDelay();
+        }
     });
 
     it('K16. once the page has loaded, no loading screen is left over the content', async () => {
