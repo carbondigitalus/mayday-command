@@ -15,6 +15,8 @@ interface TextBlock {
     description: string;
     fontSize: number;
     fontWeight: number;
+    /** Which marked element the text belongs to. A field with a placeholder has two pieces of text on one element. */
+    index: number;
 }
 
 /** Where one line of text sits in the window, in pixels. */
@@ -23,6 +25,14 @@ interface TextBox {
     left: number;
     top: number;
     width: number;
+}
+
+/** What measuring the text inside an element found. */
+export interface TextMeasurement {
+    /** The text that has something else drawn over it, such as an open menu, so nobody can read it there. */
+    covered: string[];
+    /** The contrast of the text that can be read. */
+    results: TextContrast[];
 }
 
 /** The contrast measured for one piece of text. */
@@ -40,8 +50,10 @@ export interface TextContrast {
 /** Finds the container and each element inside it that has text of its own and takes up room on the page (text for
  * screen readers only, and text clipped away by a parent that is a pixel or two wide, is skipped), notes its colour
  * and size, marks it so it can be found again, and makes the fill of all text on the page see-through so a screenshot
- * shows only what is behind it. Only the fill is hidden, so anything drawn in the text colour, such as a border,
- * stays. Answers `null` when the container is not on the page. */
+ * shows only what is behind it. The blinking caret of a focused field is hidden too. A text field counts as text: its
+ * typed text, and its placeholder when it is empty. Only the fill is hidden, so anything drawn in the text colour,
+ * such as a border, stays. The scroll position is kept so it can be put back. Answers `null` when the container is
+ * not on the page. */
 const collectScript = `
     const container = document.querySelector(arguments[0]);
 
@@ -49,51 +61,74 @@ const collectScript = `
         return null;
     }
 
+    window.__contrastScroll = { x: window.scrollX, y: window.scrollY };
+
     const found = [];
+    let marked = 0;
 
-    [container, ...container.querySelectorAll('*')].forEach((element) => {
-        const text = Array.from(element.childNodes)
-            .filter((node) => node.nodeType === 3 && node.textContent.trim())
-            .map((node) => node.textContent.trim())
-            .join(' ');
-
-        const box = element.getBoundingClientRect();
-
-        if (!text || box.width <= 1 || box.height <= 1 || getComputedStyle(element).visibility === 'hidden') {
-            return;
-        }
-
+    const isClipped = (element) => {
         for (let parent = element.parentElement; parent; parent = parent.parentElement) {
             const room = parent.getBoundingClientRect();
 
             if (getComputedStyle(parent).overflow !== 'visible' && (room.width <= 2 || room.height <= 2)) {
-                return;
+                return true;
             }
         }
 
+        return false;
+    };
+
+    [container, ...container.querySelectorAll('*')].forEach((element) => {
+        const box = element.getBoundingClientRect();
         const style = getComputedStyle(element);
 
-        element.setAttribute('data-contrast-index', String(found.length));
-        found.push({
-            color: style.color,
-            description: element.tagName.toLowerCase() + ': ' + text.slice(0, 50),
-            fontSize: parseFloat(style.fontSize),
-            fontWeight: Number(style.fontWeight) || 400
-        });
+        if (box.width <= 1 || box.height <= 1 || style.visibility === 'hidden') {
+            return;
+        }
+
+        const isField = element.tagName === 'INPUT' && !['button', 'checkbox', 'file', 'hidden', 'radio', 'submit'].includes(element.type);
+        const text = isField
+            ? ''
+            : Array.from(element.childNodes)
+                  .filter((node) => node.nodeType === 3 && node.textContent.trim())
+                  .map((node) => node.textContent.trim())
+                  .join(' ');
+
+        if ((!text && !isField) || isClipped(element)) {
+            return;
+        }
+
+        const index = marked;
+        const size = { fontSize: parseFloat(style.fontSize), fontWeight: Number(style.fontWeight) || 400 };
+
+        marked += 1;
+        element.setAttribute('data-contrast-index', String(index));
+
+        if (!isField) {
+            found.push({ ...size, color: style.color, description: element.tagName.toLowerCase() + ': ' + text.slice(0, 50), index });
+            return;
+        }
+
+        if (element.value) {
+            found.push({ ...size, color: style.color, description: 'input text: ' + (element.name || element.type), index });
+        } else if (element.placeholder) {
+            found.push({ ...size, color: getComputedStyle(element, '::placeholder').color, description: 'input placeholder: ' + element.placeholder.slice(0, 40), index });
+        }
     });
 
     const hide = document.createElement('style');
 
     hide.id = 'contrast-hide-text';
-    hide.textContent = '* { -webkit-text-fill-color: transparent !important; text-shadow: none !important; }';
+    hide.textContent = '* { caret-color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important; } *::placeholder { -webkit-text-fill-color: transparent !important; }';
     document.head.appendChild(hide);
 
     return found;
 `;
 
 /** Scrolls the marked element to the middle of the window, waits for the page to settle, and answers where each
- * line of its own text is. Only the text is measured, not the element around it, which may have padding or rounded
- * corners that show something else. */
+ * line of its own text is (for a text field, the field). Only the text is measured, not the element around it, which
+ * may have padding or rounded corners that show something else. A line with another element drawn over its middle,
+ * such as an open menu, is left out: nobody can read it there, so it has no contrast to measure. */
 const locateScript = `
     const done = arguments[arguments.length - 1];
     const element = document.querySelector('[data-contrast-index="' + arguments[0] + '"]');
@@ -102,20 +137,39 @@ const locateScript = `
     requestAnimationFrame(() => requestAnimationFrame(() => {
         const boxes = [];
 
-        element.childNodes.forEach((node) => {
-            if (node.nodeType !== 3 || !node.textContent.trim()) {
-                return;
+        const isCovered = (box) => {
+            const x = box.left + box.width / 2;
+            const y = box.top + box.height / 2;
+
+            if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) {
+                return false;
             }
 
-            const range = document.createRange();
+            const top = document.elementFromPoint(x, y);
 
-            range.selectNodeContents(node);
-            Array.from(range.getClientRects()).forEach((box) => {
-                if (box.width > 0 && box.height > 0) {
-                    boxes.push({ height: box.height, left: box.left, top: box.top, width: box.width });
+            return Boolean(top) && !element.contains(top) && !top.contains(element);
+        };
+
+        const add = (box) => {
+            if (box.width > 0 && box.height > 0 && !isCovered(box)) {
+                boxes.push({ height: box.height, left: box.left, top: box.top, width: box.width });
+            }
+        };
+
+        if (element.tagName === 'INPUT') {
+            add(element.getBoundingClientRect());
+        } else {
+            element.childNodes.forEach((node) => {
+                if (node.nodeType !== 3 || !node.textContent.trim()) {
+                    return;
                 }
+
+                const range = document.createRange();
+
+                range.selectNodeContents(node);
+                Array.from(range.getClientRects()).forEach(add);
             });
-        });
+        }
 
         done(boxes);
     }));
@@ -163,7 +217,7 @@ const sampleScript = `
     image.src = 'data:image/png;base64,' + arguments[0];
 `;
 
-/** Puts the page back as it was: text visible, marks removed. */
+/** Puts the page back as it was: text visible, marks removed, scrolled where it was. */
 const restoreScript = `
     const hide = document.getElementById('contrast-hide-text');
 
@@ -172,6 +226,11 @@ const restoreScript = `
     }
 
     document.querySelectorAll('[data-contrast-index]').forEach((element) => element.removeAttribute('data-contrast-index'));
+
+    if (window.__contrastScroll) {
+        window.scrollTo(window.__contrastScroll.x, window.__contrastScroll.y);
+        delete window.__contrastScroll;
+    }
 `;
 
 /** Whether the page answered the collect script with a list of text blocks. */
@@ -189,7 +248,9 @@ function isTextBlocks(value: unknown): value is TextBlock[] {
                 'fontSize' in block &&
                 typeof block.fontSize === 'number' &&
                 'fontWeight' in block &&
-                typeof block.fontWeight === 'number'
+                typeof block.fontWeight === 'number' &&
+                'index' in block &&
+                typeof block.index === 'number'
         )
     );
 }
@@ -237,10 +298,11 @@ export function worstRatio(text: Color, backgrounds: number[]): number {
 
 /** Measures the contrast of every piece of text inside the first element that matches `selector`, against the
  * pixels really drawn behind it: a screenshot taken with all text made see-through, so a photo, a gradient and any
- * layer over them are all counted. Axe can't read those backgrounds. The page is put back as it was afterwards.
+ * layer over them are all counted. Axe can't read those backgrounds. Text with something else drawn over its middle,
+ * such as an open menu, is listed as covered and not measured, since nobody can read it there. The page is put back as it was afterwards.
  * @throws Error when nothing matches the selector, when the page gives an answer this can't read, or when no
  * pixels can be read behind a piece of text (it is outside the window). */
-export async function measureTextContrast(driver: MeasuringDriver, selector: string): Promise<TextContrast[]> {
+export async function measureTextContrast(driver: MeasuringDriver, selector: string): Promise<TextMeasurement> {
     const collected = await driver.executeScript(collectScript, selector);
 
     if (collected === null) {
@@ -251,14 +313,20 @@ export async function measureTextContrast(driver: MeasuringDriver, selector: str
         throw new Error(`The browser did not report the text inside "${selector}".`);
     }
 
+    const covered: string[] = [];
     const results: TextContrast[] = [];
 
     try {
-        for (const [index, block] of collected.entries()) {
-            const boxes = await driver.executeAsyncScript(locateScript, index);
+        for (const block of collected) {
+            const boxes = await driver.executeAsyncScript(locateScript, block.index);
 
             if (!isTextBoxes(boxes)) {
                 throw new Error(`${block.description}: the browser did not report where the text is.`);
+            }
+
+            if (boxes.length === 0) {
+                covered.push(block.description);
+                continue;
             }
 
             const colors = await driver.executeAsyncScript(sampleScript, await driver.takeScreenshot(), boxes);
@@ -279,7 +347,7 @@ export async function measureTextContrast(driver: MeasuringDriver, selector: str
         await driver.executeScript(restoreScript);
     }
 
-    return results;
+    return { covered, results };
 }
 
 /** Describes each piece of text that falls short, one per line, with its ratio, the ratio it needs and its size. */

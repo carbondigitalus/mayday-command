@@ -4,6 +4,7 @@ export * from './focus';
 export * from './keyboard';
 export * from './reflow';
 export * from './report';
+export * from './resolve-contrast';
 export * from './scan';
 export * from './tags';
 export * from './text-over-image';
