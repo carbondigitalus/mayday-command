@@ -211,4 +211,70 @@ describe('Menus and transient states (accessibility)', () => {
 
         expect(sections).toHaveLength(1);
     });
+
+    /** The repeated IDs on the page that aren't HeroUI's known one. HeroUI's `Select` gives its list's `id` to the real
+     * `ul[role="listbox"]` and, through `filterDOMProps`, to the role-less `div` around it, and no
+     * prop of ours stops that. Only that pair is allowed; a repeat of any other ID, or of that ID anywhere else,
+     * is returned. */
+    const unexpectedRepeatedIDs = () =>
+        driver.executeScript<string[]>(
+            `const byID = new Map();
+
+            document.querySelectorAll('[id]').forEach((element) => {
+                byID.set(element.id, [...(byID.get(element.id) || []), element]);
+            });
+
+            const isKnownPair = ([first, second]) => {
+                const list = [first, second].find((element) => element.matches('ul[role="listbox"]'));
+                const wrapper = [first, second].find((element) => element.matches('div:not([role])'));
+
+                return Boolean(list && wrapper && wrapper.contains(list));
+            };
+
+            return [...byID.entries()]
+                .filter(([, elements]) => elements.length > 1 && !(elements.length === 2 && isKnownPair(elements)))
+                .map(([id, elements]) => id + ': ' + elements.map((element) => element.outerHTML.slice(0, 80)).join(' | '));`
+        );
+
+    const openSelects = [
+        {
+            label: 'the first create ticket select',
+            open: async () => {
+                await openPage(driver, { path: '/ticket/create', ready: By.name('subject') });
+                await openMenu(driver, selectButton, listbox);
+            }
+        },
+        {
+            label: 'the second create ticket select',
+            open: async () => {
+                await openPage(driver, { path: '/ticket/create', ready: By.name('subject') });
+                await (await driver.findElements(selectButton))[1].click();
+                await driver.sleep(700);
+            }
+        },
+        {
+            label: 'the account role select',
+            open: async () => {
+                await openPage(driver, {
+                    path: '/admin/accounts/account-9',
+                    ready: selectButton,
+                    role: 'platform:admin'
+                });
+                await openMenu(driver, selectButton, listbox);
+            }
+        },
+        {
+            label: 'the ticket list filter',
+            open: async () => {
+                await openPage(driver, { path: '/ticket', ready: selectButton });
+                await openMenu(driver, selectButton, listbox);
+            }
+        }
+    ];
+
+    it.each(openSelects)('E10. $label, open, repeats no ID beyond the one HeroUI repeats', async ({ open }) => {
+        await open();
+
+        expect(await unexpectedRepeatedIDs()).toEqual([]);
+    });
 });
