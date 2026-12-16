@@ -17,6 +17,8 @@ export interface AccountOptions {
     hasOrganization?: boolean;
     /** True lists a pending invitation for the organization and the account. */
     hasPendingInvitations?: boolean;
+    /** False is an account that has not verified its email, which is held at the verify step. */
+    isEmailVerified?: boolean;
     /** The role the account holds in its organization, `organization:member` if none is named. */
     organizationRole?: string;
 }
