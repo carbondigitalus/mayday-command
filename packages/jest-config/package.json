@@ -6,6 +6,7 @@
     "main": "./dist/index.js",
     "types": "./dist/index.d.ts",
     "scripts": {
+        "audit": "npm audit --audit-level=high --workspace=@mayday-command/jest-config",
         "build": "tsc",
         "typecheck": "tsc --noEmit"
     },

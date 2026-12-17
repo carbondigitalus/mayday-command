@@ -8,15 +8,15 @@ title: Testing
 
 `npm run preflight`, run from the repository root, is the full set of checks. It first compares each app's environment variables with its `.env.example` file and the types in `packages/typescript-config`. It then goes through the workspaces one at a time, with the packages first and the apps that depend on them after, and runs each one's checks in order.
 
-| Order | Workspace      | Checks, in order                                                                                 |
-| ----- | -------------- | ------------------------------------------------------------------------------------------------ |
-| 1     | `jest-config`  | `typecheck`, `build`                                                                             |
-| 2     | `utils`        | `typecheck`, `test:unit`, `build`                                                                |
-| 3     | `a11y-testing` | `typecheck`, `test:unit`, `build`                                                                |
-| 4     | `api`          | `format`, `lint`, `typecheck`, `test:unit`, `test:e2e`, `test:integration`, `build`              |
-| 5     | `portal`       | `format`, `lint`, `typecheck`, `test:unit`, `test:e2e`, `test:integration`, `test:a11y`, `build` |
-| 6     | `web`          | `lint`, `typecheck`, `test:a11y`, `build`                                                        |
-| 7     | `docs`         | `format`, `typecheck`, `build`                                                                   |
+| Order | Workspace      | Checks, in order                                                                                          |
+| ----- | -------------- | --------------------------------------------------------------------------------------------------------- |
+| 1     | `jest-config`  | `audit`, `typecheck`, `build`                                                                             |
+| 2     | `utils`        | `audit`, `typecheck`, `test:unit`, `build`                                                                |
+| 3     | `a11y-testing` | `audit`, `typecheck`, `test:unit`, `build`                                                                |
+| 4     | `api`          | `audit`, `format`, `lint`, `typecheck`, `test:unit`, `test:e2e`, `test:integration`, `build`              |
+| 5     | `portal`       | `audit`, `format`, `lint`, `typecheck`, `test:unit`, `test:e2e`, `test:integration`, `test:a11y`, `build` |
+| 6     | `web`          | `audit`, `lint`, `typecheck`, `test:a11y`, `build`                                                        |
+| 7     | `docs`         | `audit`, `format`, `typecheck`, `build`                                                                   |
 
 It stops at the first failure, and the task name in the output shows where, such as `api:lint`. Formatting rewrites files, so commit anything it changes. The list lives in [`gulpfile.cjs`](https://github.com/carbondigitalus/mayday-command/blob/main/gulpfile.cjs).
 

@@ -65,16 +65,16 @@ npm run preflight
 
 It runs `gulpfile.cjs`, which goes through the workspaces one at a time, packages before the apps that depend on them, and runs each workspace's checks in order through Turborepo:
 
-| Order | Workspace      | Checks, in order                                                                                   |
-| ----- | -------------- | -------------------------------------------------------------------------------------------------- |
-| 0     | root           | `env:check` (compares each app's code, `packages/typescript-config` types and `.env.example` file) |
-| 1     | `jest-config`  | `typecheck`, `build`                                                                               |
-| 2     | `utils`        | `typecheck`, `test:unit`, `build`                                                                  |
-| 3     | `a11y-testing` | `typecheck`, `test:unit`, `build`                                                                  |
-| 4     | `api`          | `format`, `lint`, `typecheck`, `test:unit`, `test:e2e`, `test:integration`, `build`                |
-| 5     | `portal`       | `format`, `lint`, `typecheck`, `test:unit`, `test:e2e`, `test:integration`, `test:a11y`, `build`   |
-| 6     | `web`          | `lint`, `typecheck`, `test:a11y`, `build`                                                          |
-| 7     | `docs`         | `format`, `typecheck`, `build`                                                                     |
+| Order | Workspace      | Checks, in order                                                                                          |
+| ----- | -------------- | --------------------------------------------------------------------------------------------------------- |
+| 0     | root           | `env:check` (compares each app's code, `packages/typescript-config` types and `.env.example` file)        |
+| 1     | `jest-config`  | `audit`, `typecheck`, `build`                                                                             |
+| 2     | `utils`        | `audit`, `typecheck`, `test:unit`, `build`                                                                |
+| 3     | `a11y-testing` | `audit`, `typecheck`, `test:unit`, `build`                                                                |
+| 4     | `api`          | `audit`, `format`, `lint`, `typecheck`, `test:unit`, `test:e2e`, `test:integration`, `build`              |
+| 5     | `portal`       | `audit`, `format`, `lint`, `typecheck`, `test:unit`, `test:e2e`, `test:integration`, `test:a11y`, `build` |
+| 6     | `web`          | `audit`, `lint`, `typecheck`, `test:a11y`, `build`                                                        |
+| 7     | `docs`         | `audit`, `format`, `typecheck`, `build`                                                                   |
 
 `gulpfile.cjs` is the source of truth. When a workspace gains, loses, or renames one of these scripts, or a workspace is added or removed, update the list in `gulpfile.cjs` and this table in the same change.
 

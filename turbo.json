@@ -2,6 +2,9 @@
     "$schema": "https://turborepo.dev/schema.json",
     "globalDependencies": ["**/.env.*", "gulpfile.cjs"],
     "tasks": {
+        "audit": {
+            "cache": false
+        },
         "start:dev": {
             "cache": false,
             "dependsOn": ["^build"],

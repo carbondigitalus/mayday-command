@@ -28,12 +28,12 @@ See [Testing](../development/testing.md) for what each test kind covers.
 
 ## Scripts per app
 
-| App    | Scripts                                                                                                                                                     |
-| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| API    | `start:dev` (watch mode), `start:debug`, `start:prod`, `build`, `docs:generate`, `format`, `lint`, `typecheck`, `test:unit`, `test:e2e`, `test:integration` |
-| Portal | `start:dev` (port 3000), `start:prod`, `build`, `format`, `lint`, `typecheck`, `test:unit`, `test:watch`, `test:e2e`, `test:integration`, `test:a11y`       |
-| Web    | `start:dev` (port 3010), `start:prod`, `build`, `build:staging`, `lint`, `typecheck`, `test:a11y`                                                           |
-| Docs   | `start:dev` (port 3020), `start:prod`, `build`, `clear`, `docusaurus`, `format`, `typecheck`, `write-heading-ids`                                           |
+| App    | Scripts                                                                                                                                                              |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| API    | `audit`, `start:dev` (watch mode), `start:debug`, `start:prod`, `build`, `docs:generate`, `format`, `lint`, `typecheck`, `test:unit`, `test:e2e`, `test:integration` |
+| Portal | `start:dev` (port 3000), `start:prod`, `build`, `format`, `lint`, `typecheck`, `test:unit`, `test:watch`, `test:e2e`, `test:integration`, `test:a11y`                |
+| Web    | `start:dev` (port 3010), `start:prod`, `build`, `build:staging`, `lint`, `typecheck`, `test:a11y`                                                                    |
+| Docs   | `start:dev` (port 3020), `start:prod`, `build`, `clear`, `docusaurus`, `format`, `typecheck`, `write-heading-ids`                                                    |
 
 ## Production build and start
 
@@ -43,15 +43,15 @@ Each app is built with `npm run build:<app>` and started with `npm run start:<ap
 
 `npm run preflight` runs every workspace's checks, one workspace at a time, with packages before the apps that depend on them, stopping at the first failure.
 
-| Order | Workspace      | Checks, in order                                                                                 |
-| ----- | -------------- | ------------------------------------------------------------------------------------------------ |
-| 0     | root           | `env:check`                                                                                      |
-| 1     | `jest-config`  | `typecheck`, `build`                                                                             |
-| 2     | `utils`        | `typecheck`, `test:unit`, `build`                                                                |
-| 3     | `a11y-testing` | `typecheck`, `test:unit`, `build`                                                                |
-| 4     | `api`          | `format`, `lint`, `typecheck`, `test:unit`, `test:e2e`, `test:integration`, `build`              |
-| 5     | `portal`       | `format`, `lint`, `typecheck`, `test:unit`, `test:e2e`, `test:integration`, `test:a11y`, `build` |
-| 6     | `web`          | `lint`, `typecheck`, `test:a11y`, `build`                                                        |
-| 7     | `docs`         | `format`, `typecheck`, `build`                                                                   |
+| Order | Workspace      | Checks, in order                                                                                          |
+| ----- | -------------- | --------------------------------------------------------------------------------------------------------- |
+| 0     | root           | `env:check`                                                                                               |
+| 1     | `jest-config`  | `audit`, `typecheck`, `build`                                                                             |
+| 2     | `utils`        | `audit`, `typecheck`, `test:unit`, `build`                                                                |
+| 3     | `a11y-testing` | `audit`, `typecheck`, `test:unit`, `build`                                                                |
+| 4     | `api`          | `audit`, `format`, `lint`, `typecheck`, `test:unit`, `test:e2e`, `test:integration`, `build`              |
+| 5     | `portal`       | `audit`, `format`, `lint`, `typecheck`, `test:unit`, `test:e2e`, `test:integration`, `test:a11y`, `build` |
+| 6     | `web`          | `audit`, `lint`, `typecheck`, `test:a11y`, `build`                                                        |
+| 7     | `docs`         | `audit`, `format`, `typecheck`, `build`                                                                   |
 
 The source of truth is `gulpfile.cjs`. A check that cannot run, such as a missing script or Docker not running for the integration tests, counts as a failure.

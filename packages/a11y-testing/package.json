@@ -20,6 +20,7 @@
         }
     },
     "scripts": {
+        "audit": "npm audit --audit-level=high --workspace=@mayday-command/a11y-testing",
         "build": "tsc -b -v",
         "test:unit": "jest --coverage --config jest.config.ts",
         "test:watch": "jest --coverage --watch --config jest.config.ts",

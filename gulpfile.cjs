@@ -11,16 +11,29 @@ const ts = require('typescript');
  * depend on them. A workspace only lists the scripts its `package.json` has, so add a script here when you add one
  * there. Packages with no scripts are left out. */
 const workspaces = [
-    { checks: ['typecheck', 'build'], name: 'jest-config' },
-    { checks: ['typecheck', 'test:unit', 'build'], name: 'utils' },
-    { checks: ['typecheck', 'test:unit', 'build'], name: 'a11y-testing' },
-    { checks: ['format', 'lint', 'typecheck', 'test:unit', 'test:e2e', 'test:integration', 'build'], name: 'api' },
+    { checks: ['audit', 'typecheck', 'build'], name: 'jest-config' },
+    { checks: ['audit', 'typecheck', 'test:unit', 'build'], name: 'utils' },
+    { checks: ['audit', 'typecheck', 'test:unit', 'build'], name: 'a11y-testing' },
     {
-        checks: ['format', 'lint', 'typecheck', 'test:unit', 'test:e2e', 'test:integration', 'test:a11y', 'build'],
+        checks: ['audit', 'format', 'lint', 'typecheck', 'test:unit', 'test:e2e', 'test:integration', 'build'],
+        name: 'api'
+    },
+    {
+        checks: [
+            'audit',
+            'format',
+            'lint',
+            'typecheck',
+            'test:unit',
+            'test:e2e',
+            'test:integration',
+            'test:a11y',
+            'build'
+        ],
         name: 'portal'
     },
-    { checks: ['lint', 'typecheck', 'test:a11y', 'build'], name: 'web' },
-    { checks: ['format', 'typecheck', 'build'], name: 'docs' }
+    { checks: ['audit', 'lint', 'typecheck', 'test:a11y', 'build'], name: 'web' },
+    { checks: ['audit', 'format', 'typecheck', 'build'], name: 'docs' }
 ];
 
 /** Fails when one of a Next.js app's prerendered pages carries an executable inline script, which the policy's
