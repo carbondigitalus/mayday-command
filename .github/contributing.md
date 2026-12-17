@@ -55,10 +55,13 @@ npm run start:dev
 
 ### Branches
 
-Branch from `main` and name your branch by the type of change:
+Branch from `main` and name your branch by the issue's type on GitHub (feature, bug or task), a short slug of its title, and the issue number:
 
-- `feature/short-description` for new features and enhancements
-- `fix/short-description` for bug fixes
+- `feature-[short-title]-[issue-number]` for new features and enhancements, such as `feature-ticket-search-42`
+- `bug-[short-title]-[issue-number]` for bug fixes, such as `bug-login-lockout-57`
+- `task-[short-title]-[issue-number]` for other work, such as `task-update-dependencies-63`
+
+The short title is lowercase, with words joined by hyphens.
 
 ### Code Style
 

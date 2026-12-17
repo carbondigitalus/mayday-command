@@ -48,7 +48,7 @@ The apps were copied from another project and are being converted one at a time.
 - **Object keys:** keep keys in config objects in alphabetical order, matching the existing configs.
 - **JSX:** put `id` before `className`.
 - **Commit messages:** short and lowercase, such as `setup web app root files`.
-- **Branches:** `feature-short-description` or `bug-short-description`.
+- **Branches:** `feature-[short-title]-[issue-number]`, `bug-[short-title]-[issue-number]` or `task-[short-title]-[issue-number]`, named for the issue's type on GitHub, with the short title lowercase and hyphenated, such as `feature-ticket-search-42`.
 
 ## Environment Variables
 
