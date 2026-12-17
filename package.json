@@ -38,10 +38,13 @@
     "allowScripts": {
         "@heroui/shared-utils": true,
         "@parcel/watcher": true,
+        "@scarf/scarf": false,
         "@sentry/cli": true,
         "argon2": true,
         "core-js": true,
         "esbuild": true,
+        "fsevents": false,
+        "msgpackr-extract": false,
         "sharp": true,
         "unrs-resolver": true
     },
@@ -50,7 +53,8 @@
             "minimatch": "11.0.12"
         },
         "react": "19.2.9",
-        "react-dom": "19.2.9"
+        "react-dom": "19.2.9",
+        "tinypool": "2.2.0"
     },
     "packageManager": "npm@11.13.0",
     "workspaces": [
