@@ -1,13 +1,36 @@
+/**
+ * The hero is the brand yellow with black text in both themes (13.89 to 1). Its button is the reverse, yellow on
+ * black.
+ */
+
 .hero {
+    --ifm-heading-color: #000;
+
+    background-color: #ffcc00;
+    color: #000;
     padding: 4rem 0;
     position: relative;
     text-align: center;
+}
+
+.heroButton {
+    --ifm-button-background-color: #000;
+    --ifm-button-border-color: #000;
+    --ifm-button-color: #ffcc00;
 }
 
 .buttons {
     align-items: center;
     display: flex;
     justify-content: center;
+}
+
+.features {
+    padding: 3rem 0;
+}
+
+.featureCard {
+    height: 100%;
 }
 
 @media screen and (max-width: 996px) {

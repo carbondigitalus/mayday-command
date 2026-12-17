@@ -42,7 +42,7 @@ const config: Config = {
         ]
     ],
     projectName: 'mayday-command',
-    tagline: 'Open-source help desk software, with documentation for everything it does today.',
+    tagline: 'Open-source help desk software, built by Carbon Digital.',
     themeConfig: {
         footer: {
             copyright: `Copyright &copy; ${new Date().getFullYear()} &middot; Carbon Digital &middot; MIT License.`,
@@ -54,7 +54,8 @@ const config: Config = {
                 {
                     items: [
                         { href: 'https://maydaycommand.com', label: 'Website' },
-                        { href: repositoryURL, label: 'GitHub' }
+                        { href: repositoryURL, label: 'GitHub' },
+                        { href: `${repositoryURL}/blob/main/license.md`, label: 'MIT License' }
                     ],
                     title: 'More'
                 }
@@ -68,18 +69,21 @@ const config: Config = {
             { content: `${siteURL}/`, name: 'og:url' },
             { content: `${siteURL}/img/logo/open-graph-fb-logo.png`, name: 'og:image' },
             { content: 'Mayday Command Docs', name: 'og:site_name' },
-            { content: 'summary_large_image', name: 'twitter:card' }
+            { content: 'Open-source help desk software, built by Carbon Digital.', name: 'og:description' },
+            { content: 'summary_large_image', name: 'twitter:card' },
+            { content: `${siteURL}/img/logo/open-graph-fb-logo.png`, name: 'twitter:image' }
         ],
         navbar: {
             items: [
                 { docId: 'intro', label: 'Docs', position: 'left', type: 'doc' },
+                { href: 'https://maydaycommand.com', label: 'Website', position: 'right' },
                 { href: repositoryURL, label: 'GitHub', position: 'right' }
             ],
             logo: {
-                alt: 'Mayday Command logo',
-                src: 'img/logo/icon-black.png'
-            },
-            title: 'Mayday Command'
+                alt: 'Mayday Command',
+                src: 'img/logo/logo-horizontal-black.png',
+                srcDark: 'img/logo/logo-horizontal-white.png'
+            }
         },
         prism: {
             darkTheme: themes.dracula,
