@@ -30,24 +30,24 @@ Some routes are checked further in the service, such as which tickets a customer
 
 ## Who can call what
 
-| Area                     | Route                                                                                                                                         | Allowed                                         |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| Public                   | Login, register, forgot and reset password, setup, MFA, verification confirm and resend, invitation decline and preview                       | Anyone                                          |
-| Signed in                | Password change, update account, logout, `POST /organization`, `GET /organization`, `GET /asset/:id`, invitation revoke, accept and list mine | Any signed-in account (the service checks more) |
-| Signed in, unverified    | `POST /account`, `POST /account/logout`, `POST /verification/email/request`                                                                   | Allowed before the email is verified            |
-| Own account              | `GET /account`, `POST /account/activate`, `DELETE /account/deactivate`                                                                        | Platform admin, agent                           |
-| Account administration   | `GET /account/admin`, `GET /account/admin/:id`, activate, deactivate, role                                                                    | Platform admin                                  |
-| Departments              | `GET /department`                                                                                                                             | All roles                                       |
-|                          | `GET /department/mine`, `GET /department/:id`                                                                                                 | Platform staff                                  |
-|                          | Create, update, add and remove member                                                                                                         | Platform admin                                  |
-| Tags                     | All five routes                                                                                                                               | Platform admin, agent                           |
-| Message queue            | All six routes                                                                                                                                | Platform admin                                  |
-| Platform invitations     | `POST /invitation`                                                                                                                            | Platform admin                                  |
-| Organization invitations | Create and list, for the named organization                                                                                                   | Organization admin, platform admin, agent       |
-| Organizations            | `GET /organization/:id`                                                                                                                       | All roles, scoped to the organization           |
-|                          | Update, delete, logo, list members, remove member                                                                                             | Organization admin, platform admin, agent       |
-|                          | Change a member's role                                                                                                                        | Organization admin, platform admin              |
-| Tickets                  | All ticket routes                                                                                                                             | All roles, rules enforced in the service        |
+| Area                     | Route                                                                                                                                                        | Allowed                                         |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------- |
+| Public                   | Login, register, forgot and reset password, setup, MFA, verification confirm and resend, invitation preview and decline by token                             | Anyone                                          |
+| Signed in                | Password change, update account, logout, `POST /organization`, `GET /organization`, `GET /asset/:id`, invitation accept, decline by ID, revoke and list mine | Any signed-in account (the service checks more) |
+| Signed in, unverified    | `POST /account`, `POST /account/logout`, `POST /verification/email/request`                                                                                  | Allowed before the email is verified            |
+| Own account              | `GET /account`, `POST /account/activate`, `DELETE /account/deactivate`                                                                                       | Platform admin, agent                           |
+| Account administration   | `GET /account/admin`, `GET /account/admin/:id`, activate, deactivate, role                                                                                   | Platform admin                                  |
+| Departments              | `GET /department`                                                                                                                                            | All roles                                       |
+|                          | `GET /department/mine`, `GET /department/:id`                                                                                                                | Platform staff                                  |
+|                          | Create, update, add and remove member                                                                                                                        | Platform admin                                  |
+| Tags                     | All five routes                                                                                                                                              | Platform admin, agent                           |
+| Message queue            | All six routes                                                                                                                                               | Platform admin                                  |
+| Platform invitations     | `POST /invitation`                                                                                                                                           | Platform admin                                  |
+| Organization invitations | Create and list, for the named organization                                                                                                                  | Organization admin, platform admin, agent       |
+| Organizations            | `GET /organization/:id`                                                                                                                                      | All roles, scoped to the organization           |
+|                          | Update, delete, logo, list members, remove member                                                                                                            | Organization admin, platform admin, agent       |
+|                          | Change a member's role                                                                                                                                       | Organization admin, platform admin              |
+| Tickets                  | All ticket routes                                                                                                                                            | All roles, rules enforced in the service        |
 
 ## Platform admin rules
 

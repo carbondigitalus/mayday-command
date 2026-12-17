@@ -49,3 +49,7 @@ An account must verify its email before it can use most of the API. Until then a
 All three are rate limited strictly (see [Signing in](./signing-in.md#rate-limits)), and a deactivated account is refused.
 
 Confirming queues the welcome email and counts as a fresh two-factor check, so the first login afterwards does not ask for a code.
+
+## Verification records
+
+A verified address is recorded on the account as a record with a type, a provider and a status. Only one of each is used today: type `email`, provider `otp` (a one-time code) and status `verified`. A record exists only once verification succeeds, so an unverified address simply has no record. A `phone` type exists but nothing verifies phone numbers yet.

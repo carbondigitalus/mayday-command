@@ -90,7 +90,7 @@ See [Token types](../accounts/signing-in.md#token-types).
 
 ## The website
 
-`apps/web` is the public website and does not use the API. It reads `NEXT_PUBLIC_SITE_URL` for its canonical address and logs `NEXT_PUBLIC_API_URL` and three storage URLs at start-up. Its `.env.example` also lists `CONTENT_API_KEY`, `CONTENT_API_URL`, `DEPLOY_HOOK`, `REVALIDATE_SECRET`, `NEXT_PUBLIC_SSO_URL`, `NEXT_PUBLIC_STORAGE_FILES` and `NEXT_PUBLIC_STORAGE_UPLOADS`, which nothing in the app reads yet. They are leftovers from the project the apps were copied from and will be removed as the website is converted.
+`apps/web` is the public website and does not use the API. It reads `NEXT_PUBLIC_SITE_URL` for its canonical address and logs `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_STORAGE_URL_FILES`, `NEXT_PUBLIC_STORAGE_URL_UPLOADS` and `NEXT_PUBLIC_STORAGE_URL_WIDGET` at start-up. Its `.env.example` also lists `CONTENT_API_KEY`, `CONTENT_API_URL`, `DEPLOY_HOOK`, `REVALIDATE_SECRET`, `NEXT_PUBLIC_SSO_URL`, `NEXT_PUBLIC_STORAGE_FILES` and `NEXT_PUBLIC_STORAGE_UPLOADS`, which nothing in the app reads yet. They are leftovers from the project the apps were copied from and will be removed as the website is converted.
 
 ## The docs
 

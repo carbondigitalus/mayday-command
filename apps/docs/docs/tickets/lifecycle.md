@@ -68,23 +68,23 @@ A locked ticket cannot be replied to by customers or changed by them. Staff can 
 
 ## Priorities
 
-| Priority   | Notes                            |
-| ---------- | -------------------------------- |
-| **Low**    |                                  |
-| **Normal** | The default when none is chosen. |
-| **High**   |                                  |
-| **Urgent** |                                  |
+| Priority              | Notes                            |
+| --------------------- | -------------------------------- |
+| **Low** (`low`)       |                                  |
+| **Normal** (`normal`) | The default when none is chosen. |
+| **High** (`high`)     |                                  |
+| **Urgent** (`urgent`) |                                  |
 
 ## Types
 
-| Type                | Notes                            |
-| ------------------- | -------------------------------- |
-| **Bug**             |                                  |
-| **Feature request** |                                  |
-| **General**         | The default when none is chosen. |
-| **Incident**        |                                  |
-| **Question**        |                                  |
-| **Work request**    |                                  |
+| Type                                    | Notes                            |
+| --------------------------------------- | -------------------------------- |
+| **Bug** (`bug`)                         |                                  |
+| **Feature request** (`feature-request`) |                                  |
+| **General** (`general`)                 | The default when none is chosen. |
+| **Incident** (`incident`)               |                                  |
+| **Question** (`question`)               |                                  |
+| **Work request** (`work-request`)       |                                  |
 
 ## Channel
 

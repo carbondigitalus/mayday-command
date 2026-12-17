@@ -43,7 +43,7 @@ A session is rejected with **401** when the cookie is missing or invalid, the to
 
 ## Token types
 
-Five kinds of token exist, each signed with its own secret and checked by a type claim: access, email verification, invitation, MFA challenge and password reset. Invitation tokens last as long as the invitation (7 days); the others use their `JWT_TOKEN_*_EXPIRES_IN` variable.
+Five kinds of token exist, each signed with its own secret and checked by a type claim: access (`access-token`), email verification (`email-verify-token`), invitation (`invitation-token`), MFA challenge (`mfa-challenge-token`) and password reset (`password-reset-token`). Invitation tokens last as long as the invitation (7 days); the others use their `JWT_TOKEN_*_EXPIRES_IN` variable.
 
 ## Two-factor sign-in
 
