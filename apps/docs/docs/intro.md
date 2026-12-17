@@ -4,6 +4,29 @@ sidebar_position: 1
 title: Introduction
 ---
 
-Mayday Command is open-source help desk software, built by Carbon Digital and licensed under MIT.
+Mayday Command is open-source help desk software for teams that run their own stack. It is built by Carbon Digital and licensed under MIT.
 
-These docs are being written one section at a time. Each page describes what the software does today. Anything that is only planned is marked as planned.
+A customer sends a Mayday. Your team picks it up, sees the full conversation, and knows who is handling it. When the customer replies, the conversation continues on the same ticket.
+
+:::note Project status
+
+Mayday Command is in early development. Tickets, teams, accounts and email notifications work today. Incoming email, a public intake form, installation instructions and the upgrade workflow are still planned. Pages in these docs mark anything planned as planned.
+
+:::
+
+## Why Mayday Command
+
+Support teams need an inbox they can work out of, a clear owner for every request, and a history they can pick up where someone else left off. Self-hosters need readable source, documented configuration, and upgrades they can review before applying.
+
+Mayday Command is built around that everyday workflow, and your team can run it on its own infrastructure.
+
+## Where to go next
+
+- [What works today](./overview/features.md) lists what the software does now and what is planned.
+- [Architecture](./overview/architecture.md) shows the apps and services and how they fit together.
+- [Glossary](./overview/glossary.md) defines the words these docs use, such as requester, platform staff and lock.
+- [First-run setup](./overview/first-run.md) walks through creating the first admin account.
+- [Local development](./development/local-development.md) gets the apps running on your machine.
+- [Contributing](./development/contributing.md) explains how to propose and submit changes.
+
+Frappe Helpdesk and Intercom are reference points for the agent and customer experience.
