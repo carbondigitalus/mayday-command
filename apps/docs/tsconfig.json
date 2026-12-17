@@ -4,6 +4,6 @@
         "baseUrl": ".",
         "ignoreDeprecations": "5.0"
     },
-    "include": ["src/**/*", "docusaurus.config.ts", "sidebars.ts"],
+    "include": ["src/**/*", "docusaurus.config.ts", "global.d.ts", "sidebars.ts"],
     "exclude": ["node_modules", "build", ".docusaurus"]
 }
