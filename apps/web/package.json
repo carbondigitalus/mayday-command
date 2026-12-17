@@ -4,6 +4,7 @@
     "private": true,
     "type": "module",
     "scripts": {
+        "audit": "npm audit --audit-level=high --workspace=@mayday-command/web",
         "build": "next build",
         "build:staging": "NODE_ENV=production dotenv -e .env.staging -- next build",
         "postbuild": "gulp --gulpfile ../../gulpfile.cjs web:inline-scripts && next-sitemap --config sitemap.config.ts",

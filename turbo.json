@@ -2,6 +2,9 @@
     "$schema": "https://turborepo.dev/schema.json",
     "globalDependencies": ["**/.env.*", "gulpfile.cjs"],
     "tasks": {
+        "audit": {
+            "cache": false
+        },
         "start:dev": {
             "cache": false,
             "dependsOn": ["^build"],
@@ -14,6 +17,11 @@
             "env": ["NODE_ENV", "PORT"],
             "inputs": ["$TURBO_DEFAULT$", ".env.production"],
             "outputs": ["dist/**"]
+        },
+        "@mayday-command/docs#build": {
+            "dependsOn": ["^build"],
+            "env": ["NODE_ENV"],
+            "outputs": ["build/**"]
         },
         "@mayday-command/portal#build": {
             "dependsOn": ["^build"],

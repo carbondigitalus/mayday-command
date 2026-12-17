@@ -6,6 +6,7 @@
     "private": true,
     "license": "UNLICENSED",
     "scripts": {
+        "audit": "npm audit --audit-level=high --workspace=@mayday-command/api",
         "build": "nest build",
         "docs:generate": "nest build && node dist/app.docs.generate.js",
         "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\"",

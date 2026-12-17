@@ -1,0 +1,18 @@
+/**
+ * Global styles for the docs site. Infima uses only the primary colour and its two darker shades (for hover and
+ * pressed states), so those are the only ones set. In the light theme the primary is a dark amber, because the brand
+ * yellow (#ffcc00) on white is only 1.4 to 1, too faint for links. Contrast against each theme's page background:
+ * light 6.25 to 1 (hover 7.57), dark 11.37 to 1.
+ */
+
+:root {
+    --ifm-color-primary: #7a5c00;
+    --ifm-color-primary-dark: #6b5000;
+    --ifm-color-primary-darker: #5e4600;
+}
+
+[data-theme='dark'] {
+    --ifm-color-primary: #ffcc00;
+    --ifm-color-primary-dark: #e6b800;
+    --ifm-color-primary-darker: #cca300;
+}

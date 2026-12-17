@@ -4,6 +4,7 @@
     "private": true,
     "type": "module",
     "scripts": {
+        "audit": "npm audit --audit-level=high --workspace=@mayday-command/portal",
         "build": "next build",
         "postbuild": "gulp --gulpfile ../../gulpfile.cjs portal:inline-scripts",
         "format": "prettier --write \"src/**/*.{ts,tsx}\" \"tests/**/*.{ts,tsx}\"",

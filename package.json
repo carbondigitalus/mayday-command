@@ -6,6 +6,7 @@
     "scripts": {
         "build": "turbo build",
         "build:api": "npx turbo run build --filter=@mayday-command/api",
+        "build:docs": "npx turbo run build --filter=@mayday-command/docs",
         "build:portal": "npx turbo run build --filter=@mayday-command/portal",
         "build:web": "npx turbo run build --filter=@mayday-command/web",
         "build:web:staging": "npx turbo run build:staging --filter=@mayday-command/web",
@@ -16,9 +17,10 @@
         "lint": "turbo lint",
         "preflight": "gulp pre-flight",
         "start:api:prod": "npm run start:prod --workspace=@mayday-command/api",
+        "start:docs:prod": "npm run start:prod --workspace=@mayday-command/docs",
         "start:portal:prod": "npm run start:prod --workspace=@mayday-command/portal",
         "start:web:prod": "npm run start:prod --workspace=@mayday-command/web",
-        "start:dev": "turbo start:dev",
+        "start:dev": "turbo start:dev --filter=!@mayday-command/docs",
         "test:a11y": "turbo test:a11y",
         "test:e2e": "turbo test:e2e --filter=!@mayday-command/web",
         "test:integration": "turbo test:integration --concurrency=1 --filter=!@mayday-command/web",
@@ -28,7 +30,7 @@
     "devDependencies": {
         "gulp": "^5.0.1",
         "prettier": "^3.6.2",
-        "turbo": "2.11.14"
+        "turbo": "2.11.16"
     },
     "dependencies": {
         "next": "16.4.6"
@@ -36,10 +38,13 @@
     "allowScripts": {
         "@heroui/shared-utils": true,
         "@parcel/watcher": true,
+        "@scarf/scarf": false,
         "@sentry/cli": true,
         "argon2": true,
         "core-js": true,
         "esbuild": true,
+        "fsevents": false,
+        "msgpackr-extract": false,
         "sharp": true,
         "unrs-resolver": true
     },
@@ -48,7 +53,11 @@
             "minimatch": "11.0.12"
         },
         "react": "19.2.9",
-        "react-dom": "19.2.9"
+        "react-dom": "19.2.9",
+        "serialize-javascript": "7.1.5",
+        "tinypool": "2.2.0",
+        "uuid": "11.1.1",
+        "websocket-driver": "0.8.3"
     },
     "packageManager": "npm@11.13.0",
     "workspaces": [

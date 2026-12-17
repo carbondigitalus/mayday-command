@@ -9,6 +9,7 @@ Mayday Command is open-source help desk software, built by Carbon Digital and li
 - `apps/api`: NestJS API. Ticket data, permissions, email processing, and provider webhooks.
 - `apps/portal`: Next.js app. Login and registration, the agent workspace, the public intake form, and the customer portal.
 - `apps/web`: Next.js app. The public website at `maydaycommand.com`. It doesn't use the API.
+- `apps/docs`: Docusaurus app. The documentation site. It doesn't use the API.
 - `packages/*`: shared ESLint, Jest, Prettier, and TypeScript configs, plus shared utilities.
 
 The apps were copied from another project and are being converted one at a time. Expect leftover code, URLs, and env vars. Remove or replace them only in the area you've been asked to work on.
@@ -47,7 +48,7 @@ The apps were copied from another project and are being converted one at a time.
 - **Object keys:** keep keys in config objects in alphabetical order, matching the existing configs.
 - **JSX:** put `id` before `className`.
 - **Commit messages:** short and lowercase, such as `setup web app root files`.
-- **Branches:** `feature-short-description` or `bug-short-description`.
+- **Branches:** `feature-[short-title]-[issue-number]`, `bug-[short-title]-[issue-number]` or `task-[short-title]-[issue-number]`, named for the issue's type on GitHub, with the short title lowercase and hyphenated, such as `feature-ticket-search-42`.
 
 ## Environment Variables
 
@@ -64,15 +65,16 @@ npm run preflight
 
 It runs `gulpfile.cjs`, which goes through the workspaces one at a time, packages before the apps that depend on them, and runs each workspace's checks in order through Turborepo:
 
-| Order | Workspace      | Checks, in order                                                                                   |
-| ----- | -------------- | -------------------------------------------------------------------------------------------------- |
-| 0     | root           | `env:check` (compares each app's code, `packages/typescript-config` types and `.env.example` file) |
-| 1     | `jest-config`  | `typecheck`, `build`                                                                               |
-| 2     | `utils`        | `typecheck`, `test:unit`, `build`                                                                  |
-| 3     | `a11y-testing` | `typecheck`, `test:unit`, `build`                                                                  |
-| 4     | `api`          | `format`, `lint`, `typecheck`, `test:unit`, `test:e2e`, `test:integration`, `build`                |
-| 5     | `portal`       | `format`, `lint`, `typecheck`, `test:unit`, `test:e2e`, `test:integration`, `test:a11y`, `build`   |
-| 6     | `web`          | `lint`, `typecheck`, `test:a11y`, `build`                                                          |
+| Order | Workspace      | Checks, in order                                                                                          |
+| ----- | -------------- | --------------------------------------------------------------------------------------------------------- |
+| 0     | root           | `env:check` (compares each app's code, `packages/typescript-config` types and `.env.example` file)        |
+| 1     | `jest-config`  | `audit`, `typecheck`, `build`                                                                             |
+| 2     | `utils`        | `audit`, `typecheck`, `test:unit`, `build`                                                                |
+| 3     | `a11y-testing` | `audit`, `typecheck`, `test:unit`, `build`                                                                |
+| 4     | `api`          | `audit`, `format`, `lint`, `typecheck`, `test:unit`, `test:e2e`, `test:integration`, `build`              |
+| 5     | `portal`       | `audit`, `format`, `lint`, `typecheck`, `test:unit`, `test:e2e`, `test:integration`, `test:a11y`, `build` |
+| 6     | `web`          | `audit`, `lint`, `typecheck`, `test:a11y`, `build`                                                        |
+| 7     | `docs`         | `audit`, `format`, `typecheck`, `build`                                                                   |
 
 `gulpfile.cjs` is the source of truth. When a workspace gains, loses, or renames one of these scripts, or a workspace is added or removed, update the list in `gulpfile.cjs` and this table in the same change.
 

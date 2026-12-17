@@ -42,6 +42,7 @@ Don't run `npm install` inside individual apps or packages.
 | `apps/api`    | NestJS API: ticket data, permissions, email processing, and provider webhooks                 |
 | `apps/portal` | Next.js app: login and registration, agent workspace, public intake form, and customer portal |
 | `apps/web`    | Next.js app: public website                                                                   |
+| `apps/docs`   | Docusaurus app: documentation site                                                            |
 | `packages/*`  | Shared code and tooling (ESLint, Jest, Prettier, and TypeScript configs; shared utilities)    |
 
 ### Run
@@ -54,10 +55,13 @@ npm run start:dev
 
 ### Branches
 
-Branch from `main` and name your branch by the type of change:
+Branch from `main` and name your branch by the issue's type on GitHub (feature, bug or task), a short slug of its title, and the issue number:
 
-- `feature/short-description` for new features and enhancements
-- `fix/short-description` for bug fixes
+- `feature-[short-title]-[issue-number]` for new features and enhancements, such as `feature-ticket-search-42`
+- `bug-[short-title]-[issue-number]` for bug fixes, such as `bug-login-lockout-57`
+- `task-[short-title]-[issue-number]` for other work, such as `task-update-dependencies-63`
+
+The short title is lowercase, with words joined by hyphens.
 
 ### Code Style
 
