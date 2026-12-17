@@ -2,6 +2,7 @@ export * from './browser';
 export * from './contrast';
 export * from './focus';
 export * from './keyboard';
+export * from './known-wrappers';
 export * from './reflow';
 export * from './report';
 export * from './resolve-contrast';

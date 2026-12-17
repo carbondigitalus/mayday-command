@@ -3,6 +3,7 @@ import AxeBuilder from '@axe-core/webdriverjs';
 import { WebDriver } from 'selenium-webdriver';
 
 // Custom Modules
+import { inspectWrappers, settleKnownWrappers } from './known-wrappers';
 import { assertAccessible } from './report';
 import { settleContrast } from './resolve-contrast';
 import { standardTags } from './tags';
@@ -16,12 +17,17 @@ export interface ScanOptions {
 
 /** Runs axe on the page the browser has open, against {@link standardTags}. The Next.js development overlay is left
  * out, since it is not part of the app. Text whose contrast axe can't decide, because of a photo, a gradient or a
- * layer over it, is measured from the pixels really drawn behind it, and only what still can't be settled is printed
- * for a person to review.
+ * layer over it, is measured from the pixels really drawn behind it. HeroUI's known copy of a name or an ID onto a
+ * wrapper `div` is settled too, first, because measuring scrolls the page and that closes an open menu. Only what still can't be settled is printed for a person to review.
  * @throws Error listing every violation, and every piece of text that is too faint to read. */
 export async function scan(driver: WebDriver, { label }: ScanOptions): Promise<void> {
     const found = await new AxeBuilder(driver).withTags(standardTags).exclude('nextjs-portal').analyze();
-    const { failures, results } = await settleContrast(found, (selector) => measureTextContrast(driver, selector));
+    const wrappersSettled = await settleKnownWrappers(found, (selector, html) =>
+        inspectWrappers(driver, selector, html)
+    );
+    const { failures, results } = await settleContrast(wrappersSettled, (selector) =>
+        measureTextContrast(driver, selector)
+    );
     const review = assertAccessible(label, results);
 
     if (failures.length > 0) {

@@ -15,7 +15,7 @@ export interface ContrastResolution {
 
 /** The CSS selector axe gave for a node, when it is one plain selector. Nodes in a frame or a shadow root have a
  * list of selectors, which can't be looked up with one query. */
-function plainSelector(node: NodeResult): string | null {
+export function plainSelector(node: NodeResult): string | null {
     const [first] = node.target;
 
     return node.target.length === 1 && typeof first === 'string' ? first : null;
