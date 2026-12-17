@@ -9,6 +9,7 @@ Mayday Command is open-source help desk software, built by Carbon Digital and li
 - `apps/api`: NestJS API. Ticket data, permissions, email processing, and provider webhooks.
 - `apps/portal`: Next.js app. Login and registration, the agent workspace, the public intake form, and the customer portal.
 - `apps/web`: Next.js app. The public website at `maydaycommand.com`. It doesn't use the API.
+- `apps/docs`: Docusaurus app. The documentation site. It doesn't use the API.
 - `packages/*`: shared ESLint, Jest, Prettier, and TypeScript configs, plus shared utilities.
 
 The apps were copied from another project and are being converted one at a time. Expect leftover code, URLs, and env vars. Remove or replace them only in the area you've been asked to work on.
@@ -73,6 +74,7 @@ It runs `gulpfile.cjs`, which goes through the workspaces one at a time, package
 | 4     | `api`          | `format`, `lint`, `typecheck`, `test:unit`, `test:e2e`, `test:integration`, `build`                |
 | 5     | `portal`       | `format`, `lint`, `typecheck`, `test:unit`, `test:e2e`, `test:integration`, `test:a11y`, `build`   |
 | 6     | `web`          | `lint`, `typecheck`, `test:a11y`, `build`                                                          |
+| 7     | `docs`         | `format`, `typecheck`, `build`                                                                     |
 
 `gulpfile.cjs` is the source of truth. When a workspace gains, loses, or renames one of these scripts, or a workspace is added or removed, update the list in `gulpfile.cjs` and this table in the same change.
 

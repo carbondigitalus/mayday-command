@@ -19,7 +19,8 @@ const workspaces = [
         checks: ['format', 'lint', 'typecheck', 'test:unit', 'test:e2e', 'test:integration', 'test:a11y', 'build'],
         name: 'portal'
     },
-    { checks: ['lint', 'typecheck', 'test:a11y', 'build'], name: 'web' }
+    { checks: ['lint', 'typecheck', 'test:a11y', 'build'], name: 'web' },
+    { checks: ['format', 'typecheck', 'build'], name: 'docs' }
 ];
 
 /** Fails when one of a Next.js app's prerendered pages carries an executable inline script, which the policy's

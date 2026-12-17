@@ -32,11 +32,12 @@ Mayday Command is built around that everyday workflow. Your team can run it on i
 
 Mayday Command is a TypeScript monorepo managed with [Turborepo](https://turbo.build/). The apps share a repository and share TypeScript contracts. Each app has its own build, runtime configuration, and deployment.
 
-| App           | Stack                          | Role                                                                                          |
-| ------------- | ------------------------------ | --------------------------------------------------------------------------------------------- |
-| `apps/api`    | [NestJS](https://nestjs.com/)  | Ticket data, permissions, and email notifications; incoming email and webhooks are planned    |
-| `apps/portal` | [Next.js](https://nextjs.org/) | Login and registration, agent workspace, and customer portal; a public intake form is planned |
-| `apps/web`    | [Next.js](https://nextjs.org/) | Public website                                                                                |
+| App           | Stack                                | Role                                                                                          |
+| ------------- | ------------------------------------ | --------------------------------------------------------------------------------------------- |
+| `apps/api`    | [NestJS](https://nestjs.com/)        | Ticket data, permissions, and email notifications; incoming email and webhooks are planned    |
+| `apps/portal` | [Next.js](https://nextjs.org/)       | Login and registration, agent workspace, and customer portal; a public intake form is planned |
+| `apps/web`    | [Next.js](https://nextjs.org/)       | Public website                                                                                |
+| `apps/docs`   | [Docusaurus](https://docusaurus.io/) | Documentation site                                                                            |
 
 PostgreSQL holds the data, Redis runs the email queue, and S3-compatible storage holds attachments. Shared contracts and workspace tooling live under `packages/`.
 

@@ -42,6 +42,7 @@ Don't run `npm install` inside individual apps or packages.
 | `apps/api`    | NestJS API: ticket data, permissions, email processing, and provider webhooks                 |
 | `apps/portal` | Next.js app: login and registration, agent workspace, public intake form, and customer portal |
 | `apps/web`    | Next.js app: public website                                                                   |
+| `apps/docs`   | Docusaurus app: documentation site                                                            |
 | `packages/*`  | Shared code and tooling (ESLint, Jest, Prettier, and TypeScript configs; shared utilities)    |
 
 ### Run

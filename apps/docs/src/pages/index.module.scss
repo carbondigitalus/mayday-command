@@ -1,0 +1,17 @@
+.hero {
+    padding: 4rem 0;
+    position: relative;
+    text-align: center;
+}
+
+.buttons {
+    align-items: center;
+    display: flex;
+    justify-content: center;
+}
+
+@media screen and (max-width: 996px) {
+    .hero {
+        padding: 2rem;
+    }
+}

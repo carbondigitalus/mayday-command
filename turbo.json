@@ -15,6 +15,11 @@
             "inputs": ["$TURBO_DEFAULT$", ".env.production"],
             "outputs": ["dist/**"]
         },
+        "@mayday-command/docs#build": {
+            "dependsOn": ["^build"],
+            "env": ["NODE_ENV"],
+            "outputs": ["build/**"]
+        },
         "@mayday-command/portal#build": {
             "dependsOn": ["^build"],
             "env": ["NODE_ENV", "PORT", "NEXT_PUBLIC_API_URL", "NEXT_PUBLIC_PORTAL_URL", "NEXT_PUBLIC_STORAGE_URL"],
