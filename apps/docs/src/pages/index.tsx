@@ -12,6 +12,7 @@ import styles from './index.module.scss';
 interface Feature {
     description: string;
     title: string;
+    to?: string;
 }
 
 /** What the home page highlights. Each card gets a link to its section when that section is written. */
@@ -19,7 +20,8 @@ const features: Feature[] = [
     {
         description:
             'Statuses, priorities and types, assignment to departments and people, tags, internal notes and attachments. Resolved and pending tickets close on their own, and closed ones lock.',
-        title: 'Tickets'
+        title: 'Tickets',
+        to: '/docs/tickets/lifecycle'
     },
     {
         description:
@@ -62,11 +64,11 @@ function HomepageFeatures(): React.JSX.Element {
         <section id='home-features' className={styles.features}>
             <div className='container'>
                 <div className='row'>
-                    {features.map(({ description, title }) => (
+                    {features.map(({ description, title, to }) => (
                         <div key={title} className='col col--3 margin-bottom--lg'>
                             <div className={clsx('card', styles.featureCard)}>
                                 <div className='card__header'>
-                                    <h2>{title}</h2>
+                                    <h2>{to ? <Link to={to}>{title}</Link> : title}</h2>
                                 </div>
                                 <div className='card__body'>
                                     <p>{description}</p>

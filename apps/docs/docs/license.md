@@ -1,6 +1,6 @@
 ---
 id: license
-sidebar_position: 5
+sidebar_position: 11
 title: License
 ---
 
