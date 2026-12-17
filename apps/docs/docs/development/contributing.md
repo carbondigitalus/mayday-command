@@ -19,6 +19,15 @@ Search existing issues, open and closed, before opening a new one.
 
 See [Local development](./local-development.md) for prerequisites, install and running the apps.
 
+## Branches
+
+Branch from `main`, and name the branch for the type of change, a short slug of its title, and the issue number:
+
+- `feature-[short-title]-[issue-number]` for new features and enhancements, such as `feature-ticket-search-42`.
+- `bug-[short-title]-[issue-number]` for bug fixes, such as `bug-login-lockout-57`.
+
+The short title is lowercase, with words joined by hyphens.
+
 ## Code style
 
 Formatting and linting use the shared configurations in `packages/prettier-config` and `packages/eslint-config`. Fix lint errors instead of suppressing them.
