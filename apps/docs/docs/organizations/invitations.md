@@ -18,7 +18,7 @@ The body is `invitedEmail` and `role`. The email is stored in lowercase. A role 
 ## Creating
 
 - An invitation lasts **7 days**. Its status is one of `pending`, `accepted`, `declined`, `expired` or `revoked`.
-- Creating one queues the invitation email. The token goes only in that email, never in the API response.
+- Creating one queues the [invitation email](../email/notifications.md). The token goes only in that email, never in the API response.
 - Inviting the same email to the same organization (or the same platform scope) again **revokes** the earlier pending invitation first, so sending again works as a resend.
 - It is refused with 409 when it would do nothing: the person is already a member ("That person is already a member of this organization."), or, for a platform invitation, the account already has a platform role ("That account already has a role. Change it from the account admin tools instead.").
 - A missing organization answers 404, and a deactivated one 403.

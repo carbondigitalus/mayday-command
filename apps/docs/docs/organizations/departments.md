@@ -14,7 +14,7 @@ A department is a team of platform staff that tickets are assigned to, such as B
 | `code`     | Short label, unique. Lowercase letters and digits in words joined by single hyphens, such as `it-support`. |
 | `isActive` | New departments are active.                                                                                |
 
-A duplicate code answers 409. The code is meant for email subject triggers such as `[dept:buildings]`. Email tickets are not built yet, so nothing reads it today.
+A duplicate code answers 409. The code is meant for email subject triggers such as `[dept:buildings]`. Email tickets are not built yet (see [what is not built](../email/notifications.md#not-built-yet)), so nothing reads it today.
 
 ## Never deleted
 
