@@ -45,7 +45,7 @@ describe('Home page accessibility (browser, production build)', () => {
         const shortfalls: string[] = [];
 
         for (const selector of photoSections) {
-            const results = await measureTextContrast(driver, selector);
+            const { results } = await measureTextContrast(driver, selector);
 
             expect(results.length).toBeGreaterThan(0);
             shortfalls.push(...describeShortfalls(selector, results));

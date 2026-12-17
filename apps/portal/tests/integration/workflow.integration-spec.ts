@@ -72,7 +72,7 @@ describe('Organizations and tickets against the real API (browser)', () => {
         );
 
         await driver.get(`${portalURL}/organization`);
-        await (await waitFor(driver, By.xpath('//a[.//h3[normalize-space(.)="Acme"]]'))).click();
+        await (await waitFor(driver, By.xpath('//a[.//h2[normalize-space(.)="Acme"]]'))).click();
         await (await waitFor(driver, By.xpath('//*[@role="tab"][normalize-space(.)="Members"]'))).click();
 
         await type(driver, 'invitedEmail', invitee);
@@ -112,7 +112,7 @@ describe('Organizations and tickets against the real API (browser)', () => {
         await waitForText(driver, 'Account Email:');
 
         await driver.get(`${portalURL}/organization`);
-        await waitFor(driver, By.xpath('//a[.//h3[normalize-space(.)="Acme"]]'));
+        await waitFor(driver, By.xpath('//a[.//h2[normalize-space(.)="Acme"]]'));
     });
 
     it('P6. lets a customer open a ticket with a file, download it, and get a receipt', async () => {

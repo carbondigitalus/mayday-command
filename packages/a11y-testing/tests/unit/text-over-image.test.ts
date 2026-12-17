@@ -48,7 +48,8 @@ function driverWith(texts: FakeText[], overrides: Partial<MeasuringDriver> = {})
                       color: text.color,
                       description: `p: text ${index}`,
                       fontSize: text.fontSize,
-                      fontWeight: text.fontWeight
+                      fontWeight: text.fontWeight,
+                      index
                   }));
         },
         takeScreenshot: async () => 'png',
@@ -95,7 +96,7 @@ describe('measureTextContrast', () => {
             { color: 'rgb(255, 255, 255)', colors: [packedGrey], fontSize: 16, fontWeight: 400 },
             { color: 'rgb(255, 204, 0)', colors: [packedGrey, packedWhite], fontSize: 48, fontWeight: 700 }
         ]);
-        const results = await measureTextContrast(driver, '#hero');
+        const { results } = await measureTextContrast(driver, '#hero');
 
         expect(results.map((result) => result.description)).toEqual(['p: text 0', 'p: text 1']);
         expect(results[0].ratio).toBeCloseTo(8.45, 2);
@@ -104,6 +105,31 @@ describe('measureTextContrast', () => {
         expect(results[1].required).toBe(3);
         expect(locatedCount()).toBe(2);
         expect(scripts[scripts.length - 1]).toContain('remove()');
+    });
+
+    it('leaves out text that is covered, since nobody can read it there', async () => {
+        const { driver, scripts } = driverWith([
+            { color: '#fff', colors: [packedBlack], fontSize: 16, fontWeight: 400 },
+            { color: '#fff', colors: [packedBlack], fontSize: 16, fontWeight: 400 }
+        ]);
+        let located = 0;
+        const covering: MeasuringDriver = {
+            ...driver,
+            executeAsyncScript: async (script, ...args) => {
+                if (script.includes('scrollIntoView')) {
+                    located += 1;
+
+                    return located === 1 ? [] : [{ height: 10, left: 0, top: 0, width: 100 }];
+                }
+
+                return driver.executeAsyncScript(script, ...args);
+            }
+        };
+        const { covered, results } = await measureTextContrast(covering, '#hero');
+
+        expect(results.map((result) => result.description)).toEqual(['p: text 1']);
+        expect(covered).toEqual(['p: text 0']);
+        expect(scripts.length).toBeGreaterThan(0);
     });
 
     it('fails when nothing matches the selector', async () => {
@@ -133,7 +159,7 @@ describe('measureTextContrast', () => {
                     return undefined;
                 }
 
-                return [{ color: '#fff', description: 'p: text', fontSize: 16, fontWeight: 400 }];
+                return [{ color: '#fff', description: 'p: text', fontSize: 16, fontWeight: 400, index: 0 }];
             }
         });
 
