@@ -30,7 +30,7 @@
     "devDependencies": {
         "gulp": "^5.0.1",
         "prettier": "^3.6.2",
-        "turbo": "2.11.14"
+        "turbo": "2.11.16"
     },
     "dependencies": {
         "next": "16.4.6"
