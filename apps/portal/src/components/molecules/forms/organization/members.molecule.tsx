@@ -230,7 +230,7 @@ export default class OrganizationMembersForm extends React.Component<PageProps, 
 
                 {!this.props.isReadOnly && (
                     <>
-                        <h3 className='font-bold mb-3 text-greenDarkest text-lg'>Invite Member</h3>
+                        <h3 className='font-bold mb-3 text-black text-lg'>Invite Member</h3>
 
                         {this.state.isInvitationError && (
                             <Alert
@@ -269,7 +269,7 @@ export default class OrganizationMembersForm extends React.Component<PageProps, 
                             <Input
                                 isRequired
                                 classNames={{
-                                    label: 'font-bold text-greenDarkest! text-md',
+                                    label: 'font-bold text-black! text-md',
                                     inputWrapper: ['pl-6! py-6!']
                                 }}
                                 {...fieldErrorProps(this.state.fieldErrors, 'invitedEmail')}
@@ -282,7 +282,7 @@ export default class OrganizationMembersForm extends React.Component<PageProps, 
                             <Select
                                 isRequired
                                 classNames={{
-                                    label: 'font-bold text-greenDarkest! text-md'
+                                    label: 'font-bold text-black! text-md'
                                 }}
                                 {...fieldErrorProps(this.state.fieldErrors, 'role')}
                                 label='Role'
@@ -296,7 +296,7 @@ export default class OrganizationMembersForm extends React.Component<PageProps, 
                                 ))}
                             </Select>
                             <Button
-                                className='bg-greenDarkest font-bold p-6 text-sandLight text-lg uppercase'
+                                className='bg-black font-bold p-6 text-white text-lg uppercase'
                                 isLoading={this.state.isInviting}
                                 type='submit'
                             >
@@ -306,7 +306,7 @@ export default class OrganizationMembersForm extends React.Component<PageProps, 
                     </>
                 )}
 
-                <h3 className='font-bold mb-3 text-greenDarkest text-lg'>Members</h3>
+                <h3 className='font-bold mb-3 text-black text-lg'>Members</h3>
 
                 {this.state.isLoading && <p>Loading members...</p>}
 
@@ -320,7 +320,7 @@ export default class OrganizationMembersForm extends React.Component<PageProps, 
                                 className='bg-gray-50 border border-gray-200 rounded-lg flex gap-4 items-center justify-between p-4'
                             >
                                 <div className='min-w-0 wrap-break-word'>
-                                    <p className='font-bold text-greenDarkest'>
+                                    <p className='font-bold text-black'>
                                         {member.firstName} {member.lastName}
                                     </p>
                                     <p className='text-gray-600 text-sm'>{member.email}</p>
@@ -355,7 +355,7 @@ export default class OrganizationMembersForm extends React.Component<PageProps, 
                     </div>
                 )}
 
-                <h3 className='font-bold mb-3 text-greenDarkest text-lg'>Pending Invitations</h3>
+                <h3 className='font-bold mb-3 text-black text-lg'>Pending Invitations</h3>
 
                 {this.state.isLoadingInvitations && <p>Loading pending invitations...</p>}
 
@@ -371,7 +371,7 @@ export default class OrganizationMembersForm extends React.Component<PageProps, 
                                 className='bg-gray-50 border border-gray-200 rounded-lg flex gap-4 items-center justify-between p-4'
                             >
                                 <div className='min-w-0 wrap-break-word'>
-                                    <p className='font-bold text-greenDarkest'>{invitation.invitedEmail}</p>
+                                    <p className='font-bold text-black'>{invitation.invitedEmail}</p>
                                     <p className='text-gray-600 text-sm'>
                                         {invitation.role ? accountRoleDetails[invitation.role].label : ''}
                                     </p>

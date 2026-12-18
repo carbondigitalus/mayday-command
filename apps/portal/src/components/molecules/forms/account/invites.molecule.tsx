@@ -125,7 +125,7 @@ export default class AccountInvitesForm extends React.Component<Record<string, n
                     <div className='flex flex-col gap-4'>
                         {this.state.invitationList.map((invitation) => (
                             <div key={invitation.id} className='bg-gray-50 border border-gray-200 rounded-lg p-4'>
-                                <p className='font-bold text-greenDarkest'>
+                                <p className='font-bold text-black'>
                                     {invitation.organization?.name ?? 'Platform-wide'}
                                 </p>
                                 <p className='text-gray-600 text-sm'>
@@ -141,7 +141,7 @@ export default class AccountInvitesForm extends React.Component<Record<string, n
                                 )}
                                 <div className='flex gap-3 mt-3'>
                                     <Button
-                                        className='bg-greenDarkest font-bold text-sandLight uppercase'
+                                        className='bg-black font-bold text-white uppercase'
                                         isLoading={this.state.respondingInvitationID === invitation.id}
                                         onPress={() => this.handleAccept(invitation.id as string)}
                                     >

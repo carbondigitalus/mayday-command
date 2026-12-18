@@ -63,7 +63,7 @@ export default class MemberRoleButton extends React.Component<ButtonProps, Butto
     render() {
         return (
             <Button
-                className='bg-greenDarkest font-bold shrink-0 text-sandLight uppercase'
+                className='bg-black font-bold shrink-0 text-white uppercase'
                 isLoading={this.state.isSaving}
                 onPress={this.handleClick}
             >

@@ -254,7 +254,7 @@ export default class PortalTemplate extends React.Component<PageProps, PageState
                     {this.documentTitleTag}
                     <SkipLink />
                     <Navbar
-                        className='bg-sandLight'
+                        className='bg-white'
                         classNames={{
                             wrapper:
                                 'gap-x-2 gap-y-1 grid grid-cols-[auto_minmax(0,1fr)_auto] lg:flex lg:px-6 px-3 py-2'
@@ -286,10 +286,10 @@ export default class PortalTemplate extends React.Component<PageProps, PageState
                         </NavbarBrand>
                         <NavbarContent
                             as='div'
-                            className='bg-sandLight col-span-2 lg:col-span-1 lg:order-none min-w-0 order-4'
+                            className='bg-white col-span-2 lg:col-span-1 lg:order-none min-w-0 order-4'
                             justify='center'
                         >
-                            <h1 className='font-bold lg:p-3 lg:text-2xl p-1 text-greenDarkest text-xl'>
+                            <h1 className='font-bold lg:p-3 lg:text-2xl p-1 text-black text-xl'>
                                 {this.props.pageTitle}
                             </h1>
                         </NavbarContent>
@@ -303,7 +303,7 @@ export default class PortalTemplate extends React.Component<PageProps, PageState
                                 <Dropdown dialogProps={{ 'aria-label': 'Organization' }} placement='bottom-end'>
                                     <DropdownTrigger>
                                         <button
-                                            className='bg-greenDarkest cursor-pointer flex font-bold gap-2 items-center lg:mr-4 lg:order-none max-w-40 lg:max-w-none order-5 px-4 py-2 rounded-lg text-sandLight'
+                                            className='bg-black cursor-pointer flex font-bold gap-2 items-center lg:mr-4 lg:order-none max-w-40 lg:max-w-none order-5 px-4 py-2 rounded-lg text-white'
                                             type='button'
                                         >
                                             <span className='truncate'>
@@ -325,7 +325,7 @@ export default class PortalTemplate extends React.Component<PageProps, PageState
                                 </Dropdown>
                             )}
                             <Dropdown
-                                className='bg-greenDarkest'
+                                className='bg-black'
                                 dialogProps={{ 'aria-label': 'Profile' }}
                                 placement='bottom-end'
                             >
@@ -343,23 +343,23 @@ export default class PortalTemplate extends React.Component<PageProps, PageState
                                 </DropdownTrigger>
                                 <DropdownMenu aria-label='Profile Actions' variant='flat'>
                                     <DropdownItem key='profile' className='h-14 gap-2'>
-                                        <p className='font-semibold text-sandLight'>{`${this.state.account.firstName} ${this.state.account.lastName}`}</p>
+                                        <p className='font-semibold text-white'>{`${this.state.account.firstName} ${this.state.account.lastName}`}</p>
                                     </DropdownItem>
                                     <DropdownItem key='account'>
-                                        <Link className='dropdown-item text-sandLight' href='/account'>
+                                        <Link className='dropdown-item text-white' href='/account'>
                                             My Account
                                         </Link>
                                     </DropdownItem>
                                     {hasRole(this.state.account, AccountRole.PlatformAdmin) ? (
                                         <DropdownItem key='admin'>
-                                            <Link className='dropdown-item text-sandLight' href='/admin'>
+                                            <Link className='dropdown-item text-white' href='/admin'>
                                                 Admin Settings
                                             </Link>
                                         </DropdownItem>
                                     ) : null}
                                     <DropdownItem
                                         key='logout'
-                                        className='text-sandLight'
+                                        className='text-white'
                                         color='danger'
                                         onPress={this.handleClickLogout}
                                     >

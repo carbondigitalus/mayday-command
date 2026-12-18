@@ -18,7 +18,7 @@ export default class ContentArchiveTemplate extends React.Component<PageProps> {
     render() {
         return (
             <PortalTemplate pageTitle={this.props.pageTitle}>
-                <div className='grow p-3 mx-auto bg-sandLight' style={{ marginTop: '50px', maxWidth: '80%' }}>
+                <div className='grow p-3 mx-auto bg-white' style={{ marginTop: '50px', maxWidth: '80%' }}>
                     <div style={{ height: '64px' }} />
                     <div
                         className='bg-white rounded-lg'
@@ -32,9 +32,8 @@ export default class ContentArchiveTemplate extends React.Component<PageProps> {
                         <div className='grid grid-cols-12 gap-4'>
                             <div className='col-span-4'>
                                 <h3
-                                    className='text-left font-medium'
+                                    className='font-medium text-black text-left'
                                     style={{
-                                        color: '#36421b',
                                         fontSize: '2.5em'
                                     }}
                                 >
@@ -44,7 +43,7 @@ export default class ContentArchiveTemplate extends React.Component<PageProps> {
                             <div className='col-span-8 flex flex-row justify-end'>
                                 <Button
                                     id='create-content'
-                                    className='form_btn vdb-button-dark'
+                                    className='bg-black font-bold text-white'
                                     as='a'
                                     href={`/${this.props.pageTitle.toLowerCase()}/create`}
                                 >

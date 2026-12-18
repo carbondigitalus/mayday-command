@@ -4,16 +4,6 @@
 /* The brand's colors and fonts: packages/branding-config. Black and white come from Tailwind. */
 @import '@mayday-command/branding-config/theme.css';
 
-@theme {
-    /* Temporary aliases for the old VeteranDB color names, mapped to the brand colors so pages not yet converted
-       show the new palette. Remove each one once no class uses it: text-greenDarkest becomes text-black,
-       text-sandLight becomes text-white, and so on. */
-    --color-greenDark: #ffcc00;
-    --color-greenDarkest: #000000;
-    --color-greenLightest: color-mix(in srgb, #ffcc00 20%, #ffffff);
-    --color-sandLight: #ffffff;
-}
-
 /*--- Page Spacing ---*/
 /* The space around a page's content: small on a phone, wide from the lg width up, where the menu sits beside it. */
 @utility page-gutter {

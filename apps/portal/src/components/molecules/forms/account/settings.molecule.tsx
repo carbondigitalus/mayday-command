@@ -10,7 +10,7 @@ export default class AccountSettingsForm extends React.Component {
                     <Input
                         isDisabled
                         classNames={{
-                            label: 'font-bold text-greenDarkest! text-md',
+                            label: 'font-bold text-black! text-md',
                             inputWrapper: ['pl-6! py-6!']
                         }}
                         defaultValue='Eastern Standard Time (EST)'
@@ -22,7 +22,7 @@ export default class AccountSettingsForm extends React.Component {
                     <Input
                         isDisabled
                         classNames={{
-                            label: 'font-bold text-greenDarkest! text-md',
+                            label: 'font-bold text-black! text-md',
                             inputWrapper: ['pl-6! py-6!']
                         }}
                         defaultValue='English'

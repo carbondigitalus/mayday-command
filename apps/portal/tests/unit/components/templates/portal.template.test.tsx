@@ -501,7 +501,7 @@ describe('PortalTemplate', () => {
             });
 
             const selector = screen.getByRole('button', { name: 'Acme Org' });
-            expect(selector).toHaveClass('bg-greenDarkest', 'text-sandLight', 'rounded-lg', 'lg:mr-4');
+            expect(selector).toHaveClass('bg-black', 'text-white', 'rounded-lg', 'lg:mr-4');
         });
 
         it('hides the organization selector when the account has no organization access', async () => {

@@ -23,11 +23,11 @@ export default class OrganizationArchivePage extends React.Component {
         return (
             <PortalTemplate pageTitle='Organizations'>
                 <div className='flex flex-wrap justify-between lg:w-3/4'>
-                    <h1 className='font-bold lg:m-10 m-4 text-3xl text-greenDarkest'>Organizations</h1>
+                    <h1 className='font-bold lg:m-10 m-4 text-3xl text-black'>Organizations</h1>
                     <OrganizationContext.Consumer>
                         {({ openCreateOrganizationModal }) => (
                             <Button
-                                className='bg-greenDarkest font-bold lg:m-10 m-4 p-6 text-lg uppercase text-sandLight'
+                                className='bg-black font-bold lg:m-10 m-4 p-6 text-lg uppercase text-white'
                                 onPress={openCreateOrganizationModal}
                             >
                                 Add Organization
@@ -44,7 +44,7 @@ export default class OrganizationArchivePage extends React.Component {
                                     href={`/organization/${item.id}`}
                                     key={`organization-${item.id}`}
                                 >
-                                    <Card className='bg-greenDarkest min-h-40 justify-center m-3 py-4'>
+                                    <Card className='bg-black min-h-40 justify-center m-3 py-4'>
                                         <CardBody className='gap-3 items-center py-2'>
                                             <img
                                                 alt={`${item.name} Logo`}
@@ -52,9 +52,7 @@ export default class OrganizationArchivePage extends React.Component {
                                                 loading='lazy'
                                                 src={getOrganizationLogoURL(item)}
                                             />
-                                            <h2 className='font-bold text-center text-sandLight text-xl'>
-                                                {item.name}
-                                            </h2>
+                                            <h2 className='font-bold text-center text-white text-xl'>{item.name}</h2>
                                         </CardBody>
                                     </Card>
                                 </Link>

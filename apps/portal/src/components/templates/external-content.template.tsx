@@ -17,7 +17,7 @@ export default class ExternalContentTemplate extends React.Component<PageProps> 
     render() {
         return (
             <PortalTemplate pageTitle={this.props.pageTitle}>
-                <div className='grow p-3 mx-auto bg-sandLight' style={{ marginTop: '50px', maxWidth: '80%' }}>
+                <div className='grow p-3 mx-auto bg-white' style={{ marginTop: '50px', maxWidth: '80%' }}>
                     <div style={{ height: '64px' }} />
                     <div
                         className='bg-white rounded-lg'
@@ -31,9 +31,8 @@ export default class ExternalContentTemplate extends React.Component<PageProps> 
                         <div className='grid grid-cols-12 gap-4'>
                             <div className='col-span-4'>
                                 <h3
-                                    className='text-left font-medium'
+                                    className='font-medium text-black text-left'
                                     style={{
-                                        color: '#36421b',
                                         fontSize: '2.5em'
                                     }}
                                 >

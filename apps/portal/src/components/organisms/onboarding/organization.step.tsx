@@ -62,7 +62,7 @@ export default class OrganizationStep extends React.Component<OnboardingStepProp
             return (
                 <>
                     <ModalHeader>
-                        <h3 className='font-bold text-2xl text-greenDarkest'>Create Organization</h3>
+                        <h3 className='font-bold text-2xl text-black'>Create Organization</h3>
                     </ModalHeader>
                     <ModalBody className='pb-8'>
                         <OrganizationCreateForm
@@ -78,7 +78,7 @@ export default class OrganizationStep extends React.Component<OnboardingStepProp
         return (
             <>
                 <ModalHeader>
-                    <h3 className='font-bold text-2xl text-greenDarkest'>Organizations Required</h3>
+                    <h3 className='font-bold text-2xl text-black'>Organizations Required</h3>
                 </ModalHeader>
                 <ModalBody className='pb-8'>
                     <p className='mb-6'>
@@ -87,7 +87,7 @@ export default class OrganizationStep extends React.Component<OnboardingStepProp
                     </p>
                     <div className='flex flex-col gap-4'>
                         <Button
-                            className='bg-greenDarkest font-bold p-6 text-lg text-sandLight uppercase'
+                            className='bg-black font-bold p-6 text-lg text-white uppercase'
                             onPress={this.handleCreateClick}
                         >
                             Create an Organization

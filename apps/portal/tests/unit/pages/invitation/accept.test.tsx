@@ -43,7 +43,7 @@ jest.mock('@heroui/react', () => ({
 }));
 
 const invitationPreview = {
-    invitedEmail: 'jane@veterandb.com',
+    invitedEmail: 'jane@example.com',
     inviterFirstName: 'John',
     inviterLastName: 'Doe',
     organizationName: 'Acme Org',
@@ -53,7 +53,7 @@ const invitationPreview = {
 describe('InvitationAcceptPage', () => {
     beforeEach(() => {
         jest.clearAllMocks();
-        process.env.NEXT_PUBLIC_API_URL = 'https://api.veterandb.com';
+        process.env.NEXT_PUBLIC_API_URL = 'https://api.example.com';
     });
 
     describe('render', () => {
@@ -88,7 +88,7 @@ describe('InvitationAcceptPage', () => {
             expect(mockedAxios).toHaveBeenCalledWith(
                 expect.objectContaining({
                     method: 'post',
-                    url: 'https://api.veterandb.com/invitation/preview',
+                    url: 'https://api.example.com/invitation/preview',
                     data: { invitationToken: 'signed-token' }
                 })
             );
@@ -154,7 +154,7 @@ describe('InvitationAcceptPage', () => {
             });
 
             expect(redirectURLSpy).toHaveReturnedWith(
-                '/register?invitationToken=signed-token&email=jane%40veterandb.com'
+                '/register?invitationToken=signed-token&email=jane%40example.com'
             );
 
             redirectURLSpy.mockRestore();
@@ -180,7 +180,7 @@ describe('InvitationAcceptPage', () => {
             expect(mockedAxios).toHaveBeenCalledWith(
                 expect.objectContaining({
                     method: 'post',
-                    url: 'https://api.veterandb.com/invitation/decline',
+                    url: 'https://api.example.com/invitation/decline',
                     data: { invitationToken: 'signed-token' }
                 })
             );

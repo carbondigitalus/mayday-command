@@ -32,9 +32,9 @@ export default class OnboardingStepper extends React.Component<PageProps> {
                             <span
                                 className={`flex font-bold h-8 items-center justify-center rounded-full w-8 ${
                                     isDone
-                                        ? 'bg-greenDarkest text-sandLight'
+                                        ? 'bg-black text-white'
                                         : isActive
-                                          ? 'border-2 border-greenDarkest text-greenDarkest'
+                                          ? 'border-2 border-black text-black'
                                           : 'border-2 border-default-300 text-default-700'
                                 }`}
                             >
@@ -42,7 +42,7 @@ export default class OnboardingStepper extends React.Component<PageProps> {
                             </span>
                             <span
                                 className={`text-xs uppercase ${
-                                    isActive ? 'font-bold text-greenDarkest' : 'text-default-700'
+                                    isActive ? 'font-bold text-black' : 'text-default-700'
                                 }`}
                             >
                                 {step.label}

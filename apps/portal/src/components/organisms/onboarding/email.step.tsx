@@ -150,7 +150,7 @@ export default class EmailStep extends React.Component<OnboardingStepProps, Page
         return (
             <>
                 <ModalHeader>
-                    <h3 className='font-bold text-2xl text-greenDarkest'>Verify Your Email</h3>
+                    <h3 className='font-bold text-2xl text-black'>Verify Your Email</h3>
                 </ModalHeader>
                 <ModalBody className='pb-8'>
                     <p className='mb-2'>
@@ -210,7 +210,7 @@ export default class EmailStep extends React.Component<OnboardingStepProps, Page
                             type='text'
                         />
                         <Button
-                            className='bg-greenDarkest font-bold p-6 text-lg text-sandLight uppercase w-full'
+                            className='bg-black font-bold p-6 text-lg text-white uppercase w-full'
                             isDisabled={!this.state.token}
                             type='submit'
                         >

@@ -57,14 +57,14 @@ export function getActiveSectionKeys(sections: PortalMenuSection[], pathname: st
 }
 
 const rowClassName =
-    'flex cursor-pointer items-center transition-shadow gap-3 rounded-lg px-3 py-2 text-lg font-semibold hover:opacity-80 hover:shadow-lg hover:shadow-greenDarkest/50';
+    'flex cursor-pointer items-center transition-shadow gap-3 rounded-lg px-3 py-2 text-lg font-semibold hover:opacity-80 hover:shadow-lg hover:shadow-black/50';
 
 const itemClassName =
-    'block cursor-pointer rounded-lg transition-shadow py-1 pl-10 text-base font-semibold hover:opacity-80 hover:shadow-lg hover:shadow-greenDarkest/50';
+    'block cursor-pointer rounded-lg transition-shadow py-1 pl-10 text-base font-semibold hover:opacity-80 hover:shadow-lg hover:shadow-black/50';
 
 /** A link's colors: the current page's is highlighted yellow. */
 const activeClassName = 'bg-safetyYellow text-black';
-const inactiveClassName = 'text-greenDarkest';
+const inactiveClassName = 'text-black';
 
 /** A sidebar drawn from `sections`, which keeps track of its own open groups. */
 export default class PortalMenu extends React.Component<PortalMenuProps, PortalMenuState> {
@@ -115,23 +115,18 @@ export default class PortalMenu extends React.Component<PortalMenuProps, PortalM
                                     classNames={{
                                         content: 'pb-1',
                                         indicator:
-                                            'rotate-0 data-[open=true]:rotate-180 [&_svg]:h-4! [&_svg]:w-4! [&_svg]:fill-greenDarkest',
+                                            'rotate-0 data-[open=true]:rotate-180 [&_svg]:h-4! [&_svg]:w-4! [&_svg]:fill-black',
                                         trigger:
-                                            'cursor-pointer rounded-lg px-3 py-2 transition-shadow hover:opacity-80 hover:shadow-lg hover:shadow-greenDarkest/50 data-[hover=true]:bg-transparent'
+                                            'cursor-pointer rounded-lg px-3 py-2 transition-shadow hover:opacity-80 hover:shadow-lg hover:shadow-black/50 data-[hover=true]:bg-transparent'
                                     }}
                                     indicator={<ChevronDownIcon />}
                                     key={section.key}
                                     startContent={section.icon}
                                     title={
-                                        <span className='flex items-center gap-2 text-lg font-semibold text-greenDarkest'>
+                                        <span className='flex items-center gap-2 text-lg font-semibold text-black'>
                                             {section.label}
                                             {section.comingSoon && (
-                                                <Chip
-                                                    color='danger'
-                                                    size='sm'
-                                                    variant='solid'
-                                                    className='bg-greenDarkest'
-                                                >
+                                                <Chip color='danger' size='sm' variant='solid' className='bg-black'>
                                                     Coming Soon
                                                 </Chip>
                                             )}
@@ -158,7 +153,7 @@ export default class PortalMenu extends React.Component<PortalMenuProps, PortalM
                                                         {item.label}
                                                     </Link>
                                                 ) : (
-                                                    <span className='block py-1 pl-10 text-base font-semibold text-greenDarkest'>
+                                                    <span className='block py-1 pl-10 text-base font-semibold text-black'>
                                                         {item.label}
                                                     </span>
                                                 )}

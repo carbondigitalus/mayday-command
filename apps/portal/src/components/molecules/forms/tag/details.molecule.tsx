@@ -33,7 +33,7 @@ interface FormState {
     slug: string;
 }
 
-const inputClassNames = { inputWrapper: ['pl-6! py-6!'], label: 'font-bold text-greenDarkest! text-md' };
+const inputClassNames = { inputWrapper: ['pl-6! py-6!'], label: 'font-bold text-black! text-md' };
 
 /** "1 ticket" or "4 tickets". */
 function ticketText(count: number): string {

@@ -103,7 +103,7 @@ export default class AccountDetailsForm extends React.Component<PageProps, PageS
                             <Input
                                 isRequired
                                 classNames={{
-                                    label: 'font-bold text-greenDarkest! text-md',
+                                    label: 'font-bold text-black! text-md',
                                     inputWrapper: ['pl-6! py-6!']
                                 }}
                                 defaultValue={context.firstName}
@@ -117,7 +117,7 @@ export default class AccountDetailsForm extends React.Component<PageProps, PageS
                             <Input
                                 isRequired
                                 classNames={{
-                                    label: 'font-bold text-greenDarkest! text-md',
+                                    label: 'font-bold text-black! text-md',
                                     inputWrapper: ['pl-6! py-6!']
                                 }}
                                 defaultValue={context.lastName}
@@ -132,7 +132,7 @@ export default class AccountDetailsForm extends React.Component<PageProps, PageS
                                 isDisabled
                                 isRequired
                                 classNames={{
-                                    label: 'font-bold text-greenDarkest! text-md',
+                                    label: 'font-bold text-black! text-md',
                                     inputWrapper: ['pl-6! py-6!']
                                 }}
                                 defaultValue={context.email}
@@ -145,7 +145,7 @@ export default class AccountDetailsForm extends React.Component<PageProps, PageS
                                 Please submit a support ticket to change your email address.
                             </p>
                             <Button
-                                className='bg-greenDarkest font-bold mt-2 ml-5 p-6 text-sandLight text-lg uppercase w-full lg:w-1/2'
+                                className='bg-black font-bold mt-2 ml-5 p-6 text-white text-lg uppercase w-full lg:w-1/2'
                                 type='submit'
                             >
                                 Submit

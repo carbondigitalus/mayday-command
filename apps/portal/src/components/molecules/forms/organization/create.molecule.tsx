@@ -103,7 +103,7 @@ export default class OrganizationCreateForm extends React.Component<PageProps, P
                     <Input
                         isRequired
                         classNames={{
-                            label: 'font-bold text-greenDarkest! text-md',
+                            label: 'font-bold text-black! text-md',
                             inputWrapper: ['pl-6! py-6!']
                         }}
                         {...fieldErrorProps(this.state.fieldErrors, 'name')}
@@ -114,7 +114,7 @@ export default class OrganizationCreateForm extends React.Component<PageProps, P
                         type='text'
                     />
                     <Button
-                        className='bg-greenDarkest font-bold mt-2 p-6 text-sandLight text-lg uppercase w-full lg:w-1/2'
+                        className='bg-black font-bold mt-2 p-6 text-white text-lg uppercase w-full lg:w-1/2'
                         type='submit'
                     >
                         Submit

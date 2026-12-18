@@ -126,7 +126,7 @@ export default class AccountSecurityForm extends React.Component<PageProps, Page
                     <Input
                         isRequired
                         classNames={{
-                            label: 'font-bold text-greenDarkest! text-md',
+                            label: 'font-bold text-black! text-md',
                             inputWrapper: ['pl-6! py-6!']
                         }}
                         endContent={
@@ -154,7 +154,7 @@ export default class AccountSecurityForm extends React.Component<PageProps, Page
                     <Input
                         isRequired
                         classNames={{
-                            label: 'font-bold text-greenDarkest! text-md',
+                            label: 'font-bold text-black! text-md',
                             inputWrapper: ['pl-6! py-6!']
                         }}
                         endContent={
@@ -182,7 +182,7 @@ export default class AccountSecurityForm extends React.Component<PageProps, Page
                     <Input
                         isRequired
                         classNames={{
-                            label: 'font-bold text-greenDarkest! text-md',
+                            label: 'font-bold text-black! text-md',
                             inputWrapper: ['pl-6! py-6!']
                         }}
                         endContent={
@@ -210,7 +210,7 @@ export default class AccountSecurityForm extends React.Component<PageProps, Page
                         type={this.state.showPasswordConfirmation ? 'text' : 'password'}
                     />
                     <Button
-                        className='bg-greenDarkest font-bold mt-2 ml-6 p-6 text-sandLight text-lg uppercase w-full lg:w-1/2'
+                        className='bg-black font-bold mt-2 ml-6 p-6 text-white text-lg uppercase w-full lg:w-1/2'
                         type='submit'
                     >
                         Submit
