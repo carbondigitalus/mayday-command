@@ -1,0 +1,12 @@
+/* The brand's Tailwind theme. Import it right after `@import 'tailwindcss'`. A test fails if these values disagree with
+   `src/colors.ts` and `src/fonts.ts`. Black and white come from Tailwind. */
+@theme {
+    --color-safetyYellow: #ffcc00;
+    --color-safetyYellowLight: #fff5cc;
+
+    /* An app's `_app.tsx` sets the first two to the families it serves. */
+    --font-opensans: sans-serif;
+    --font-roboto: sans-serif;
+    --font-display: var(--font-opensans);
+    --font-body: var(--font-roboto);
+}
