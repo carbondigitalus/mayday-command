@@ -14,6 +14,7 @@ const workspaces = [
     { checks: ['audit', 'typecheck', 'build'], name: 'jest-config' },
     { checks: ['audit', 'typecheck', 'test:unit', 'build'], name: 'utils' },
     { checks: ['audit', 'typecheck', 'test:unit', 'build'], name: 'a11y-testing' },
+    { checks: ['audit', 'typecheck', 'test:unit', 'build'], name: 'branding-config' },
     {
         checks: ['audit', 'format', 'lint', 'typecheck', 'test:unit', 'test:e2e', 'test:integration', 'build'],
         name: 'api'
