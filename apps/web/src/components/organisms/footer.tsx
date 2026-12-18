@@ -44,7 +44,7 @@ const footerColumns: FooterColumn[] = [
         links: [
             { href: repositoryURL, isExternal: true, label: 'GitHub' },
             { href: `${repositoryURL}/blob/main/.github/contributing.md`, isExternal: true, label: 'Contributing' },
-            { href: `${repositoryURL}/blob/main/.github/security.md`, isExternal: true, label: 'Security' },
+            { href: `${repositoryURL}/security/policy`, isExternal: true, label: 'Security' },
             { href: `${repositoryURL}/blob/main/license.md`, isExternal: true, label: 'License' }
         ],
         title: 'Project'
