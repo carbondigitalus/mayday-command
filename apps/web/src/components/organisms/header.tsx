@@ -108,7 +108,7 @@ export default class Header extends React.Component<PageProps, PageState> {
                         label: 'Contributing'
                     },
                     {
-                        href: 'https://github.com/carbondigitalus/mayday-command/blob/main/.github/security.md',
+                        href: 'https://github.com/carbondigitalus/mayday-command/security/policy',
                         isExternal: true,
                         label: 'Security'
                     },
