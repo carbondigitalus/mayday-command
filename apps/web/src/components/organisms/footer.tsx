@@ -68,6 +68,12 @@ const footerColumns: FooterColumn[] = [
     }
 ];
 
+/** The links to the legal pages, in display order, shown under the copyright line. */
+const legalLinks: FooterLink[] = [
+    { href: '/legal/terms-conditions', label: 'Terms & Conditions' },
+    { href: '/legal/privacy-policy', label: 'Privacy Policy' }
+];
+
 export default class Footer extends React.Component {
     constructor(props) {
         super(props);
@@ -149,6 +155,20 @@ export default class Footer extends React.Component {
                                     </Link>
                                     .
                                 </p>
+                                <nav aria-label='Legal'>
+                                    <ul className='flex flex-wrap font-light gap-x-4 text-sm text-white'>
+                                        {legalLinks.map((link) => (
+                                            <li key={link.label}>
+                                                <Link
+                                                    href={link.href}
+                                                    className='inline-block py-1 text-sm text-inherit hover:underline'
+                                                >
+                                                    {link.label}
+                                                </Link>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </nav>
                             </div>
 
                             <div className='social-line col-span-12 sm:col-span-6 md:col-span-4 uppercase'>
