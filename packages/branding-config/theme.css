@@ -9,4 +9,19 @@
     --font-roboto: sans-serif;
     --font-display: var(--font-opensans);
     --font-body: var(--font-roboto);
+
+    /* Tailwind's and HeroUI's text font, so all text uses the body font unless a class names another. */
+    --font-sans: var(--font-body);
+}
+
+/* Headings use the display font. */
+@layer base {
+    h1,
+    h2,
+    h3,
+    h4,
+    h5,
+    h6 {
+        font-family: var(--font-display);
+    }
 }

@@ -21,14 +21,14 @@ describe('Login (browser)', () => {
     });
 
     it('sends a signed-in user to the dashboard', async () => {
-        await submitLogin(driver, 'veteran@example.com');
+        await submitLogin(driver, 'john.wick@example.com');
 
         await waitForText(driver, 'Account Email:');
         expect(await driver.getCurrentUrl()).toBe(dashboardURL);
     });
 
     it('shows a wrong password and leaves the form usable', async () => {
-        await submitLogin(driver, 'veteran@example.com', 'Wrong-Password-1!');
+        await submitLogin(driver, 'john.wick@example.com', 'Wrong-Password-1!');
 
         await waitForText(driver, 'Email or password incorrect.');
         expect(await (await waitForButton(driver, 'Submit')).isEnabled()).toBe(true);

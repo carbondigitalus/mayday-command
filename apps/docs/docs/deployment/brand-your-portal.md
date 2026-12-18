@@ -68,7 +68,9 @@ The portal loads its fonts with Next's Google Fonts loader in `apps/portal/src/p
 1. Change the font loader call in `_app.tsx`.
 2. Change the matching entry in `src/fonts.ts`, so the package records what the portal loads.
 
-`theme.css` points `--font-display` and `--font-body` at the two fonts, which gives the `font-display` and `font-body` classes. No page applies those classes yet, so a font change shows only where you use them.
+`theme.css` points `--font-display` and `--font-body` at the two fonts. Headings use the display font, and all other text uses the body font. The `font-display` and `font-body` classes are there for the places that need one or the other.
+
+The portal loads each font in one weight, 400. Bold text is the browser's own bolding of that weight. To get true bold, add the 700 weight to the font loader call in `_app.tsx`.
 
 ## Apply your changes
 
