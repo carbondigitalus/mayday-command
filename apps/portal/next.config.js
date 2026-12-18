@@ -1,3 +1,13 @@
+// NPM Modules
+import { fileURLToPath } from 'node:url';
+
+// Shared Modules
+import { copyBrandAssets } from '@mayday-command/branding-config/assets';
+
+/** Copies the brand's logos and favicon from `packages/branding-config` into `public`, where the portal serves them.
+ * This file loads on every `next dev`, `next build` and `next start`, so no run starts without them. */
+copyBrandAssets(fileURLToPath(new URL('./public', import.meta.url)));
+
 /** The API the portal calls. It's allowed in `connect-src` for requests and in `img-src` for organization logos,
  * which load through the API's `/asset/:assetID` links. */
 const apiURL = process.env.NEXT_PUBLIC_API_URL ?? '';

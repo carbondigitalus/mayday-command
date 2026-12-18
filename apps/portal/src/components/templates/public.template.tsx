@@ -2,6 +2,9 @@
 import { Button, Card, CardBody, CardFooter, CardHeader, Image, Link } from '@heroui/react';
 import * as React from 'react';
 
+// Shared Modules
+import { logos } from '@mayday-command/branding-config';
+
 // Custom Modules
 import SkipLink, { mainContentID } from 'components/atoms/skip-link.atom';
 
@@ -37,9 +40,9 @@ export default class PublicTemplate extends React.Component<PageProps> {
                         <Card className='bg-black mx-auto p-2 shadow-2xl w-full max-w-xl sm:p-5 [&_[data-slot=error-message]]:text-danger-300'>
                             <CardHeader className='flex flex-col gap-3'>
                                 <Image
-                                    alt='Mayday Command Logo'
+                                    alt={logos.horizontalWhite.alt}
                                     classNames={{ img: 'w-full', wrapper: 'mx-auto w-[70%] max-w-xs sm:max-w-md' }}
-                                    src='/img/logo/logo-horizontal-white.png'
+                                    src={logos.horizontalWhite.path}
                                 />
                             </CardHeader>
                             <CardBody>{this.props.children}</CardBody>

@@ -3,6 +3,9 @@ import Head from 'next/head';
 import { generateNextSeo } from 'next-seo/pages';
 import * as React from 'react';
 
+// Shared Modules
+import { brand } from '@mayday-command/branding-config';
+
 // Custom Modules
 import Spinner from 'components/atoms/spinner.atom';
 import RegisterForm from 'components/molecules/forms/register.molecule';
@@ -69,7 +72,7 @@ export default class RegisterPage extends React.Component<Record<string, never>,
             <>
                 <Head>
                     {generateNextSeo({
-                        title: 'Register | Mayday Command',
+                        title: `Register | ${brand.name}`,
                         canonical: 'https://maydaycommand.com/register',
                         openGraph: { url: 'https://maydaycommand.com/register' }
                     })}

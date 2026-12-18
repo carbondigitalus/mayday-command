@@ -1,10 +1,10 @@
 /* Tailwind Config */
 @import 'tailwindcss';
 
-@theme {
-    /* Brand Colors: black and white come from Tailwind */
-    --color-safetyYellow: #ffcc00;
+/* The brand's colors and fonts: packages/branding-config. Black and white come from Tailwind. */
+@import '@mayday-command/branding-config/theme.css';
 
+@theme {
     /* Temporary aliases for the old VeteranDB color names, mapped to the brand colors so pages not yet converted
        show the new palette. Remove each one once no class uses it: text-greenDarkest becomes text-black,
        text-sandLight becomes text-white, and so on. */
@@ -12,12 +12,6 @@
     --color-greenDarkest: #000000;
     --color-greenLightest: color-mix(in srgb, #ffcc00 20%, #ffffff);
     --color-sandLight: #ffffff;
-
-    /* Custom Fonts - pages/_app.tsx loads them and sets the first two to the families it serves */
-    --font-opensans: sans-serif;
-    --font-roboto: sans-serif;
-    --font-display: var(--font-opensans);
-    --font-body: var(--font-roboto);
 }
 
 /*--- Page Spacing ---*/

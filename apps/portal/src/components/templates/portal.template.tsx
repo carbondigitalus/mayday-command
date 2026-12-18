@@ -18,6 +18,7 @@ import * as React from 'react';
 import { getCookie, setCookie } from 'typescript-cookie';
 
 // Shared Modules
+import { brand, logos } from '@mayday-command/branding-config';
 import AccountDTO from '@mayday-command/utils/dtos/Account.dto';
 import OrganizationDTO from '@mayday-command/utils/dtos/Organization.dto';
 import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
@@ -109,7 +110,7 @@ export default class PortalTemplate extends React.Component<PageProps, PageState
     private get documentTitleTag() {
         return (
             <Head>
-                <title>{`${this.props.documentTitle ?? this.props.pageTitle} | Mayday Command`}</title>
+                <title>{`${this.props.documentTitle ?? this.props.pageTitle} | ${brand.name}`}</title>
             </Head>
         );
     }
@@ -275,8 +276,8 @@ export default class PortalTemplate extends React.Component<PageProps, PageState
                         <NavbarBrand className='lg:order-none order-2'>
                             <Link href='/'>
                                 <img
-                                    src='/img/logo/logo-horizontal-black.png'
-                                    alt='Mayday Command Logo'
+                                    src={logos.horizontalBlack.path}
+                                    alt={logos.horizontalBlack.alt}
                                     className='lg:p-4 p-0 lg:w-[180px] w-28'
                                     loading='lazy'
                                     width={180}

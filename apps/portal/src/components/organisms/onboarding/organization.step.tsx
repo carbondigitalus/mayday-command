@@ -3,6 +3,9 @@ import { Button, ModalBody, ModalHeader } from '@heroui/react';
 import Router from 'next/router';
 import * as React from 'react';
 
+// Shared Modules
+import { brand } from '@mayday-command/branding-config';
+
 // Custom Modules
 import { OrganizationCreateForm } from 'components/molecules/forms';
 import OnboardingStepProps from 'utils/interfaces/onboarding-step-props.interface';
@@ -79,7 +82,7 @@ export default class OrganizationStep extends React.Component<OnboardingStepProp
                 </ModalHeader>
                 <ModalBody className='pb-8'>
                     <p className='mb-6'>
-                        Organizations are required to do anything within Mayday Command. Create your own, or if someone
+                        Organizations are required to do anything within {brand.name}. Create your own, or if someone
                         has already invited you to theirs, check your pending invites.
                     </p>
                     <div className='flex flex-col gap-4'>

@@ -6,6 +6,9 @@ import { Open_Sans, Roboto } from 'next/font/google';
 import Router from 'next/router';
 import { HeroUIProvider } from '@heroui/react';
 
+// Shared Modules
+import { fonts } from '@mayday-command/branding-config';
+
 // Custom Modules
 import { generateDefaultSeo } from 'next-seo/pages';
 import SEOConfig from '../../seo.config';
@@ -15,7 +18,9 @@ import 'assets/style.css';
 import Spinner from 'components/atoms/spinner.atom';
 import { focusMainContent } from 'utils/helpers/focus-main-content';
 
-/** The brand fonts, downloaded at build time and served by the portal itself, so the page asks no other site for them. */
+/** The brand fonts, downloaded at build time and served by the portal itself, so the page asks no other site for them.
+ * Next needs each font's family and weight written out here, so a change to `fonts` in `packages/branding-config`
+ * has to be made here too. The CSS variables below come from that package. */
 const openSans = Open_Sans({ subsets: ['latin'], weight: '400' });
 const roboto = Roboto({ subsets: ['latin'], weight: '400' });
 
@@ -102,8 +107,8 @@ export default class App extends React.Component<AppProps, State> {
                 {/** On `:root`, so that overlays rendered outside the page's tree get the fonts too. */}
                 <style>{`
                     :root {
-                        --font-opensans: ${openSans.style.fontFamily}, sans-serif;
-                        --font-roboto: ${roboto.style.fontFamily}, sans-serif;
+                        ${fonts.openSans.variable}: ${openSans.style.fontFamily}, sans-serif;
+                        ${fonts.roboto.variable}: ${roboto.style.fontFamily}, sans-serif;
                     }
                 `}</style>
                 <Head>{generateDefaultSeo(SEOConfig)}</Head>

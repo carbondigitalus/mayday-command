@@ -4,6 +4,9 @@ import Head from 'next/head';
 import { generateNextSeo } from 'next-seo/pages';
 import * as React from 'react';
 
+// Shared Modules
+import { brand } from '@mayday-command/branding-config';
+
 // Custom Modules
 import PublicTemplate from 'components/templates/public.template';
 
@@ -14,7 +17,7 @@ export default class NotFoundPage extends React.Component {
             <>
                 <Head>
                     {generateNextSeo({
-                        title: 'Page Not Found | Mayday Command',
+                        title: `Page Not Found | ${brand.name}`,
                         noindex: true
                     })}
                 </Head>
