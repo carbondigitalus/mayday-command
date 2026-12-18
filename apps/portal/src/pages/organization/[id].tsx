@@ -133,7 +133,7 @@ class OrganizationSinglePage extends React.Component<PageProps, PageState> {
                             return (
                                 <div
                                     id='organization-page'
-                                    className='bg-greenDarkest lg:m-20 lg:p-10 lg:w-8/12 m-4 p-4 rounded-2xl'
+                                    className='bg-black lg:m-20 lg:p-10 lg:w-8/12 m-4 p-4 rounded-2xl'
                                 >
                                     {organization.isActive === false && (
                                         <Alert
@@ -161,7 +161,7 @@ class OrganizationSinglePage extends React.Component<PageProps, PageState> {
                                         <Tab key='details' title='Details' className='w-full'>
                                             <Card className='w-full'>
                                                 <CardBody className='lg:p-10 p-4'>
-                                                    <h2 className='font-bold mb-5 text-2xl text-greenDarkest'>
+                                                    <h2 className='font-bold mb-5 text-2xl text-black'>
                                                         Organization Details
                                                     </h2>
                                                     <OrganizationDetailsForm
@@ -176,7 +176,7 @@ class OrganizationSinglePage extends React.Component<PageProps, PageState> {
                                         <Tab key='logo' title='Logo' className='w-full'>
                                             <Card className='w-full'>
                                                 <CardBody className='lg:p-10 p-4'>
-                                                    <h2 className='font-bold mb-5 text-2xl text-greenDarkest'>Logo</h2>
+                                                    <h2 className='font-bold mb-5 text-2xl text-black'>Logo</h2>
                                                     {canEdit && (
                                                         <OrganizationLogoForm
                                                             organization={organization}
@@ -184,14 +184,14 @@ class OrganizationSinglePage extends React.Component<PageProps, PageState> {
                                                             onFormSubmit={this.handleFormSubmit}
                                                         />
                                                     )}
-                                                    <h2 className='font-bold my-5 text-2xl text-greenDarkest'>
+                                                    <h2 className='font-bold my-5 text-2xl text-black'>
                                                         Current Logo Preview
                                                     </h2>
                                                     <img
                                                         src={getOrganizationLogoURL(organization)}
                                                         loading='lazy'
                                                         alt={`${organization.name} Logo`}
-                                                        className='border border-greenDarkest'
+                                                        className='border border-black'
                                                     />
                                                 </CardBody>
                                             </Card>
@@ -199,9 +199,7 @@ class OrganizationSinglePage extends React.Component<PageProps, PageState> {
                                         <Tab key='members' title='Members' className='w-full'>
                                             <Card className='w-full'>
                                                 <CardBody className='lg:p-10 p-4'>
-                                                    <h2 className='font-bold mb-5 text-2xl text-greenDarkest'>
-                                                        Members
-                                                    </h2>
+                                                    <h2 className='font-bold mb-5 text-2xl text-black'>Members</h2>
                                                     {isOrgAdmin ? (
                                                         <OrganizationMembersForm
                                                             isReadOnly={isReadOnly}
@@ -216,9 +214,7 @@ class OrganizationSinglePage extends React.Component<PageProps, PageState> {
                                         <Tab key='delete' title='Delete' className='w-full'>
                                             <Card className='w-full'>
                                                 <CardBody className='lg:p-10 p-4'>
-                                                    <h2 className='font-bold mb-5 text-2xl text-greenDarkest'>
-                                                        Delete
-                                                    </h2>
+                                                    <h2 className='font-bold mb-5 text-2xl text-black'>Delete</h2>
                                                     {isOrgAdmin && organization.isActive !== false ? (
                                                         <>
                                                             <p className='mb-6'>

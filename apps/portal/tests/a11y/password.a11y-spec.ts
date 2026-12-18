@@ -25,7 +25,7 @@ describe('Password (accessibility)', () => {
 
     it('A9. the forgot password page after sending has no violations', async () => {
         await openPage(driver, { path: '/password/forgot', ready: By.name('email') });
-        await type(driver, 'email', 'veteran@example.com');
+        await type(driver, 'email', 'john.wick@example.com');
         await pressButton(driver, 'Submit');
         await waitForText(driver, 'If an account exists for that email, please check your inbox for instructions.');
 

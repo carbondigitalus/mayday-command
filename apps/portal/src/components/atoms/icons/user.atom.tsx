@@ -6,7 +6,7 @@ export default class UserIcon extends React.Component {
         return (
             <svg
                 aria-hidden='true'
-                className='fill-greenDarkest'
+                className='fill-black'
                 fill='none'
                 focusable='false'
                 height='2rem'

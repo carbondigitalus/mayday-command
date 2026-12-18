@@ -128,7 +128,7 @@ describe('LoginForm', () => {
 
     const fillValidCredentials = () => {
         fireEvent.change(screen.getByLabelText('Email'), {
-            target: { value: 'jane@veterandb.com' }
+            target: { value: 'jane@example.com' }
         });
         fireEvent.change(screen.getByLabelText('Password'), {
             target: { value: 'anything' }
@@ -154,14 +154,14 @@ describe('LoginForm', () => {
 
             render(<LoginForm {...defaultProps} />);
             fillValidCredentials();
-            fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'Jane.Doe@VeteranDB.com' } });
+            fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'Jane.Doe@Example.com' } });
 
             await act(async () => {
                 fireEvent.submit(screen.getByRole('form', { name: 'login-form' }));
             });
 
             expect(mockedAxios).toHaveBeenCalledWith(
-                expect.objectContaining({ data: expect.objectContaining({ email: 'jane.doe@veterandb.com' }) })
+                expect.objectContaining({ data: expect.objectContaining({ email: 'jane.doe@example.com' }) })
             );
         });
 

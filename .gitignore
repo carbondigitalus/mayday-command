@@ -61,6 +61,10 @@ coverage
 apps/web/public/robots.txt
 apps/web/public/sitemap*.xml
 
+# Brand files the portal copies from packages/branding-config when its config loads
+apps/portal/public/img/favicon.ico
+apps/portal/public/img/logo
+
 # Payload local media uploads
 apps/content/media
 

@@ -20,7 +20,7 @@ interface FormState {
     isSaving: boolean;
 }
 
-const inputClassNames = { inputWrapper: ['pl-6! py-6!'], label: 'font-bold text-greenDarkest! text-md' };
+const inputClassNames = { inputWrapper: ['pl-6! py-6!'], label: 'font-bold text-black! text-md' };
 
 /** Creates a department, then returns to the department list. */
 export default class DepartmentCreateForm extends React.Component<Record<string, never>, FormState> {

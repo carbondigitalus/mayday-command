@@ -7,6 +7,7 @@ import axios from 'axios';
 import * as React from 'react';
 
 // Shared Modules
+import { brand } from '@mayday-command/branding-config';
 import { accountRoleDetails } from '@mayday-command/utils/constants/roles.constants';
 
 // Custom Modules
@@ -124,7 +125,7 @@ export default class InvitationAcceptPage extends React.Component<Record<string,
             <>
                 <Head>
                     {generateNextSeo({
-                        title: 'Accept Invitation | Mayday Command',
+                        title: `Accept Invitation | ${brand.name}`,
                         canonical: 'https://maydaycommand.com/invitation/accept',
                         openGraph: { url: 'https://maydaycommand.com/invitation/accept' }
                     })}
@@ -151,7 +152,7 @@ export default class InvitationAcceptPage extends React.Component<Record<string,
                             </h1>
                             <p className='mb-6 text-white'>
                                 {this.state.invitation.inviterFirstName} {this.state.invitation.inviterLastName} invited
-                                you to join {this.state.invitation.organizationName ?? 'Mayday Command'} as{' '}
+                                you to join {this.state.invitation.organizationName ?? brand.name} as{' '}
                                 {accountRoleDetails[this.state.invitation.role].label}.
                             </p>
                             <div className='flex flex-col gap-4 justify-center sm:flex-row'>

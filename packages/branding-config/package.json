@@ -1,0 +1,45 @@
+{
+    "name": "@mayday-command/branding-config",
+    "version": "0.0.0",
+    "private": true,
+    "license": "UNLICENSED",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "require": "./dist/index.js",
+            "import": "./dist/index.js",
+            "default": "./dist/index.js"
+        },
+        "./theme.css": "./theme.css",
+        "./*": {
+            "types": "./dist/*.d.ts",
+            "require": "./dist/*.js",
+            "import": "./dist/*.js",
+            "default": "./dist/*.js"
+        }
+    },
+    "files": [
+        "assets",
+        "dist",
+        "theme.css"
+    ],
+    "scripts": {
+        "audit": "npm audit --audit-level=high --workspace=@mayday-command/branding-config",
+        "build": "tsc -b -v",
+        "test:unit": "jest --coverage --passWithNoTests --config jest.config.ts",
+        "test:watch": "jest --coverage --watch --passWithNoTests --config jest.config.ts",
+        "typecheck": "tsc --noEmit"
+    },
+    "devDependencies": {
+        "@mayday-command/a11y-testing": "file:../../packages/a11y-testing",
+        "@mayday-command/jest-config": "file:../../packages/jest-config",
+        "@mayday-command/typescript-config": "*",
+        "@types/jest": "^30.0.0",
+        "@types/node": "^24.3.0",
+        "jest": "^30.0.5",
+        "ts-jest": "^29.4.1",
+        "typescript": "^5.9.2"
+    }
+}

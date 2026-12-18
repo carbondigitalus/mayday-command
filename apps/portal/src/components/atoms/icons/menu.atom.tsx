@@ -7,7 +7,7 @@ export default class MenuIcon extends React.Component {
         return (
             <svg
                 aria-hidden='true'
-                className='fill-greenDarkest'
+                className='fill-black'
                 fill='none'
                 focusable='false'
                 height='1.5rem'

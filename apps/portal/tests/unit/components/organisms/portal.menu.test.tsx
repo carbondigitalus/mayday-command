@@ -129,7 +129,7 @@ describe('PortalMenu', () => {
 
         [screen.getByRole('link', { name: /Dashboard/ }), screen.getByRole('link', { name: 'Business' })].forEach(
             (link) => {
-                expect(link).toHaveClass('hover:shadow-lg', 'hover:shadow-greenDarkest/50', 'transition-shadow');
+                expect(link).toHaveClass('hover:shadow-lg', 'hover:shadow-black/50', 'transition-shadow');
             }
         );
     });

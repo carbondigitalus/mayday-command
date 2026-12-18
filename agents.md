@@ -10,7 +10,7 @@ Mayday Command is open-source help desk software, built by Carbon Digital and li
 - `apps/portal`: Next.js app. Login and registration, the agent workspace, the public intake form, and the customer portal.
 - `apps/web`: Next.js app. The public website at `maydaycommand.com`. It doesn't use the API.
 - `apps/docs`: Docusaurus app. The documentation site. It doesn't use the API.
-- `packages/*`: shared ESLint, Jest, Prettier, and TypeScript configs, plus shared utilities.
+- `packages/*`: shared ESLint, Jest, Prettier, and TypeScript configs, plus shared utilities and the portal's branding (`packages/branding-config`: name, colors, fonts, and logos).
 
 The apps were copied from another project and are being converted one at a time. Expect leftover code, URLs, and env vars. Remove or replace them only in the area you've been asked to work on.
 
@@ -65,16 +65,17 @@ npm run preflight
 
 It runs `gulpfile.cjs`, which goes through the workspaces one at a time, packages before the apps that depend on them, and runs each workspace's checks in order through Turborepo:
 
-| Order | Workspace      | Checks, in order                                                                                          |
-| ----- | -------------- | --------------------------------------------------------------------------------------------------------- |
-| 0     | root           | `env:check` (compares each app's code, `packages/typescript-config` types and `.env.example` file)        |
-| 1     | `jest-config`  | `audit`, `typecheck`, `build`                                                                             |
-| 2     | `utils`        | `audit`, `typecheck`, `test:unit`, `build`                                                                |
-| 3     | `a11y-testing` | `audit`, `typecheck`, `test:unit`, `build`                                                                |
-| 4     | `api`          | `audit`, `format`, `lint`, `typecheck`, `test:unit`, `test:e2e`, `test:integration`, `build`              |
-| 5     | `portal`       | `audit`, `format`, `lint`, `typecheck`, `test:unit`, `test:e2e`, `test:integration`, `test:a11y`, `build` |
-| 6     | `web`          | `audit`, `lint`, `typecheck`, `test:a11y`, `build`                                                        |
-| 7     | `docs`         | `audit`, `format`, `typecheck`, `build`                                                                   |
+| Order | Workspace         | Checks, in order                                                                                          |
+| ----- | ----------------- | --------------------------------------------------------------------------------------------------------- |
+| 0     | root              | `env:check` (compares each app's code, `packages/typescript-config` types and `.env.example` file)        |
+| 1     | `jest-config`     | `audit`, `typecheck`, `build`                                                                             |
+| 2     | `utils`           | `audit`, `typecheck`, `test:unit`, `build`                                                                |
+| 3     | `a11y-testing`    | `audit`, `typecheck`, `test:unit`, `build`                                                                |
+| 4     | `branding-config` | `audit`, `typecheck`, `test:unit`, `build`                                                                |
+| 5     | `api`             | `audit`, `format`, `lint`, `typecheck`, `test:unit`, `test:e2e`, `test:integration`, `build`              |
+| 6     | `portal`          | `audit`, `format`, `lint`, `typecheck`, `test:unit`, `test:e2e`, `test:integration`, `test:a11y`, `build` |
+| 7     | `web`             | `audit`, `lint`, `typecheck`, `test:a11y`, `build`                                                        |
+| 8     | `docs`            | `audit`, `format`, `typecheck`, `build`                                                                   |
 
 `gulpfile.cjs` is the source of truth. When a workspace gains, loses, or renames one of these scripts, or a workspace is added or removed, update the list in `gulpfile.cjs` and this table in the same change.
 

@@ -1,6 +1,9 @@
 // NPM Modules
 import React from 'react';
 
+// Shared Modules
+import { logos } from '@mayday-command/branding-config';
+
 interface PageProps {
     /** Background color behind the spinner */
     bgColor?: string;
@@ -38,7 +41,7 @@ export default class Spinner extends React.Component<PageProps> {
                 style={{ opacity: opacity }}
             >
                 <img
-                    src='/img/logo/logo-horizontal-white.png'
+                    src={logos.horizontalWhite.path}
                     alt='Loading...'
                     className='animate-pulse'
                     style={{ height: 'auto', width: size }}

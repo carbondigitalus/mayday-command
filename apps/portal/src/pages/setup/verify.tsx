@@ -4,6 +4,9 @@ import Head from 'next/head';
 import { generateNextSeo } from 'next-seo/pages';
 import * as React from 'react';
 
+// Shared Modules
+import { brand } from '@mayday-command/branding-config';
+
 // Custom Modules
 import Spinner from 'components/atoms/spinner.atom';
 import EmailVerifyForm from 'components/molecules/forms/verify/email.molecule';
@@ -57,7 +60,7 @@ export default class SetupVerifyPage extends React.Component<PageProps, PageStat
             <>
                 <Head>
                     {generateNextSeo({
-                        title: 'Verify Setup Email | Mayday Command',
+                        title: `Verify Setup Email | ${brand.name}`,
                         canonical: 'https://maydaycommand.com/setup/verify',
                         openGraph: { url: 'https://maydaycommand.com/setup/verify' }
                     })}

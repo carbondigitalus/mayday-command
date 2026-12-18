@@ -170,7 +170,7 @@ export default class MessageEditor extends React.Component<EditorProps, EditorSt
         return (
             <div className='flex flex-col gap-2 w-full'>
                 <div className='flex items-center justify-between'>
-                    <span className='font-bold text-greenDarkest text-md' id={`${id}-label`}>
+                    <span className='font-bold text-black text-md' id={`${id}-label`}>
                         {label}
                     </span>
                     <Switch

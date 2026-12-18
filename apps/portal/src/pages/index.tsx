@@ -4,6 +4,7 @@ import Head from 'next/head';
 import { generateNextSeo } from 'next-seo/pages';
 
 // Shared Modules
+import { brand } from '@mayday-command/branding-config';
 import AccountDTO from '@mayday-command/utils/dtos/Account.dto';
 
 // Custom Modules
@@ -26,7 +27,7 @@ export default class PortalPage extends React.Component<PageProps> {
             <>
                 <Head>
                     {generateNextSeo({
-                        title: 'Dashboard | Mayday Command',
+                        title: `Dashboard | ${brand.name}`,
                         canonical: process.env.NEXT_PUBLIC_PORTAL_URL,
                         openGraph: { url: process.env.NEXT_PUBLIC_PORTAL_URL }
                     })}

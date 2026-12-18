@@ -37,13 +37,14 @@ Don't run `npm install` inside individual apps or packages.
 
 ### Repository Layout
 
-| Path          | Contents                                                                                      |
-| ------------- | --------------------------------------------------------------------------------------------- |
-| `apps/api`    | NestJS API: ticket data, permissions, email processing, and provider webhooks                 |
-| `apps/portal` | Next.js app: login and registration, agent workspace, public intake form, and customer portal |
-| `apps/web`    | Next.js app: public website                                                                   |
-| `apps/docs`   | Docusaurus app: documentation site                                                            |
-| `packages/*`  | Shared code and tooling (ESLint, Jest, Prettier, and TypeScript configs; shared utilities)    |
+| Path                       | Contents                                                                                      |
+| -------------------------- | --------------------------------------------------------------------------------------------- |
+| `apps/api`                 | NestJS API: ticket data, permissions, email processing, and provider webhooks                 |
+| `apps/portal`              | Next.js app: login and registration, agent workspace, public intake form, and customer portal |
+| `apps/web`                 | Next.js app: public website                                                                   |
+| `apps/docs`                | Docusaurus app: documentation site                                                            |
+| `packages/branding-config` | The portal's name, colors, fonts, and logos                                                   |
+| `packages/*`               | Shared code and tooling (ESLint, Jest, Prettier, and TypeScript configs; shared utilities)    |
 
 ### Run
 

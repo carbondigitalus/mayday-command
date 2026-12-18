@@ -1,29 +1,32 @@
 // NPM Modules
 import { DefaultSeoProps } from 'next-seo/pages';
 
+// Shared Modules
+import { brand, logos } from '@mayday-command/branding-config';
+
 /** The portal's default SEO tags, applied to every page by `_app.tsx`. Pages override the title and description
- * where they need to. The Open Graph and X images live in `public/img/logo`. */
+ * where they need to. The name, description and Open Graph and X images come from `packages/branding-config`. */
 const SEOConfig: DefaultSeoProps = {
     additionalMetaTags: [
         {
-            content: `${process.env.NEXT_PUBLIC_PORTAL_URL}/img/logo/open-graph-x-logo.png`,
+            content: `${process.env.NEXT_PUBLIC_PORTAL_URL}${logos.openGraphX.path}`,
             name: 'twitter:image'
         }
     ],
-    description: 'Sign in to Mayday Command, the open-source help desk for teams that run their own stack.',
+    description: brand.description,
     openGraph: {
-        description: 'Sign in to Mayday Command, the open-source help desk for teams that run their own stack.',
+        description: brand.description,
         images: [
             {
-                alt: 'Mayday Command Logo',
-                height: 856,
+                alt: logos.openGraphFB.alt,
+                height: logos.openGraphFB.height,
                 type: 'image/png',
-                url: `${process.env.NEXT_PUBLIC_PORTAL_URL}/img/logo/open-graph-fb-logo.png`,
-                width: 1640
+                url: `${process.env.NEXT_PUBLIC_PORTAL_URL}${logos.openGraphFB.path}`,
+                width: logos.openGraphFB.width
             }
         ],
         locale: 'en_US',
-        siteName: 'Mayday Command',
+        siteName: brand.name,
         type: 'website',
         url: process.env.NEXT_PUBLIC_PORTAL_URL
     },

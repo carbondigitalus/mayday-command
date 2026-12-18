@@ -33,7 +33,7 @@ describe('Login (accessibility)', () => {
 
     it('A3. the login page with a wrong password has no violations', async () => {
         await openPage(driver, { path: '/login', ready: By.css('form') });
-        await type(driver, 'email', 'veteran@example.com');
+        await type(driver, 'email', 'john.wick@example.com');
         await type(driver, 'password', 'Wrong-Password-1!');
         await pressButton(driver, 'Submit');
         await waitForText(driver, 'Email or password incorrect.');

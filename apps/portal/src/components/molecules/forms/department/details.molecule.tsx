@@ -32,7 +32,7 @@ interface FormState {
     name: string;
 }
 
-const inputClassNames = { inputWrapper: ['pl-6! py-6!'], label: 'font-bold text-greenDarkest! text-md' };
+const inputClassNames = { inputWrapper: ['pl-6! py-6!'], label: 'font-bold text-black! text-md' };
 
 /** Edits a department's name, code and active state, confirming first when it would be deactivated. */
 export default class DepartmentDetailsForm extends React.Component<FormProps, FormState> {

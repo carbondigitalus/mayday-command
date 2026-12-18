@@ -6,7 +6,7 @@ export default class ChevronDownIcon extends React.Component {
         return (
             <svg
                 aria-hidden='true'
-                className='fill-sandLight'
+                className='fill-white'
                 fill='none'
                 focusable='false'
                 height='1rem'

@@ -25,7 +25,7 @@ interface FormState {
     slug: string;
 }
 
-const inputClassNames = { inputWrapper: ['pl-6! py-6!'], label: 'font-bold text-greenDarkest! text-md' };
+const inputClassNames = { inputWrapper: ['pl-6! py-6!'], label: 'font-bold text-black! text-md' };
 
 /** Creates a tag, suggesting its slug from the label, then returns to the tag list. */
 export default class TagCreateForm extends React.Component<Record<string, never>, FormState> {

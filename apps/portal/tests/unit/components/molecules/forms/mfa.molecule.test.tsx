@@ -73,7 +73,7 @@ describe('MFAForm', () => {
     beforeEach(() => {
         jest.clearAllMocks();
         jest.useFakeTimers();
-        process.env.NEXT_PUBLIC_API_URL = 'https://api.veterandb.com';
+        process.env.NEXT_PUBLIC_API_URL = 'https://api.example.com';
     });
 
     afterEach(() => {
@@ -147,7 +147,7 @@ describe('MFAForm', () => {
             expect(mockOnFormSubmit).toHaveBeenCalledWith(true);
             expect(mockedAxios).toHaveBeenCalledWith({
                 method: 'post',
-                url: 'https://api.veterandb.com/mfa/verify',
+                url: 'https://api.example.com/mfa/verify',
                 data: { mfaToken: 'mfa-token', oneTimePasscode: '123456' },
                 withCredentials: true
             });
@@ -208,7 +208,7 @@ describe('MFAForm', () => {
 
             expect(mockedAxios).toHaveBeenCalledWith({
                 method: 'post',
-                url: 'https://api.veterandb.com/mfa/resend',
+                url: 'https://api.example.com/mfa/resend',
                 data: { mfaToken: 'mfa-token' }
             });
             expect(screen.getByText('Code Sent')).toBeTruthy();

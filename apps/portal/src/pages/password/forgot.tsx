@@ -3,6 +3,9 @@ import Head from 'next/head';
 import { generateNextSeo } from 'next-seo/pages';
 import * as React from 'react';
 
+// Shared Modules
+import { brand } from '@mayday-command/branding-config';
+
 // Custom Modules
 import Spinner from 'components/atoms/spinner.atom';
 import PasswordForgotForm from 'components/molecules/forms/password/forgot.molecule';
@@ -40,7 +43,7 @@ export default class PasswordForgotPage extends React.Component<Record<string, n
             <>
                 <Head>
                     {generateNextSeo({
-                        title: 'Forgot Password | Mayday Command',
+                        title: `Forgot Password | ${brand.name}`,
                         canonical: 'https://maydaycommand.com/password/forgot',
                         openGraph: { url: 'https://maydaycommand.com/password/forgot' }
                     })}

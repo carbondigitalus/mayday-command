@@ -70,7 +70,7 @@ export default class OrganizationDetailsForm extends React.Component<PageProps, 
                         <Input
                             isDisabled
                             classNames={{
-                                label: 'font-bold text-greenDarkest! text-md',
+                                label: 'font-bold text-black! text-md',
                                 inputWrapper: ['pl-6! py-6!']
                             }}
                             defaultValue={organization?.name}
@@ -120,7 +120,7 @@ export default class OrganizationDetailsForm extends React.Component<PageProps, 
                     <Input
                         isRequired
                         classNames={{
-                            label: 'font-bold text-greenDarkest! text-md',
+                            label: 'font-bold text-black! text-md',
                             inputWrapper: ['pl-6! py-6!']
                         }}
                         defaultValue={organization?.name}
@@ -131,10 +131,7 @@ export default class OrganizationDetailsForm extends React.Component<PageProps, 
                         placeholder='Enter organization name'
                         type='text'
                     />
-                    <Button
-                        className='bg-greenDarkest font-bold mt-2 p-6 text-sandLight text-lg uppercase w-full'
-                        type='submit'
-                    >
+                    <Button className='bg-black font-bold mt-2 p-6 text-white text-lg uppercase w-full' type='submit'>
                         Update Organization
                     </Button>
                 </Form>

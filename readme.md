@@ -39,7 +39,7 @@ Mayday Command is a TypeScript monorepo managed with [Turborepo](https://turbo.b
 | `apps/web`    | [Next.js](https://nextjs.org/)       | Public website                                                                                |
 | `apps/docs`   | [Docusaurus](https://docusaurus.io/) | Documentation site                                                                            |
 
-PostgreSQL holds the data, Redis runs the email queue, and S3-compatible storage holds attachments. Shared contracts and workspace tooling live under `packages/`.
+PostgreSQL holds the data, Redis runs the email queue, and S3-compatible storage holds attachments. Shared contracts and workspace tooling live under `packages/`. The portal's name, colors, fonts, and logos live in `packages/branding-config`, so a self-hosted portal can be rebranded in one place.
 
 ## Local development
 

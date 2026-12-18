@@ -45,6 +45,7 @@
         "@fortawesome/free-solid-svg-icons": "^7.0.0",
         "@fortawesome/react-fontawesome": "^3.0.0",
         "@heroui/react": "^2.8.2",
+        "@mayday-command/branding-config": "file:../../packages/branding-config",
         "@mayday-command/utils": "file:../../packages/utils",
         "@tailwindcss/postcss": "^4.1.12",
         "@tiptap/markdown": "^3.35.1",

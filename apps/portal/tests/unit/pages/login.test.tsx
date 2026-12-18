@@ -83,7 +83,7 @@ describe('HomePage', () => {
         jest.useFakeTimers();
 
         window.history.pushState({}, '', '/');
-        process.env.NEXT_PUBLIC_API_URL = 'https://api.veterandb.com';
+        process.env.NEXT_PUBLIC_API_URL = 'https://api.example.com';
 
         mockedAxios.mockResolvedValue({ statusText: 'OK' });
     });
@@ -206,7 +206,7 @@ describe('HomePage', () => {
             expect(mockedAxios).toHaveBeenCalledWith(
                 expect.objectContaining({
                     method: 'post',
-                    url: 'https://api.veterandb.com/invitation/accept',
+                    url: 'https://api.example.com/invitation/accept',
                     data: { invitationToken: 'abc123' },
                     withCredentials: true
                 })
@@ -319,7 +319,7 @@ describe('HomePage', () => {
             expect(mockedAxios).toHaveBeenCalledWith(
                 expect.objectContaining({
                     method: 'post',
-                    url: 'https://api.veterandb.com/invitation/accept',
+                    url: 'https://api.example.com/invitation/accept',
                     data: { invitationToken: 'inv-123' },
                     withCredentials: true
                 })

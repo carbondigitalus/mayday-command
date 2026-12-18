@@ -42,6 +42,7 @@ Shared contracts and workspace tooling live under `packages/`:
 | ---------------------------- | --------------------------------------------------------------------------- |
 | `packages/utils`             | Enums, constants, DTOs and validation schemas that the API and portal share |
 | `packages/a11y-testing`      | Accessibility test helpers for the portal and website                       |
+| `packages/branding-config`   | The portal's name, colors, fonts and logos, in one place to rebrand it      |
 | `packages/eslint-config`     | Shared ESLint configuration                                                 |
 | `packages/jest-config`       | Shared Jest configuration                                                   |
 | `packages/prettier-config`   | Shared Prettier configuration                                               |

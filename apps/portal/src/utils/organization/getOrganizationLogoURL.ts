@@ -1,8 +1,9 @@
 // Shared Modules
+import { logos } from '@mayday-command/branding-config';
 import OrganizationDTO from '@mayday-command/utils/dtos/Organization.dto';
 
-/** Where the default logo lives, for an organization that hasn't uploaded one: the horizontal Mayday Command logo. */
-export const defaultOrganizationLogoURL = '/img/logo/logo-horizontal-black.png';
+/** Where the default logo lives, for an organization that hasn't uploaded one: the brand's horizontal logo. */
+export const defaultOrganizationLogoURL = logos.horizontalBlack.path;
 
 /** Where `organization`'s logo loads from. Uploaded logos are private files, served through the API's
  * `/asset/:assetID` route, which checks the signed-in account may see it and redirects to a short-lived link. An

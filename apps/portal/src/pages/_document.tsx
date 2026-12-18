@@ -4,6 +4,9 @@ import Script from 'next/script';
 import { BreadcrumbJsonLd, ImageJsonLd, OrganizationJsonLd } from 'next-seo';
 import React from 'react';
 
+// Shared Modules
+import { brand, colors, logos, webFavicon } from '@mayday-command/branding-config';
+
 /** The portal's HTML shell: Mayday Command structured data, the favicon, and a splash screen that shows on first
  * paint until the app hydrates. */
 export default class Document extends React.Component {
@@ -23,22 +26,22 @@ export default class Document extends React.Component {
                         {
                             acquireLicensePage:
                                 'https://github.com/carbondigitalus/mayday-command/blob/main/license.md',
-                            contentUrl: `${process.env.NEXT_PUBLIC_PORTAL_URL}/img/logo/knowledge-graph-logo.png`,
+                            contentUrl: `${process.env.NEXT_PUBLIC_PORTAL_URL}${logos.knowledgeGraph.path}`,
                             creator: {
                                 '@type': 'Organization',
-                                'name': 'Mayday Command'
+                                'name': brand.name
                             },
-                            creditText: 'Mayday Command',
-                            copyrightNotice: '© Carbon Digital',
+                            creditText: brand.name,
+                            copyrightNotice: `© ${brand.legalName}`,
                             license: 'https://github.com/carbondigitalus/mayday-command/blob/main/license.md'
                         }
                     ]}
                 />
                 <OrganizationJsonLd
                     type='Organization'
-                    logo={`${process.env.NEXT_PUBLIC_PORTAL_URL}/img/logo/seo-schema-logo.png`}
-                    legalName='Carbon Digital'
-                    name='Mayday Command'
+                    logo={`${process.env.NEXT_PUBLIC_PORTAL_URL}${logos.seoSchema.path}`}
+                    legalName={brand.legalName}
+                    name={brand.name}
                     address={{
                         addressLocality: 'Charlotte',
                         addressRegion: 'NC',
@@ -47,19 +50,19 @@ export default class Document extends React.Component {
                     contactPoint={[
                         {
                             contactType: 'Customer Service',
-                            email: 'hello@maydaycommand.com'
+                            email: brand.contactEmail
                         }
                     ]}
                     sameAs={['https://github.com/carbondigitalus/mayday-command']}
                     url={process.env.NEXT_PUBLIC_PORTAL_URL}
                 />
                 <Head>
-                    <link rel='icon' href='/img/favicon.ico' />
+                    <link rel='icon' href={webFavicon.path} />
                     {/** Preload the splash logo so it shows on first paint. */}
-                    <link rel='preload' as='image' href='/img/logo/logo-horizontal-white.png' />
+                    <link rel='preload' as='image' href={logos.horizontalWhite.path} />
                     <Script src='js/spinner.js' strategy='beforeInteractive' />
                 </Head>
-                <body style={{ background: '#fff', minHeight: '100vh' }}>
+                <body style={{ background: colors.white, minHeight: '100vh' }}>
                     {/** The splash sits before Main/NextScript so it's there on first paint. */}
                     <div
                         id='ssr-splash'
@@ -68,14 +71,14 @@ export default class Document extends React.Component {
                             inset: 0,
                             display: 'grid',
                             placeItems: 'center',
-                            background: '#000',
+                            background: colors.black,
                             zIndex: 2147483647,
                             opacity: 0.95
                         }}
                     >
                         <div style={{ textAlign: 'center' }}>
                             <img
-                                src='/img/logo/logo-horizontal-white.png'
+                                src={logos.horizontalWhite.path}
                                 alt='Loading...'
                                 width={250}
                                 style={{
@@ -85,7 +88,7 @@ export default class Document extends React.Component {
                             />
                             <p
                                 style={{
-                                    color: '#fff',
+                                    color: colors.white,
                                     fontWeight: 700,
                                     fontSize: 24,
                                     marginTop: 12

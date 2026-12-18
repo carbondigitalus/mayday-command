@@ -124,7 +124,7 @@ export default class OrganizationLogoForm extends React.Component<PageProps, Pag
                     <div className='relative'>
                         <Input
                             classNames={{
-                                label: 'font-bold text-greenDarkest! text-md',
+                                label: 'font-bold text-black! text-md',
                                 inputWrapper: ['py-6! cursor-pointer'],
                                 input: ['cursor-pointer']
                             }}
@@ -135,7 +135,7 @@ export default class OrganizationLogoForm extends React.Component<PageProps, Pag
                                     type='button'
                                     onClick={this.openFileUploadDialogue}
                                 >
-                                    <FileImportIcon className='fill-greenDarkest' size={40} />
+                                    <FileImportIcon className='fill-black' size={40} />
                                 </button>
                             }
                             label='New Logo'
@@ -157,7 +157,7 @@ export default class OrganizationLogoForm extends React.Component<PageProps, Pag
                     </div>
 
                     <Button
-                        className='bg-greenDarkest font-bold mt-6 p-6 text-sandLight text-lg uppercase w-full'
+                        className='bg-black font-bold mt-6 p-6 text-white text-lg uppercase w-full'
                         type='submit'
                         isDisabled={!this.state.selectedFile}
                     >

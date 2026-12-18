@@ -1,0 +1,27 @@
+/* The brand's Tailwind theme. Import it right after `@import 'tailwindcss'`. A test fails if these values disagree with
+   `src/colors.ts` and `src/fonts.ts`. Black and white come from Tailwind. */
+@theme {
+    --color-safetyYellow: #ffcc00;
+    --color-safetyYellowLight: #fff5cc;
+
+    /* An app's `_app.tsx` sets the first two to the families it serves. */
+    --font-opensans: sans-serif;
+    --font-roboto: sans-serif;
+    --font-display: var(--font-opensans);
+    --font-body: var(--font-roboto);
+
+    /* Tailwind's and HeroUI's text font, so all text uses the body font unless a class names another. */
+    --font-sans: var(--font-body);
+}
+
+/* Headings use the display font. */
+@layer base {
+    h1,
+    h2,
+    h3,
+    h4,
+    h5,
+    h6 {
+        font-family: var(--font-display);
+    }
+}

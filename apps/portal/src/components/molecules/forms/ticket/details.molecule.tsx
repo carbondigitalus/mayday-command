@@ -144,7 +144,7 @@ export default class TicketDetailsForm extends React.Component<DetailsProps, Det
     private renderDetail(label: string, value: React.ReactNode) {
         return (
             <dl className='mb-3'>
-                <dt className='font-bold text-greenDarkest text-sm'>{label}</dt>
+                <dt className='font-bold text-black text-sm'>{label}</dt>
                 <dd className='text-black'>{value}</dd>
             </dl>
         );
@@ -156,7 +156,7 @@ export default class TicketDetailsForm extends React.Component<DetailsProps, Det
         return (
             <div className='flow-root mb-4'>
                 <Select
-                    classNames={{ label: 'font-bold text-greenDarkest! text-sm' }}
+                    classNames={{ label: 'font-bold text-black! text-sm' }}
                     isDisabled={this.state.isSaving}
                     label={label}
                     labelPlacement='outside'
@@ -187,7 +187,7 @@ export default class TicketDetailsForm extends React.Component<DetailsProps, Det
         return (
             <div className='flow-root mb-4'>
                 <Select
-                    classNames={{ label: 'font-bold text-greenDarkest! text-sm' }}
+                    classNames={{ label: 'font-bold text-black! text-sm' }}
                     isDisabled={isSaving}
                     label='Tags'
                     labelPlacement='outside'
@@ -240,7 +240,7 @@ export default class TicketDetailsForm extends React.Component<DetailsProps, Det
         return (
             <aside
                 aria-label='Ticket details'
-                className='border-2 border-greenDarkest/20 lg:shrink-0 lg:w-80 p-4 rounded-lg w-full'
+                className='border-2 border-black/20 lg:shrink-0 lg:w-80 p-4 rounded-lg w-full'
             >
                 {errorMessage && (
                     <Alert

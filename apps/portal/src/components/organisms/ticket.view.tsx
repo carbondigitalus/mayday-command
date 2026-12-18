@@ -124,7 +124,7 @@ export default class TicketView extends React.Component<ViewProps, ViewState> {
 
         return (
             <li
-                className={`border-2 p-4 rounded-lg ${message.isInternal ? 'bg-safetyYellow/20 border-safetyYellow' : 'border-greenDarkest/20'}`}
+                className={`border-2 p-4 rounded-lg ${message.isInternal ? 'bg-safetyYellow/20 border-safetyYellow' : 'border-black/20'}`}
                 key={`message-${message.id}`}
             >
                 <p className='flex flex-wrap gap-2 items-center mb-2 text-sm'>

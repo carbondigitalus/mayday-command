@@ -231,7 +231,7 @@ describe('OrganizationSinglePage', () => {
                 'src',
                 `${process.env.NEXT_PUBLIC_API_URL}/asset/asset-1`
             );
-            expect(screen.getByAltText('Acme Org Logo')).toHaveClass('border', 'border-greenDarkest');
+            expect(screen.getByAltText('Acme Org Logo')).toHaveClass('border', 'border-black');
         });
 
         it('falls back to the default logo in the preview when the organization has none', async () => {

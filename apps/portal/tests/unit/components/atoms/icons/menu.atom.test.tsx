@@ -11,7 +11,7 @@ describe('MenuIcon', () => {
 
         expect(svg).toHaveAttribute('height', '1.5rem');
         expect(svg).toHaveAttribute('width', '1.5rem');
-        expect(svg).toHaveAttribute('class', 'fill-greenDarkest');
+        expect(svg).toHaveAttribute('class', 'fill-black');
         expect(svg).toHaveAttribute('aria-hidden', 'true');
         expect(svg).toHaveAttribute('viewBox', '0 0 448 512');
     });

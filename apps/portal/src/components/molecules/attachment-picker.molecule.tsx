@@ -91,7 +91,7 @@ export default class AttachmentPicker extends React.Component<PickerProps, Picke
 
         return (
             <div className='flex flex-col gap-2 w-full'>
-                <label id={`${id}-label`} className='font-bold text-greenDarkest text-md' htmlFor={id}>
+                <label id={`${id}-label`} className='font-bold text-black text-md' htmlFor={id}>
                     Attachments (optional)
                 </label>
                 <div

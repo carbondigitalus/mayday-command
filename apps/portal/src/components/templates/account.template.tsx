@@ -29,7 +29,7 @@ export default class AccountTemplate extends React.Component<PageProps> {
 
         return (
             <PortalTemplate documentTitle={`${section?.title} | My Account`} pageTitle='My Account'>
-                <div id='account-page' className='bg-greenDarkest lg:m-20 lg:p-10 lg:w-8/12 m-4 p-4 rounded-2xl'>
+                <div id='account-page' className='bg-black lg:m-20 lg:p-10 lg:w-8/12 m-4 p-4 rounded-2xl'>
                     <div className='bg-white flex flex-col lg:flex-row rounded-2xl'>
                         <nav
                             aria-label='Account sections'
@@ -55,7 +55,7 @@ export default class AccountTemplate extends React.Component<PageProps> {
                             })}
                         </nav>
                         <div className='grow lg:p-10 p-4'>
-                            <h2 className='font-bold mb-5 text-2xl text-greenDarkest'>{this.props.heading}</h2>
+                            <h2 className='font-bold mb-5 text-2xl text-black'>{this.props.heading}</h2>
                             {this.props.children}
                         </div>
                     </div>

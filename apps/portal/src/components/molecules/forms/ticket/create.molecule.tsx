@@ -47,8 +47,8 @@ interface FormState {
     type: TicketType;
 }
 
-const inputClassNames = { inputWrapper: ['pl-6! py-6!'], label: 'font-bold text-greenDarkest! text-md' };
-const selectClassNames = { label: 'font-bold text-greenDarkest! text-md' };
+const inputClassNames = { inputWrapper: ['pl-6! py-6!'], label: 'font-bold text-black! text-md' };
+const selectClassNames = { label: 'font-bold text-black! text-md' };
 
 /** Opens a ticket with its first message and attachments, then returns to the ticket list. */
 export default class TicketCreateForm extends React.Component<Record<string, never>, FormState> {

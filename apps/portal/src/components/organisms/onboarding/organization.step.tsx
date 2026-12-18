@@ -3,6 +3,9 @@ import { Button, ModalBody, ModalHeader } from '@heroui/react';
 import Router from 'next/router';
 import * as React from 'react';
 
+// Shared Modules
+import { brand } from '@mayday-command/branding-config';
+
 // Custom Modules
 import { OrganizationCreateForm } from 'components/molecules/forms';
 import OnboardingStepProps from 'utils/interfaces/onboarding-step-props.interface';
@@ -59,7 +62,7 @@ export default class OrganizationStep extends React.Component<OnboardingStepProp
             return (
                 <>
                     <ModalHeader>
-                        <h3 className='font-bold text-2xl text-greenDarkest'>Create Organization</h3>
+                        <h3 className='font-bold text-2xl text-black'>Create Organization</h3>
                     </ModalHeader>
                     <ModalBody className='pb-8'>
                         <OrganizationCreateForm
@@ -75,16 +78,16 @@ export default class OrganizationStep extends React.Component<OnboardingStepProp
         return (
             <>
                 <ModalHeader>
-                    <h3 className='font-bold text-2xl text-greenDarkest'>Organizations Required</h3>
+                    <h3 className='font-bold text-2xl text-black'>Organizations Required</h3>
                 </ModalHeader>
                 <ModalBody className='pb-8'>
                     <p className='mb-6'>
-                        Organizations are required to do anything within Mayday Command. Create your own, or if someone
+                        Organizations are required to do anything within {brand.name}. Create your own, or if someone
                         has already invited you to theirs, check your pending invites.
                     </p>
                     <div className='flex flex-col gap-4'>
                         <Button
-                            className='bg-greenDarkest font-bold p-6 text-lg text-sandLight uppercase'
+                            className='bg-black font-bold p-6 text-lg text-white uppercase'
                             onPress={this.handleCreateClick}
                         >
                             Create an Organization

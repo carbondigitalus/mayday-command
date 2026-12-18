@@ -11,7 +11,7 @@ describe('MobileScreenIcon', () => {
 
         expect(svg).toHaveAttribute('height', '2rem');
         expect(svg).toHaveAttribute('width', '2rem');
-        expect(svg).toHaveAttribute('class', 'fill-greenDarkest');
+        expect(svg).toHaveAttribute('class', 'fill-black');
         expect(svg).toHaveAttribute('aria-hidden', 'true');
         expect(svg).toHaveAttribute('viewBox', '0 0 640 640');
     });

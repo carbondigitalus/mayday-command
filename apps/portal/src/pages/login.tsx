@@ -5,6 +5,9 @@ import Router from 'next/router';
 import { generateNextSeo } from 'next-seo/pages';
 import * as React from 'react';
 
+// Shared Modules
+import { brand } from '@mayday-command/branding-config';
+
 // Custom Modules
 import Spinner from 'components/atoms/spinner.atom';
 import LoginForm from 'components/molecules/forms/login.molecule';
@@ -143,7 +146,7 @@ export default class HomePage extends React.Component<Record<string, never>, Pag
             <>
                 <Head>
                     {generateNextSeo({
-                        title: 'Login | Mayday Command',
+                        title: `Login | ${brand.name}`,
                         canonical: 'https://maydaycommand.com/login',
                         openGraph: { url: 'https://maydaycommand.com/login' }
                     })}
