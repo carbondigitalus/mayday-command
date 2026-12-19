@@ -65,17 +65,17 @@ export function waitForURL(driver: WebDriver, text: string) {
     return driver.wait(until.urlContains(text), waitMS);
 }
 
-/** What the stub API has been sent so far. */
-export async function recordedRequests(): Promise<RecordedRequest[]> {
-    const response = await fetch(`${stubAPIURL}/__requests`);
+/** What a stub API has been sent so far: the shared one unless `stubURL` names another. */
+export async function recordedRequests(stubURL: string = stubAPIURL): Promise<RecordedRequest[]> {
+    const response = await fetch(`${stubURL}/__requests`);
 
     return (await response.json()) as RecordedRequest[];
 }
 
-/** Tells the stub API whether the install has its platform:admin. It starts true; a spec that turns it off for
- * first-run setup should turn it back on when done, since every spec shares the one stub. */
-export async function setAdminExists(adminExists: boolean): Promise<void> {
-    await fetch(`${stubAPIURL}/__admin-exists`, {
+/** Tells a stub API whether the install has its platform:admin. It starts true. The portal remembers once it has seen
+ * an admin, so a spec that turns this off for first-run setup needs a stub, and a portal, of its own: `stubURL`. */
+export async function setAdminExists(adminExists: boolean, stubURL: string = stubAPIURL): Promise<void> {
+    await fetch(`${stubURL}/__admin-exists`, {
         body: JSON.stringify({ adminExists }),
         headers: { 'Content-Type': 'application/json' },
         method: 'POST'

@@ -156,6 +156,18 @@ describe('Content-Security-Policy (browser, production build)', () => {
         await new Promise((resolve) => stubAPI.close(resolve));
     });
 
+    /** Starts the portal again. It remembers once it has seen an admin, so a page for a fresh install, which the stub
+     * has to be telling it about before this runs, needs a portal that starts with none. */
+    async function restartPortal() {
+        await new Promise((resolve) => {
+            app.once('exit', resolve);
+            app.kill();
+        });
+
+        app = runNext(['start', '--port', String(cspAppPort)]);
+        await waitForPortal();
+    }
+
     /** Opens a page and waits until its scripts have run (the app removes the splash screen once they have) and its
      * data has had time to load. */
     async function open(path: string) {
@@ -184,6 +196,11 @@ describe('Content-Security-Policy (browser, production build)', () => {
 
     it.each(visits)('breaks no rule on $path', async ({ endsAt, isFreshInstall, path }) => {
         await tellStub('/__admin-exists', { adminExists: !isFreshInstall });
+
+        if (isFreshInstall) {
+            await restartPortal();
+        }
+
         await open(path);
 
         expect(new URL(await driver.getCurrentUrl()).pathname).toBe(endsAt ?? path.split('?')[0]);
