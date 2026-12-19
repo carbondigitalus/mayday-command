@@ -90,9 +90,9 @@ gulp.task('env:check', async () => {
     /** Where the shared environment types live. Each app's `tsconfig.json` includes its own file and `global.d.ts`. */
     const envTypesDirectory = join(__dirname, 'packages', 'typescript-config', 'src');
 
-    /** Variables the tooling sets, such as the Next.js build directory the test servers choose. They need no type and the
-     * example file doesn't list them. */
-    const toolingVariables = ['NEXT_DIST_DIR', 'NODE_ENV'];
+    /** Variables the tooling sets, such as the Next.js build directory the test servers choose and the runtime Next
+     * reports to its startup hook. They need no type and the example file doesn't list them. */
+    const toolingVariables = ['NEXT_DIST_DIR', 'NEXT_RUNTIME', 'NODE_ENV'];
 
     /** File types the check reads for `process.env` usage. */
     const codeExtensions = ['.cjs', '.js', '.jsx', '.mjs', '.ts', '.tsx'];
