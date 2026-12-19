@@ -30,7 +30,7 @@ The profile menu holds My Account, Admin Settings (platform admins only) and Log
 
 ## Route protection
 
-On load every portal page calls `POST /account/`. If it fails, the browser goes to `/login`. Admin-area pages send anyone who is not a platform admin to `/`. Until a platform admin exists, every page except `/setup` goes to `/setup/register`, and `/setup/register` goes to `/login` afterwards.
+On load every portal page calls `POST /account/`. If it fails, the browser goes to `/login`. Admin-area pages send anyone who is not a platform admin to `/`. Until a platform admin exists, every page except `/setup` goes to `/setup/register`, and `/setup/register` goes to `/login` afterwards. The portal checks for an admin once as it starts and remembers a yes, so this costs no API call on later page requests. See [First-run setup](../overview/first-run.md).
 
 An organization switcher stores the chosen organization in the `mayday-command-organizationID` cookie and reloads the page.
 
