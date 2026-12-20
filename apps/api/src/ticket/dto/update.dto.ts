@@ -6,14 +6,14 @@ import { IsArray, IsOptional, IsUUID } from 'class-validator';
 import Ticket from 'src/database/ticket.entity';
 
 /** The body of `PATCH /ticket/:ticketID`. Customers may change `priority`, and `status` to close or reopen; anything
- * else they send is dropped. For `departmentID` and `assignedAccountID`, leaving the field out changes nothing and `null` clears it. */
+ * else they send is dropped. For `teamID` and `assignedAccountID`, leaving the field out changes nothing and `null` clears it. */
 export default class TicketUpdateDTO extends PartialType(PickType(Ticket, ['priority', 'status', 'type'])) {
-    /** An active department to send the ticket to, or `null` to clear it. */
+    /** An active team to send the ticket to, or `null` to clear it. */
     @IsOptional()
     @IsUUID()
-    departmentID?: string | null;
+    teamID?: string | null;
 
-    /** The platform admin or agent to assign, or `null` to unassign. Must belong to the ticket's department when it
+    /** The platform admin or agent to assign, or `null` to unassign. Must belong to the ticket's team when it
      * has one. */
     @IsOptional()
     @IsUUID()

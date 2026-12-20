@@ -15,8 +15,6 @@ import AssetsService from 'src/assets/assets.service';
 import configureApp from 'src/app.setup';
 import Account from 'src/database/account.entity';
 import Membership from 'src/database/membership.entity';
-import DepartmentController from 'src/department/department.controller';
-import DepartmentService from 'src/department/department.service';
 import LoggerService from 'src/logger/logger.service';
 import MessageQueueController from 'src/message-queue/mq.controller';
 import MessageQueueService from 'src/message-queue/mq.service';
@@ -24,6 +22,8 @@ import MFAController from 'src/mfa/mfa.controller';
 import MFAService from 'src/mfa/mfa.service';
 import TagController from 'src/tag/tag.controller';
 import TagService from 'src/tag/tag.service';
+import TeamController from 'src/team/team.controller';
+import TeamService from 'src/team/team.service';
 import TicketController from 'src/ticket/ticket.controller';
 import TicketService from 'src/ticket/ticket.service';
 import AllowUnverifiedEmail from 'src/utils/decorators/AllowUnverifiedEmail.decorator';
@@ -62,7 +62,7 @@ const accessSecret = 'e2e-access-secret';
 const cookieName = 'mayday-command-session';
 
 const accountID = '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f';
-const departmentID = '4d5e6f7a-8b9c-4d0e-9f1a-2b3c4d5e6f7a';
+const teamID = '4d5e6f7a-8b9c-4d0e-9f1a-2b3c4d5e6f7a';
 const organizationID = '0f1e2d3c-4b5a-4968-8776-655443322110';
 const tagID = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
 const otherTagID = '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e';
@@ -131,7 +131,7 @@ describe('API HTTP contract (e2e)', () => {
     let messageQueueService: { getQueueStats: jest.Mock; removeAllFailedJobs: jest.Mock };
     let mfaService: { resend: jest.Mock; verify: jest.Mock };
     let assetsService: { getDownloadURL: jest.Mock };
-    let departmentService: { create: jest.Mock; readMine: jest.Mock; removeMember: jest.Mock };
+    let teamService: { create: jest.Mock; readMine: jest.Mock; removeMember: jest.Mock };
     let tagService: { readAll: jest.Mock };
     let ticketService: { addMessage: jest.Mock; create: jest.Mock; readAll: jest.Mock; readOne: jest.Mock };
     let verificationService: { emailConfirm: jest.Mock; emailRequest: jest.Mock; emailResend: jest.Mock };
@@ -157,7 +157,7 @@ describe('API HTTP contract (e2e)', () => {
         messageQueueService = { getQueueStats: jest.fn(), removeAllFailedJobs: jest.fn() };
         mfaService = { resend: jest.fn(), verify: jest.fn() };
         assetsService = { getDownloadURL: jest.fn() };
-        departmentService = { create: jest.fn(), readMine: jest.fn(), removeMember: jest.fn() };
+        teamService = { create: jest.fn(), readMine: jest.fn(), removeMember: jest.fn() };
         tagService = { readAll: jest.fn() };
         ticketService = { addMessage: jest.fn(), create: jest.fn(), readAll: jest.fn(), readOne: jest.fn() };
         verificationService = { emailConfirm: jest.fn(), emailRequest: jest.fn(), emailResend: jest.fn() };
@@ -166,7 +166,7 @@ describe('API HTTP contract (e2e)', () => {
             controllers: [
                 AccountController,
                 AssetsController,
-                DepartmentController,
+                TeamController,
                 MessageQueueController,
                 MFAController,
                 ProbeController,
@@ -180,7 +180,7 @@ describe('API HTTP contract (e2e)', () => {
                 RolesGuard,
                 { provide: AccountService, useValue: accountService },
                 { provide: AssetsService, useValue: assetsService },
-                { provide: DepartmentService, useValue: departmentService },
+                { provide: TeamService, useValue: teamService },
                 {
                     provide: LoggerService,
                     useValue: { debug: jest.fn(), error: jest.fn(), log: jest.fn(), warn: jest.fn() }
@@ -843,64 +843,62 @@ describe('API HTTP contract (e2e)', () => {
         });
     });
 
-    describe('department routes', () => {
-        it('only let platform admins create a department', async () => {
+    describe('team routes', () => {
+        it('only let platform admins create a team', async () => {
             await request(app.getHttpServer())
-                .post('/department')
+                .post('/team')
                 .set('Cookie', sessionCookie('agent@example.com'))
                 .send({ code: 'buildings', name: 'Buildings' })
                 .expect(403);
-            expect(departmentService.create).not.toHaveBeenCalled();
+            expect(teamService.create).not.toHaveBeenCalled();
 
             await request(app.getHttpServer())
-                .post('/department')
+                .post('/team')
                 .set('Cookie', sessionCookie('staff@example.com'))
                 .send({ code: 'buildings', name: 'Buildings' })
                 .expect(201);
-            expect(departmentService.create).toHaveBeenCalledWith({ code: 'buildings', name: 'Buildings' });
+            expect(teamService.create).toHaveBeenCalledWith({ code: 'buildings', name: 'Buildings' });
         });
 
         it('refuse a code email triggers could not read (400)', async () => {
             await request(app.getHttpServer())
-                .post('/department')
+                .post('/team')
                 .set('Cookie', sessionCookie('staff@example.com'))
                 .send({ code: 'Building Ops', name: 'Buildings' })
                 .expect(400);
         });
 
-        it('serve /department/mine to platform agents instead of reading "mine" as an ID', async () => {
-            departmentService.readMine.mockResolvedValue([{ code: 'billing', id: departmentID, name: 'Billing' }]);
+        it('serve /team/mine to platform agents instead of reading "mine" as an ID', async () => {
+            teamService.readMine.mockResolvedValue([{ code: 'billing', id: teamID, name: 'Billing' }]);
 
             const response = await request(app.getHttpServer())
-                .get('/department/mine')
+                .get('/team/mine')
                 .set('Cookie', sessionCookie('agent@example.com'))
                 .expect(200);
 
-            expect(response.body).toEqual({ data: [{ code: 'billing', id: departmentID, name: 'Billing' }] });
-            expect(departmentService.readMine).toHaveBeenCalledWith(
-                expect.objectContaining({ id: expect.any(String) })
-            );
+            expect(response.body).toEqual({ data: [{ code: 'billing', id: teamID, name: 'Billing' }] });
+            expect(teamService.readMine).toHaveBeenCalledWith(expect.objectContaining({ id: expect.any(String) }));
         });
 
-        it('keep /department/mine closed to customers (403)', async () => {
-            departmentService.readMine.mockClear();
+        it('keep /team/mine closed to customers (403)', async () => {
+            teamService.readMine.mockClear();
 
             await request(app.getHttpServer())
-                .get('/department/mine')
+                .get('/team/mine')
                 .set('Cookie', sessionCookie('member@example.com'))
                 .expect(403);
-            expect(departmentService.readMine).not.toHaveBeenCalled();
+            expect(teamService.readMine).not.toHaveBeenCalled();
         });
 
         it('read the member to remove from the body, and pass the admin who removed them', async () => {
             await request(app.getHttpServer())
-                .delete(`/department/member/${departmentID}`)
+                .delete(`/team/member/${teamID}`)
                 .set('Cookie', sessionCookie('staff@example.com'))
                 .send({ accountID })
                 .expect(200);
 
-            expect(departmentService.removeMember).toHaveBeenCalledWith(
-                departmentID,
+            expect(teamService.removeMember).toHaveBeenCalledWith(
+                teamID,
                 accountID,
                 expect.objectContaining({ id: 'acc-s' })
             );

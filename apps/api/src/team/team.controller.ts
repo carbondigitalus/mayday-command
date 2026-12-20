@@ -26,12 +26,12 @@ import { platformRoles } from '@mayday-command/utils/constants/roles.constants';
 import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
 
 // Custom Modules
-import DepartmentService from './department.service';
-import DepartmentCreateDTO from './dto/create.dto';
-import DepartmentMemberDTO from './dto/member.dto';
-import DepartmentUpdateDTO from './dto/update.dto';
+import TeamCreateDTO from './dto/create.dto';
+import TeamMemberDTO from './dto/member.dto';
+import TeamUpdateDTO from './dto/update.dto';
+import TeamService from './team.service';
 import Account from 'src/database/account.entity';
-import Department from 'src/database/department.entity';
+import Team from 'src/database/team.entity';
 import memberSchema from 'src/utils/constants/member-schema';
 import successSchema from 'src/utils/constants/success-schema';
 import GetAccountData from 'src/utils/decorators/GetAccountData.decorator';
@@ -39,9 +39,9 @@ import RequiresRole from 'src/utils/decorators/RequiresRole.decorator';
 import JWTAccessTokenGuard from 'src/utils/guards/JWTAccessTokenGuard.guard';
 import RolesGuard from 'src/utils/guards/RolesGuard.guard';
 
-/** A department with its members, as `GET /department/:departmentID` returns it: only the member fields a staff list
+/** A team with its members, as `GET /team/:teamID` returns it: only the member fields a staff list
  * needs. */
-const departmentDetailSchema: SchemaObject = {
+const teamDetailSchema: SchemaObject = {
     properties: {
         accountList: { items: memberSchema, type: 'array' },
         code: { type: 'string' },
@@ -55,41 +55,41 @@ const departmentDetailSchema: SchemaObject = {
     type: 'object'
 };
 
-/** Route /department */
-@ApiTags('Department')
+/** Route /team */
+@ApiTags('Team')
 @UseInterceptors(ClassSerializerInterceptor)
-@Controller('department')
-export default class DepartmentController {
-    constructor(private departmentService: DepartmentService) {}
+@Controller('team')
+export default class TeamController {
+    constructor(private teamService: TeamService) {}
 
-    /** `POST /department/member/:departmentID`: adds the platform admin or agent named by `accountID` in the body to
-     * the department. Platform admin only. */
+    /** `POST /team/member/:teamID`: adds the platform admin or agent named by `accountID` in the body to
+     * the team. Platform admin only. */
     @ApiCookieAuth()
     @ApiCreatedResponse({ description: 'The account is added.', schema: successSchema })
     @UseGuards(JWTAccessTokenGuard, RolesGuard)
     @RequiresRole(AccountRole.PlatformAdmin)
-    @Post('member/:departmentID')
-    departmentAddMember(@Param('departmentID', ParseUUIDPipe) departmentID: string, @Body() data: DepartmentMemberDTO) {
-        return this.departmentService.addMember(departmentID, data.accountID);
+    @Post('member/:teamID')
+    teamAddMember(@Param('teamID', ParseUUIDPipe) teamID: string, @Body() data: TeamMemberDTO) {
+        return this.teamService.addMember(teamID, data.accountID);
     }
 
-    /** `POST /department`: creates a department. Platform admin only. */
+    /** `POST /team`: creates a team. Platform admin only. */
     @ApiCookieAuth()
     @UseGuards(JWTAccessTokenGuard, RolesGuard)
     @RequiresRole(AccountRole.PlatformAdmin)
     @Post()
-    departmentCreateOne(@Body() data: DepartmentCreateDTO) {
-        return this.departmentService.create(data);
+    teamCreateOne(@Body() data: TeamCreateDTO) {
+        return this.teamService.create(data);
     }
 
-    /** `GET /department`: the departments to pick from. Any role; platform admins and agents also see inactive ones and
-     * each department's `memberCount`. */
+    /** `GET /team`: the teams to pick from. Any role; platform admins and agents also see inactive ones and
+     * each team's `memberCount`. */
     @ApiCookieAuth()
     @ApiOkResponse({
-        description: 'The departments, ordered by name.',
+        description: 'The teams, ordered by name.',
         schema: {
             items: {
-                allOf: [{ $ref: getSchemaPath(Department) }],
+                allOf: [{ $ref: getSchemaPath(Team) }],
                 properties: { memberCount: { description: 'Only for platform admins and agents.', type: 'integer' } }
             },
             type: 'array'
@@ -98,14 +98,14 @@ export default class DepartmentController {
     @UseGuards(JWTAccessTokenGuard, RolesGuard)
     @RequiresRole(Object.values(AccountRole))
     @Get()
-    departmentReadAll(@GetAccountData('account') account: Account) {
-        return this.departmentService.readAll(account);
+    teamReadAll(@GetAccountData('account') account: Account) {
+        return this.teamService.readAll(account);
     }
 
-    /** `GET /department/mine`: the active departments the signed-in account belongs to. Platform admin or agent. */
+    /** `GET /team/mine`: the active teams the signed-in account belongs to. Platform admin or agent. */
     @ApiCookieAuth()
     @ApiOkResponse({
-        description: 'The departments, ordered by name.',
+        description: 'The teams, ordered by name.',
         schema: {
             items: {
                 properties: {
@@ -122,46 +122,46 @@ export default class DepartmentController {
     @UseGuards(JWTAccessTokenGuard, RolesGuard)
     @RequiresRole(platformRoles)
     @Get('mine')
-    departmentReadMine(@GetAccountData('account') account: Account) {
-        return this.departmentService.readMine(account);
+    teamReadMine(@GetAccountData('account') account: Account) {
+        return this.teamService.readMine(account);
     }
 
-    /** `GET /department/:departmentID`: one department with its members. Platform admin or agent. */
+    /** `GET /team/:teamID`: one team with its members. Platform admin or agent. */
     @ApiCookieAuth()
-    @ApiOkResponse({ schema: departmentDetailSchema })
+    @ApiOkResponse({ schema: teamDetailSchema })
     @UseGuards(JWTAccessTokenGuard, RolesGuard)
     @RequiresRole(platformRoles)
-    @Get(':departmentID')
-    departmentReadOne(@Param('departmentID', ParseUUIDPipe) departmentID: string) {
-        return this.departmentService.readOne(departmentID);
+    @Get(':teamID')
+    teamReadOne(@Param('teamID', ParseUUIDPipe) teamID: string) {
+        return this.teamService.readOne(teamID);
     }
 
-    /** `DELETE /department/member/:departmentID`: removes the account named by `accountID` in the body from the
-     * department, unassigning it from the department's active tickets. Platform admin only. */
+    /** `DELETE /team/member/:teamID`: removes the account named by `accountID` in the body from the
+     * team, unassigning it from the team's active tickets. Platform admin only. */
     @ApiCookieAuth()
     @ApiOkResponse({ description: 'The account is removed.', schema: successSchema })
     @UseGuards(JWTAccessTokenGuard, RolesGuard)
     @RequiresRole(AccountRole.PlatformAdmin)
-    @Delete('member/:departmentID')
-    departmentRemoveMember(
-        @Param('departmentID', ParseUUIDPipe) departmentID: string,
-        @Body() data: DepartmentMemberDTO,
+    @Delete('member/:teamID')
+    teamRemoveMember(
+        @Param('teamID', ParseUUIDPipe) teamID: string,
+        @Body() data: TeamMemberDTO,
         @GetAccountData('account') account: Account
     ) {
-        return this.departmentService.removeMember(departmentID, data.accountID, account);
+        return this.teamService.removeMember(teamID, data.accountID, account);
     }
 
-    /** `PATCH /department/:departmentID`: updates the department's name, code or active state. Setting `isActive` to
+    /** `PATCH /team/:teamID`: updates the team's name, code or active state. Setting `isActive` to
      * false retires it and sends its active tickets back to the unassigned queue. Platform admin only. */
     @ApiCookieAuth()
     @UseGuards(JWTAccessTokenGuard, RolesGuard)
     @RequiresRole(AccountRole.PlatformAdmin)
-    @Patch(':departmentID')
-    departmentUpdateOne(
-        @Param('departmentID', ParseUUIDPipe) departmentID: string,
-        @Body() data: DepartmentUpdateDTO,
+    @Patch(':teamID')
+    teamUpdateOne(
+        @Param('teamID', ParseUUIDPipe) teamID: string,
+        @Body() data: TeamUpdateDTO,
         @GetAccountData('account') account: Account
     ) {
-        return this.departmentService.update(departmentID, data, account);
+        return this.teamService.update(teamID, data, account);
     }
 }

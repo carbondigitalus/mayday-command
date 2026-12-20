@@ -4,43 +4,43 @@ import axios from 'axios';
 import * as React from 'react';
 
 // Shared Modules
-import DepartmentDTO from '@mayday-command/utils/dtos/Department.dto';
+import TeamDTO from '@mayday-command/utils/dtos/Team.dto';
 
 // Custom Modules
 import { AdminTemplate } from 'components/templates';
 
-/** The departments, and the request's loading and error state. */
+/** The teams, and the request's loading and error state. */
 interface PageState {
-    departments: DepartmentDTO[];
     errorMessage: string;
     isError: boolean;
     isLoading: boolean;
+    teams: TeamDTO[];
 }
 
-/** Platform admins' list of every department, inactive ones included. */
-export default class AdminDepartmentsPage extends React.Component<Record<string, never>, PageState> {
+/** Platform admins' list of every team, inactive ones included. */
+export default class AdminTeamsPage extends React.Component<Record<string, never>, PageState> {
     constructor(props: Record<string, never>) {
         super(props);
 
-        this.state = { departments: [], errorMessage: '', isError: false, isLoading: true };
+        this.state = { errorMessage: '', isError: false, isLoading: true, teams: [] };
     }
 
     componentDidMount(): void {
-        this.onLoadDepartments();
+        this.onLoadTeams();
     }
 
-    private async onLoadDepartments() {
+    private async onLoadTeams() {
         return await axios({
             method: 'get',
-            url: `${process.env.NEXT_PUBLIC_API_URL}/department`,
+            url: `${process.env.NEXT_PUBLIC_API_URL}/team`,
             withCredentials: true
         })
             .then((res) => {
-                this.setState({ departments: res.data.data, isLoading: false });
+                this.setState({ isLoading: false, teams: res.data.data });
             })
             .catch((error) => {
                 this.setState({
-                    errorMessage: error.response?.data?.message ?? 'Unable to load departments.',
+                    errorMessage: error.response?.data?.message ?? 'Unable to load teams.',
                     isError: true,
                     isLoading: false
                 });
@@ -49,21 +49,19 @@ export default class AdminDepartmentsPage extends React.Component<Record<string,
     }
 
     render() {
-        const { departments, errorMessage, isError, isLoading } = this.state;
+        const { errorMessage, isError, isLoading, teams } = this.state;
 
         return (
-            <AdminTemplate documentTitle='Departments | Admin' pageTitle='Department Administration'>
+            <AdminTemplate documentTitle='Teams | Admin' pageTitle='Team Administration'>
                 <div className='page-content'>
-                    <h1 className='border-b-4 border-safetyYellow font-bold mb-6 pb-2 text-3xl text-black'>
-                        Departments
-                    </h1>
+                    <h1 className='border-b-4 border-safetyYellow font-bold mb-6 pb-2 text-3xl text-black'>Teams</h1>
 
                     <div className='flex justify-end mb-4'>
                         <Link
                             className='bg-safetyYellow font-bold px-4 py-2 rounded-lg text-black uppercase'
-                            href='/admin/departments/create'
+                            href='/admin/teams/create'
                         >
-                            Create Department
+                            Create Team
                         </Link>
                     </div>
 
@@ -79,15 +77,12 @@ export default class AdminDepartmentsPage extends React.Component<Record<string,
                         />
                     )}
 
-                    {isLoading && <p>Loading departments...</p>}
+                    {isLoading && <p>Loading teams...</p>}
 
-                    {!isLoading && !isError && departments.length === 0 && <p>There are no departments yet.</p>}
+                    {!isLoading && !isError && teams.length === 0 && <p>There are no teams yet.</p>}
 
-                    {!isLoading && departments.length > 0 && (
-                        <Table
-                            aria-label='Departments'
-                            classNames={{ th: 'bg-black font-bold text-safetyYellow text-sm' }}
-                        >
+                    {!isLoading && teams.length > 0 && (
+                        <Table aria-label='Teams' classNames={{ th: 'bg-black font-bold text-safetyYellow text-sm' }}>
                             <TableHeader>
                                 <TableColumn>Name</TableColumn>
                                 <TableColumn>Code</TableColumn>
@@ -96,26 +91,25 @@ export default class AdminDepartmentsPage extends React.Component<Record<string,
                                 <TableColumn>Last updated</TableColumn>
                             </TableHeader>
                             <TableBody>
-                                {departments.map((department) => (
-                                    <TableRow key={department.id}>
+                                {teams.map((team) => (
+                                    <TableRow key={team.id}>
                                         <TableCell>
                                             <Link
                                                 className='font-bold text-black text-sm underline'
-                                                href={`/admin/departments/${department.id}`}
+                                                href={`/admin/teams/${team.id}`}
                                             >
-                                                {department.name}
+                                                {team.name}
                                             </Link>
                                         </TableCell>
-                                        <TableCell>{department.code}</TableCell>
-                                        <TableCell>{department.memberCount}</TableCell>
+                                        <TableCell>{team.code}</TableCell>
+                                        <TableCell>{team.memberCount}</TableCell>
                                         <TableCell>
-                                            <Chip color={department.isActive ? 'success' : 'danger'} variant='solid'>
-                                                {department.isActive ? 'Active' : 'Inactive'}
+                                            <Chip color={team.isActive ? 'success' : 'danger'} variant='solid'>
+                                                {team.isActive ? 'Active' : 'Inactive'}
                                             </Chip>
                                         </TableCell>
                                         <TableCell>
-                                            {department.updatedOn &&
-                                                new Date(department.updatedOn).toLocaleDateString('en-US')}
+                                            {team.updatedOn && new Date(team.updatedOn).toLocaleDateString('en-US')}
                                         </TableCell>
                                     </TableRow>
                                 ))}

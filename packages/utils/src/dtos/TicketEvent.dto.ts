@@ -12,7 +12,7 @@ export default class TicketEvent {
     fromValue?: string | null;
     /** The value after the change, in the same form as {@link TicketEvent.fromValue}. */
     toValue?: string | null;
-    /** The person or department {@link TicketEvent.fromValue} names. Only sent with account and department events. */
+    /** The person or team {@link TicketEvent.fromValue} names. Only sent with account and team events. */
     fromLabel?: string | null;
     /** The same for {@link TicketEvent.toValue}. */
     toLabel?: string | null;

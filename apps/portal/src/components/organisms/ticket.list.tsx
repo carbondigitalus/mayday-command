@@ -20,10 +20,10 @@ import * as React from 'react';
 
 // Shared Modules
 import { platformRoles } from '@mayday-command/utils/constants/roles.constants';
-import { activeStatusFilter, myDepartmentsFilter } from '@mayday-command/utils/constants/ticket.constants';
-import DepartmentDTO from '@mayday-command/utils/dtos/Department.dto';
+import { activeStatusFilter, myTeamsFilter } from '@mayday-command/utils/constants/ticket.constants';
 import OrganizationDTO from '@mayday-command/utils/dtos/Organization.dto';
 import TagDTO from '@mayday-command/utils/dtos/Tag.dto';
+import TeamDTO from '@mayday-command/utils/dtos/Team.dto';
 import TicketDTO from '@mayday-command/utils/dtos/Ticket.dto';
 import TicketPriority from '@mayday-command/utils/enums/TicketPriority.enum';
 import TicketStatus from '@mayday-command/utils/enums/TicketStatus.enum';
@@ -38,18 +38,18 @@ import { priorityDetails, statusDetails, typeDetails } from 'utils/helpers/ticke
 /** What the list is narrowed by. An empty string means no filter. */
 interface Filters {
     assignee: string;
-    departmentID: string;
     organizationID: string;
     priority: string;
     search: string;
     status: string;
     tagID: string;
+    teamID: string;
     type: string;
 }
 
 /** Which tickets the list starts with: `all` of the ones the account may see, the active tickets of the
- * `department`s the account belongs to, or the active tickets assigned to the account (`mine`). */
-export type TicketListView = 'all' | 'department' | 'mine';
+ * `team`s the account belongs to, or the active tickets assigned to the account (`mine`). */
+export type TicketListView = 'all' | 'mine' | 'team';
 
 export interface TicketListProps {
     /** Defaults to `all`. */
@@ -59,9 +59,6 @@ export interface TicketListProps {
 /** The filters as typed, the ones last searched with, the page of tickets, and the request's state. */
 interface ListState {
     applied: Filters;
-    departmentList: DepartmentDTO[];
-    /** Whether the department list has loaded, so an empty one can be told apart from one not yet answered. */
-    departmentsLoaded: boolean;
     errorMessage: string;
     filters: Filters;
     isLoading: boolean;
@@ -69,6 +66,9 @@ interface ListState {
     organizationList: OrganizationDTO[];
     page: number;
     tagList: TagDTO[];
+    teamList: TeamDTO[];
+    /** Whether the team list has loaded, so an empty one can be told apart from one not yet answered. */
+    teamsLoaded: boolean;
     tickets: TicketDTO[];
     total: number;
 }
@@ -83,12 +83,12 @@ const assigneeOptions = [
 
 const emptyFilters: Filters = {
     assignee: '',
-    departmentID: '',
     organizationID: '',
     priority: '',
     search: '',
     status: '',
     tagID: '',
+    teamID: '',
     type: ''
 };
 
@@ -98,15 +98,15 @@ const pageLimit = 25;
  * else sees the notice instead of the list. */
 const viewDetails: Record<TicketListView, { filters: Filters; staffNotice?: string; title: string }> = {
     all: { filters: emptyFilters, title: 'Tickets' },
-    department: {
-        filters: { ...emptyFilters, departmentID: myDepartmentsFilter, status: activeStatusFilter },
-        staffNotice: 'Department tickets are for the staff who work them.',
-        title: 'Department Tickets'
-    },
     mine: {
         filters: { ...emptyFilters, assignee: 'mine', status: activeStatusFilter },
         staffNotice: 'Tickets are assigned to the staff who work them.',
         title: 'My Tickets'
+    },
+    team: {
+        filters: { ...emptyFilters, teamID: myTeamsFilter, status: activeStatusFilter },
+        staffNotice: 'Team tickets are for the staff who work them.',
+        title: 'Team Tickets'
     }
 };
 
@@ -116,8 +116,8 @@ function personName(person?: { firstName?: string; lastName?: string } | null): 
 }
 
 /** The tickets the signed-in account may see, with filters and paging. Platform staff can also filter by
- * organization, assignee and tag. The `department` view starts with the active tickets of the account's
- * departments, and the `mine` view with the active tickets assigned to the account, without the assignee
+ * organization, assignee and tag. The `team` view starts with the active tickets of the account's
+ * teams, and the `mine` view with the active tickets assigned to the account, without the assignee
  * filter and column. Must render inside the portal template, which provides the account. */
 export default class TicketList extends React.Component<TicketListProps, ListState> {
     static contextType = AccountContext;
@@ -130,8 +130,6 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
 
         this.state = {
             applied: filters,
-            departmentList: [],
-            departmentsLoaded: false,
             errorMessage: '',
             filters,
             isLoading: true,
@@ -139,6 +137,8 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
             organizationList: [],
             page: 1,
             tagList: [],
+            teamList: [],
+            teamsLoaded: false,
             tickets: [],
             total: 0
         };
@@ -157,8 +157,8 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
             this.onLoadOrganizations();
             this.onLoadTags();
 
-            if (this.props.view === 'department') {
-                this.onLoadDepartments();
+            if (this.props.view === 'team') {
+                this.onLoadTeams();
             }
         }
     }
@@ -185,17 +185,6 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
         this.onLoadTickets(1, this.state.filters);
     }
 
-    /** Loads the departments the signed-in account belongs to, for the department filter. */
-    private async onLoadDepartments() {
-        return await axios({
-            method: 'get',
-            url: `${process.env.NEXT_PUBLIC_API_URL}/department/mine`,
-            withCredentials: true
-        })
-            .then((res) => this.setState({ departmentList: res.data.data, departmentsLoaded: true }))
-            .catch((error) => console.log('Error Received:\n', error));
-    }
-
     private async onLoadOrganizations() {
         return await axios({
             method: 'get',
@@ -217,6 +206,17 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
             .catch((error) => console.log('Error Received:\n', error));
     }
 
+    /** Loads the teams the signed-in account belongs to, for the team filter. */
+    private async onLoadTeams() {
+        return await axios({
+            method: 'get',
+            url: `${process.env.NEXT_PUBLIC_API_URL}/team/mine`,
+            withCredentials: true
+        })
+            .then((res) => this.setState({ teamList: res.data.data, teamsLoaded: true }))
+            .catch((error) => console.log('Error Received:\n', error));
+    }
+
     /** Loads `page` of the tickets matching `filters`, which become the filters paging continues with. */
     private async onLoadTickets(page: number, filters: Filters) {
         this.setState({ applied: filters, errorMessage: '', isLoading: true });
@@ -225,7 +225,6 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
             method: 'get',
             params: {
                 assignee: filters.assignee || undefined,
-                departmentID: filters.departmentID || undefined,
                 limit: this.state.limit,
                 organizationID: filters.organizationID || undefined,
                 page,
@@ -233,6 +232,7 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
                 search: filters.search.trim() || undefined,
                 status: filters.status || undefined,
                 tagID: filters.tagID || undefined,
+                teamID: filters.teamID || undefined,
                 type: filters.type || undefined
             },
             url: `${process.env.NEXT_PUBLIC_API_URL}/ticket`,
@@ -276,8 +276,8 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
                 )}
             </TableCell>,
             <TableCell key='organization'>{ticket.organization?.name}</TableCell>,
-            ...(this.props.view === 'department'
-                ? [<TableCell key='department'>{ticket.assignedDepartment?.name ?? '—'}</TableCell>]
+            ...(this.props.view === 'team'
+                ? [<TableCell key='team'>{ticket.assignedTeam?.name ?? '—'}</TableCell>]
                 : []),
             <TableCell key='requester'>{personName(ticket.requester)}</TableCell>,
             ...(this.props.view === 'mine'
@@ -341,8 +341,6 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
         }
 
         const {
-            departmentList,
-            departmentsLoaded,
             errorMessage,
             filters,
             isLoading,
@@ -350,22 +348,21 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
             organizationList,
             page,
             tagList,
+            teamList,
+            teamsLoaded,
             tickets,
             total
         } = this.state;
         const lastPage = Math.max(1, Math.ceil(total / limit));
-        const isInNoDepartment =
-            this.props.view === 'department' &&
-            departmentsLoaded &&
-            departmentList.length === 0 &&
-            filters.departmentID === myDepartmentsFilter;
+        const isInNoTeam =
+            this.props.view === 'team' && teamsLoaded && teamList.length === 0 && filters.teamID === myTeamsFilter;
         const columnList = [
             '#',
             'Subject',
             'Status',
             'Priority',
             'Organization',
-            ...(this.props.view === 'department' ? ['Department'] : []),
+            ...(this.props.view === 'team' ? ['Team'] : []),
             'Requester',
             ...(this.props.view === 'mine' ? [] : ['Assignee']),
             'Last activity'
@@ -401,8 +398,8 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
 
                         {!isLoading && !errorMessage && tickets.length === 0 && (
                             <p>
-                                {isInNoDepartment
-                                    ? "You aren't in any department yet. Ask an administrator to add you to one."
+                                {isInNoTeam
+                                    ? "You aren't in any team yet. Ask an administrator to add you to one."
                                     : 'No tickets match that search.'}
                             </p>
                         )}
@@ -496,15 +493,15 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
                                     }))
                                 )}
                             {this.isStaff &&
-                                this.props.view === 'department' &&
+                                this.props.view === 'team' &&
                                 this.renderFilter(
-                                    'departmentID',
-                                    'Department',
+                                    'teamID',
+                                    'Team',
                                     [
-                                        { key: myDepartmentsFilter, label: 'All my departments' },
-                                        ...departmentList.map((department) => ({
-                                            key: String(department.id),
-                                            label: String(department.name)
+                                        { key: myTeamsFilter, label: 'All my teams' },
+                                        ...teamList.map((team) => ({
+                                            key: String(team.id),
+                                            label: String(team.name)
                                         }))
                                     ],
                                     false

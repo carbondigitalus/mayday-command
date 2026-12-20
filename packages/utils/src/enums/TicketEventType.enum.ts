@@ -4,11 +4,6 @@ enum TicketEventType {
     AccountChanged = 'account-changed',
     /** The ticket was created. No values. */
     Created = 'created',
-    /** The ticket's department was retired while the ticket was still active, so the department was cleared.
-     * `fromValue` is the department's ID. */
-    DepartmentArchived = 'department-archived',
-    /** The assigned department changed. Values are department IDs. */
-    DepartmentChanged = 'department-changed',
     /** The priority changed. Values are `TicketPriority` values. */
     PriorityChanged = 'priority-changed',
     /** The status changed. Values are `TicketStatus` values. */
@@ -17,6 +12,11 @@ enum TicketEventType {
     TagAdded = 'tag-added',
     /** A tag was removed. `fromValue` is the tag's slug. */
     TagRemoved = 'tag-removed',
+    /** The ticket's team was retired while the ticket was still active, so the team was cleared.
+     * `fromValue` is the team's ID. */
+    TeamArchived = 'team-archived',
+    /** The assigned team changed. Values are team IDs. */
+    TeamChanged = 'team-changed',
     /** The type changed. Values are `TicketType` values. */
     TypeChanged = 'type-changed'
 }

@@ -12,7 +12,7 @@ import { Brackets, FindOptionsSelect, In, LessThan, Not, Repository } from 'type
 
 // Shared Modules
 import { platformRoles } from '@mayday-command/utils/constants/roles.constants';
-import { activeStatusFilter, myDepartmentsFilter } from '@mayday-command/utils/constants/ticket.constants';
+import { activeStatusFilter, myTeamsFilter } from '@mayday-command/utils/constants/ticket.constants';
 import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
 import TicketEventType from '@mayday-command/utils/enums/TicketEventType.enum';
 import TicketStatus from '@mayday-command/utils/enums/TicketStatus.enum';
@@ -27,10 +27,10 @@ import TicketNotificationService from './ticket-notification.service';
 import AssetsService from 'src/assets/assets.service';
 import Account from 'src/database/account.entity';
 import Asset from 'src/database/asset.entity';
-import Department from 'src/database/department.entity';
 import Membership from 'src/database/membership.entity';
 import Organization from 'src/database/organization.entity';
 import Tag from 'src/database/tag.entity';
+import Team from 'src/database/team.entity';
 import TicketEvent from 'src/database/ticket-event.entity';
 import TicketMessage from 'src/database/ticket-message.entity';
 import Ticket from 'src/database/ticket.entity';
@@ -53,7 +53,7 @@ const accountSummarySelect: FindOptionsSelect<Account> = { firstName: true, id: 
 /** Everything a ticket's detail view loads, including what access checks and reopen cleanup need. */
 const ticketDetailSelect: FindOptionsSelect<Ticket> = {
     assignedAccount: { ...accountSummarySelect, role: true },
-    assignedDepartment: { code: true, id: true, isActive: true, name: true },
+    assignedTeam: { code: true, id: true, isActive: true, name: true },
     channel: true,
     createdBy: accountSummarySelect,
     createdOn: true,
@@ -83,19 +83,19 @@ const announcedTicketStatuses: TicketStatus[] = [TicketStatus.Closed, TicketStat
 /** Events only platform staff see, because tags are staff only. */
 const staffOnlyEventTypes: TicketEventType[] = [TicketEventType.TagAdded, TicketEventType.TagRemoved];
 
-/** Events whose values are department IDs. */
-const departmentEventTypes: TicketEventType[] = [TicketEventType.DepartmentArchived, TicketEventType.DepartmentChanged];
+/** Events whose values are team IDs. */
+const teamEventTypes: TicketEventType[] = [TicketEventType.TeamArchived, TicketEventType.TeamChanged];
 
 /** Tickets: creating them, replying, changing them, and reading them within each role's visibility. */
 @Injectable()
 export default class TicketService {
-    /** The account, department, organization, tag, ticket and ticket message repositories, plus the assets service, the
+    /** The account, team, organization, tag, ticket and ticket message repositories, plus the assets service, the
      * logger and the service that emails people about what happens on a ticket. */
     constructor(
         @InjectRepository(Account)
         private accountRepository: Repository<Account>,
-        @InjectRepository(Department)
-        private departmentRepository: Repository<Department>,
+        @InjectRepository(Team)
+        private teamRepository: Repository<Team>,
         @InjectRepository(Membership)
         private membershipRepository: Repository<Membership>,
         @InjectRepository(Organization)
@@ -266,9 +266,9 @@ export default class TicketService {
      * recorded with a "tag added" event. A customer's requester, assignee and tags are dropped rather than refused.
      * Uploaded attachments are deleted again if saving the ticket fails. Once it's saved, the requester is sent a receipt
      * and the assignee, if any, an alert.
-     * @throws NotFoundException when the organization, department or assignee doesn't exist, or a customer doesn't
+     * @throws NotFoundException when the organization, team or assignee doesn't exist, or a customer doesn't
      * belong to the organization.
-     * @throws BadRequestException when the requester, department or assignee isn't allowed. */
+     * @throws BadRequestException when the requester, team or assignee isn't allowed. */
     async create(data: TicketCreateDTO, files: Express.Multer.File[] | undefined, creator: Account) {
         const logContext = 'TicketService-create';
 
@@ -295,14 +295,12 @@ export default class TicketService {
             ? await this.findRequester(data.requesterID, organization.id, creator, logContext)
             : creator;
         const tagList = tagIDList ? await this.findTags([tagIDList].flat(), logContext) : [];
-        const assignedDepartment = data.departmentID
-            ? await this.findActiveDepartment(data.departmentID, logContext)
-            : null;
+        const assignedTeam = data.teamID ? await this.findActiveTeam(data.teamID, logContext) : null;
         const assignedAccount = assignedAccountID
             ? await this.findAssignableAccount(assignedAccountID, logContext)
             : null;
 
-        await this.assertAssignment(assignedDepartment, assignedAccount, logContext);
+        await this.assertAssignment(assignedTeam, assignedAccount, logContext);
 
         const attachmentList = await this.uploadAttachments(files, creator);
 
@@ -313,7 +311,7 @@ export default class TicketService {
                 const ticket = await manager.save(
                     manager.create(Ticket, {
                         assignedAccount,
-                        assignedDepartment,
+                        assignedTeam,
                         createdBy: creator,
                         organization,
                         priority: data.priority,
@@ -359,7 +357,7 @@ export default class TicketService {
 
     /** One page of the tickets `account` may see, most recently active first, filtered by `query`. Platform admins and
      * agents see every ticket; organization admins see their organizations' tickets; organization members see only
-     * the ones they requested. The tag filter applies only to staff. `departmentID=mine` matches the active departments
+     * the ones they requested. The tag filter applies only to staff. `teamID=mine` matches the active teams
      * `account` belongs to, and an account in none gets an empty page. */
     async readAll(query: TicketQueryDTO, account: Account) {
         const logContext = 'TicketService-readAll';
@@ -374,8 +372,8 @@ export default class TicketService {
             .addSelect(['organization.id', 'organization.name'])
             .leftJoin('ticket.requester', 'requester')
             .addSelect(['requester.firstName', 'requester.id', 'requester.lastName'])
-            .leftJoin('ticket.assignedDepartment', 'assignedDepartment')
-            .addSelect(['assignedDepartment.code', 'assignedDepartment.id', 'assignedDepartment.name'])
+            .leftJoin('ticket.assignedTeam', 'assignedTeam')
+            .addSelect(['assignedTeam.code', 'assignedTeam.id', 'assignedTeam.name'])
             .leftJoin('ticket.assignedAccount', 'assignedAccount')
             .addSelect(['assignedAccount.firstName', 'assignedAccount.id', 'assignedAccount.lastName'])
             .orderBy('ticket.updatedOn', 'DESC')
@@ -432,25 +430,25 @@ export default class TicketService {
             builder.andWhere('ticket.type = :type', { type: query.type });
         }
 
-        if (query.departmentID === myDepartmentsFilter) {
-            const departmentList = await this.departmentRepository.find({
+        if (query.teamID === myTeamsFilter) {
+            const teamList = await this.teamRepository.find({
                 select: { id: true },
                 where: { accountList: { id: account.id }, isActive: true }
             });
 
-            if (!departmentList.length) {
+            if (!teamList.length) {
                 return { data: [], limit, page, total: 0 };
             }
 
-            builder.andWhere('assignedDepartment.id IN (:...departmentIDList)', {
-                departmentIDList: departmentList.map((department) => department.id)
+            builder.andWhere('assignedTeam.id IN (:...teamIDList)', {
+                teamIDList: teamList.map((team) => team.id)
             });
-        } else if (query.departmentID) {
-            if (!isUUID(query.departmentID)) {
-                throw new BadRequestException('departmentID must be mine or a department ID.');
+        } else if (query.teamID) {
+            if (!isUUID(query.teamID)) {
+                throw new BadRequestException('teamID must be mine or a team ID.');
             }
 
-            builder.andWhere('assignedDepartment.id = :departmentID', { departmentID: query.departmentID });
+            builder.andWhere('assignedTeam.id = :teamID', { teamID: query.teamID });
         }
 
         if (query.organizationID) {
@@ -497,7 +495,7 @@ export default class TicketService {
     }
 
     /** The ticket with its messages and events, oldest first. Customers don't see internal notes, tags, or tag events;
-     * staff see everything. Account and department events also name their values (see
+     * staff see everything. Account and team events also name their values (see
      * {@link TicketService.nameEventValues}).
      * @throws NotFoundException when the ticket doesn't exist or `account` may not see it. */
     async readOne(ticketID: string, account: Account) {
@@ -548,15 +546,15 @@ export default class TicketService {
 
     /** Applies `data` to the ticket, by `actor`, recording an event for each change. Customers may change the
      * priority and close or reopen, and anything else they send is dropped; staff may change anything, including unlocking a ticket. Reopening a closed or locked ticket
-     * clears a department that's been retired and an assignee who's no longer valid. Whenever the department or
-     * assignee is set, the result must pair up: an assignee belongs to the ticket's department. Once it's saved, a new
+     * clears a team that's been retired and an assignee who's no longer valid. Whenever the team or
+     * assignee is set, the result must pair up: an assignee belongs to the ticket's team. Once it's saved, a new
      * assignee is emailed an alert, and the requester is told when the ticket is resolved or closed (not when staff
      * merely unlock it); nothing else about an update sends email.
      * @throws ForbiddenException when a customer asks for a status other than close or reopen.
      * @throws ConflictException when a customer changes a locked ticket.
-     * @throws NotFoundException when the ticket, department, assignee or a tag doesn't exist, or `actor` may not see
+     * @throws NotFoundException when the ticket, team, assignee or a tag doesn't exist, or `actor` may not see
      * the ticket.
-     * @throws BadRequestException when the department or assignee isn't allowed. */
+     * @throws BadRequestException when the team or assignee isn't allowed. */
     async update(ticketID: string, data: TicketUpdateDTO, actor: Account) {
         const logContext = 'TicketService-update';
 
@@ -582,10 +580,8 @@ export default class TicketService {
             changes.setType(request.type);
         }
 
-        if (request.departmentID !== undefined) {
-            changes.setDepartment(
-                request.departmentID ? await this.findActiveDepartment(request.departmentID, logContext) : null
-            );
+        if (request.teamID !== undefined) {
+            changes.setTeam(request.teamID ? await this.findActiveTeam(request.teamID, logContext) : null);
         }
 
         if (request.assignedAccountID !== undefined) {
@@ -596,8 +592,8 @@ export default class TicketService {
             );
         }
 
-        if (request.departmentID !== undefined || request.assignedAccountID !== undefined) {
-            await this.assertAssignment(changes.assignedDepartment, changes.assignedAccount, logContext);
+        if (request.teamID !== undefined || request.assignedAccountID !== undefined) {
+            await this.assertAssignment(changes.assignedTeam, changes.assignedAccount, logContext);
         }
 
         if (request.tagIDList) {
@@ -618,8 +614,8 @@ export default class TicketService {
     }
 
     /** Moves the ticket from `fromStatus` to `toStatus`. When that reopens a finished ticket, an assignment that's no
-     * longer valid is cleared too: a retired department (and its assignee) gets a "department archived" event, and an
-     * assignee who's left the department or lost their platform role is unassigned. */
+     * longer valid is cleared too: a retired team (and its assignee) gets a "team archived" event, and an
+     * assignee who's left the team or lost their platform role is unassigned. */
     private async applyStatus(changes: TicketChanges, fromStatus: TicketStatus, toStatus: TicketStatus) {
         changes.setStatus(toStatus);
 
@@ -627,11 +623,11 @@ export default class TicketService {
             return;
         }
 
-        const department = changes.assignedDepartment;
+        const team = changes.assignedTeam;
         const account = changes.assignedAccount;
 
-        if (department && !department.isActive) {
-            changes.setDepartment(null, TicketEventType.DepartmentArchived);
+        if (team && !team.isActive) {
+            changes.setTeam(null, TicketEventType.TeamArchived);
             changes.setAccount(null);
 
             return;
@@ -642,22 +638,22 @@ export default class TicketService {
         }
 
         const isStillAssignable =
-            this.isPlatformRole(account) && (!department || (await this.isDepartmentMember(department.id, account.id)));
+            this.isPlatformRole(account) && (!team || (await this.isTeamMember(team.id, account.id)));
 
         if (!isStillAssignable) {
             changes.setAccount(null);
         }
     }
 
-    /** Checks a department and assignee pair: an assignee must belong to the department when there is one.
+    /** Checks a team and assignee pair: an assignee must belong to the team when there is one.
      * @throws BadRequestException when they don't pair up. */
-    private async assertAssignment(department: Department | null, account: Account | null, logContext: string) {
-        if (!department || !account || (await this.isDepartmentMember(department.id, account.id))) {
+    private async assertAssignment(team: Team | null, account: Account | null, logContext: string) {
+        if (!team || !account || (await this.isTeamMember(team.id, account.id))) {
             return;
         }
 
-        this.logger.warn(`Assignment refused: ${account.id} isn't in department ${department.id}`, logContext);
-        throw new BadRequestException("The assignee must belong to the ticket's department.");
+        this.logger.warn(`Assignment refused: ${account.id} isn't in team ${team.id}`, logContext);
+        throw new BadRequestException("The assignee must belong to the ticket's team.");
     }
 
     /** Refuses a customer's change to a ticket whose organization is deactivated. They can still read it.
@@ -723,26 +719,26 @@ export default class TicketService {
         await Promise.all(attachmentList.map((asset) => this.assetsService.delete(asset)));
     }
 
-    /** The active department with `departmentID`.
+    /** The active team with `teamID`.
      * @throws NotFoundException when it doesn't exist.
      * @throws BadRequestException when it's been retired. */
-    private async findActiveDepartment(departmentID: string, logContext: string) {
-        const department = await this.departmentRepository.findOne({
+    private async findActiveTeam(teamID: string, logContext: string) {
+        const team = await this.teamRepository.findOne({
             select: { code: true, id: true, isActive: true, name: true },
-            where: { id: departmentID }
+            where: { id: teamID }
         });
 
-        if (!department) {
-            this.logger.warn(`Department not found with ID: ${departmentID}`, logContext);
-            throw new NotFoundException('Department not found.');
+        if (!team) {
+            this.logger.warn(`Team not found with ID: ${teamID}`, logContext);
+            throw new NotFoundException('Team not found.');
         }
 
-        if (!department.isActive) {
-            this.logger.warn(`Department ${departmentID} refused: retired`, logContext);
-            throw new BadRequestException('That department has been retired.');
+        if (!team.isActive) {
+            this.logger.warn(`Team ${teamID} refused: retired`, logContext);
+            throw new BadRequestException('That team has been retired.');
         }
 
-        return department;
+        return team;
     }
 
     /** The platform admin or agent with `accountID`, who tickets can be assigned to.
@@ -855,7 +851,7 @@ export default class TicketService {
         const ticket = await this.ticketRepository.findOne({
             relations: {
                 assignedAccount: true,
-                assignedDepartment: true,
+                assignedTeam: true,
                 createdBy: true,
                 organization: true,
                 requester: true
@@ -877,19 +873,19 @@ export default class TicketService {
         return ticket;
     }
 
-    /** Whether the account with `accountID` belongs to the department with `departmentID`. */
-    private isDepartmentMember(departmentID: string, accountID: string) {
-        return this.departmentRepository.exists({ where: { id: departmentID, accountList: { id: accountID } } });
-    }
-
     /** Whether `account` is a platform admin or agent. */
     private isPlatformRole(account: Account) {
         return !!account.role && platformRoles.includes(account.role);
     }
 
-    /** Adds `fromLabel` and `toLabel` to account and department events, naming the person or department each ID refers
+    /** Whether the account with `accountID` belongs to the team with `teamID`. */
+    private isTeamMember(teamID: string, accountID: string) {
+        return this.teamRepository.exists({ where: { id: teamID, accountList: { id: accountID } } });
+    }
+
+    /** Adds `fromLabel` and `toLabel` to account and team events, naming the person or team each ID refers
      * to, so the activity can be read without further requests. A value that's empty, or no longer matches anything,
-     * gets null. One query for all the accounts and one for all the departments, each skipped when not needed. */
+     * gets null. One query for all the accounts and one for all the teams, each skipped when not needed. */
     private async nameEventValues(eventList: TicketEvent[]) {
         /** The IDs held by the events of these types. */
         const valuesOf = (types: TicketEventType[]) => [
@@ -902,25 +898,25 @@ export default class TicketService {
         ];
 
         const accountIDList = valuesOf([TicketEventType.AccountChanged]);
-        const departmentIDList = valuesOf(departmentEventTypes);
+        const teamIDList = valuesOf(teamEventTypes);
 
         const accountList = accountIDList.length
             ? await this.accountRepository.find({ select: accountSummarySelect, where: { id: In(accountIDList) } })
             : [];
-        const departmentList = departmentIDList.length
-            ? await this.departmentRepository.find({
+        const teamList = teamIDList.length
+            ? await this.teamRepository.find({
                   select: { id: true, name: true },
-                  where: { id: In(departmentIDList) }
+                  where: { id: In(teamIDList) }
               })
             : [];
 
         const names = new Map<string, string>([
             ...accountList.map((account): [string, string] => [account.id, `${account.firstName} ${account.lastName}`]),
-            ...departmentList.map((department): [string, string] => [department.id, department.name])
+            ...teamList.map((team): [string, string] => [team.id, team.name])
         ]);
 
         return eventList.map((event) =>
-            event.type === TicketEventType.AccountChanged || departmentEventTypes.includes(event.type)
+            event.type === TicketEventType.AccountChanged || teamEventTypes.includes(event.type)
                 ? Object.assign(event, {
                       fromLabel: names.get(event.fromValue ?? '') ?? null,
                       toLabel: names.get(event.toValue ?? '') ?? null

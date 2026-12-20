@@ -13,7 +13,7 @@ import { createTicket, readTicket } from './support/tickets';
 /** An ID nothing has. */
 const unknownID = '00000000-0000-4000-8000-000000000000';
 
-describe('departments and tags', () => {
+describe('teams and tags', () => {
     let harness: IntegrationApp;
 
     beforeAll(async () => {
@@ -60,26 +60,26 @@ describe('departments and tags', () => {
         return { account, client };
     }
 
-    /** Creates a department as `admin`.
+    /** Creates a team as `admin`.
      * @returns Its ID. */
-    async function createDepartment(admin: Client, code: string, name: string): Promise<string> {
-        const response = await admin.post('/department', { code, name });
+    async function createTeam(admin: Client, code: string, name: string): Promise<string> {
+        const response = await admin.post('/team', { code, name });
 
         expect(response.status).toBe(201);
 
         return response.body.data.id;
     }
 
-    /** Puts `account` in the department as `admin`. */
-    async function addToDepartment(admin: Client, departmentID: string, account: RegisteredAccount) {
-        const response = await admin.post(`/department/member/${departmentID}`, { accountID: account.id });
+    /** Puts `account` in the team as `admin`. */
+    async function addToTeam(admin: Client, teamID: string, account: RegisteredAccount) {
+        const response = await admin.post(`/team/member/${teamID}`, { accountID: account.id });
 
         expect(response.status).toBe(201);
     }
 
-    it('H1. creates an active department with no members, and refuses a repeated or badly formed code', async () => {
+    it('H1. creates an active team with no members, and refuses a repeated or badly formed code', async () => {
         const { admin } = await scene();
-        const created = await admin.post('/department', { code: 'it-support', name: 'IT Support' });
+        const created = await admin.post('/team', { code: 'it-support', name: 'IT Support' });
 
         expect(created.status).toBe(201);
         expect(created.body.data).toMatchObject({
@@ -89,57 +89,57 @@ describe('departments and tags', () => {
             name: 'IT Support'
         });
 
-        const detail = await admin.get(`/department/${created.body.data.id}`);
+        const detail = await admin.get(`/team/${created.body.data.id}`);
 
         expect(detail.body.data.accountList).toEqual([]);
-        expect((await admin.post('/department', { code: 'it-support', name: 'Another' })).status).toBe(409);
-        expect((await admin.post('/department', { code: 'Not A Slug', name: 'Bad' })).status).toBe(400);
+        expect((await admin.post('/team', { code: 'it-support', name: 'Another' })).status).toBe(409);
+        expect((await admin.post('/team', { code: 'Not A Slug', name: 'Bad' })).status).toBe(400);
     });
 
-    it('H2. lists every department with a member count for staff, and only active ones for anyone else', async () => {
+    it('H2. lists every team with a member count for staff, and only active ones for anyone else', async () => {
         const { admin } = await scene();
         const agent = await withRole(admin, 'agent@example.com', AccountRole.PlatformAgent);
         const idle = await withRole(admin, 'idle@example.com', AccountRole.PlatformAgent);
         const member = await asMember(admin, 'member@example.com');
-        const alpha = await createDepartment(admin, 'alpha', 'Alpha');
-        const beta = await createDepartment(admin, 'beta', 'Beta');
+        const alpha = await createTeam(admin, 'alpha', 'Alpha');
+        const beta = await createTeam(admin, 'beta', 'Beta');
 
-        await addToDepartment(admin, alpha, agent.account);
-        await addToDepartment(admin, alpha, idle.account);
-        await addToDepartment(admin, beta, agent.account);
-        await admin.patch(`/department/${beta}`, { isActive: false });
+        await addToTeam(admin, alpha, agent.account);
+        await addToTeam(admin, alpha, idle.account);
+        await addToTeam(admin, beta, agent.account);
+        await admin.patch(`/team/${beta}`, { isActive: false });
 
-        const staff = await agent.client.get('/department');
+        const staff = await agent.client.get('/team');
 
         expect(staff.body.data.map(({ name }: { name: string }) => name)).toEqual(['Alpha', 'Beta']);
         expect(staff.body.data.map(({ memberCount }: { memberCount: number }) => memberCount)).toEqual([2, 1]);
         expect(staff.body.data.map(({ isActive }: { isActive: boolean }) => isActive)).toEqual([true, false]);
 
-        const customer = await member.client.get('/department');
+        const customer = await member.client.get('/team');
 
         expect(customer.body.data.map(({ name }: { name: string }) => name)).toEqual(['Alpha']);
         expect(customer.body.data[0]).not.toHaveProperty('memberCount');
 
-        const mine = await agent.client.get('/department/mine');
+        const mine = await agent.client.get('/team/mine');
 
         expect(mine.body.data).toEqual([{ code: 'alpha', id: alpha, name: 'Alpha' }]);
-        expect((await idle.client.get('/department/mine')).body.data).toHaveLength(1);
-        expect((await member.client.get('/department/mine')).status).toBe(403);
+        expect((await idle.client.get('/team/mine')).body.data).toHaveLength(1);
+        expect((await member.client.get('/team/mine')).status).toBe(403);
     });
 
-    it('H3. adds platform staff to a department, and refuses anyone else, unknown ids and repeats', async () => {
+    it('H3. adds platform staff to a team, and refuses anyone else, unknown ids and repeats', async () => {
         const { admin } = await scene();
         const agent = await withRole(admin, 'agent@example.com', AccountRole.PlatformAgent);
         const customer = await signedInCustomer(harness, 'customer@example.com');
-        const departmentID = await createDepartment(admin, 'support', 'Support');
-        const add = (accountID: string, id = departmentID) => admin.post(`/department/member/${id}`, { accountID });
+        const teamID = await createTeam(admin, 'support', 'Support');
+        const add = (accountID: string, id = teamID) => admin.post(`/team/member/${id}`, { accountID });
 
         const added = await add(agent.account.id);
 
         expect(added.status).toBe(201);
         expect(added.body.data).toEqual({ status: 'success' });
 
-        const detail = await admin.get(`/department/${departmentID}`);
+        const detail = await admin.get(`/team/${teamID}`);
 
         expect(detail.body.data.accountList).toEqual([
             {
@@ -154,27 +154,27 @@ describe('departments and tags', () => {
         const notStaff = await add(customer.account.id);
 
         expect(notStaff.status).toBe(400);
-        expect(notStaff.body.message).toBe('Only platform admins and agents can belong to a department.');
+        expect(notStaff.body.message).toBe('Only platform admins and agents can belong to a team.');
         expect((await add(unknownID)).body.message).toBe('Account not found.');
-        expect((await add(agent.account.id, unknownID)).body.message).toBe('Department not found.');
+        expect((await add(agent.account.id, unknownID)).body.message).toBe('Team not found.');
 
         const repeated = await add(agent.account.id);
 
         expect(repeated.status).toBe(409);
-        expect(repeated.body.message).toBe('That account is already in this department.');
+        expect(repeated.body.message).toBe('That account is already in this team.');
     });
 
-    it('H4. unassigns a removed member from their active tickets in the department, and keeps finished ones', async () => {
+    it('H4. unassigns a removed member from their active tickets in the team, and keeps finished ones', async () => {
         const { admin, adminAccount, organizationID } = await scene();
         const agent = await withRole(admin, 'agent@example.com', AccountRole.PlatformAgent);
-        const departmentID = await createDepartment(admin, 'support', 'Support');
+        const teamID = await createTeam(admin, 'support', 'Support');
 
-        await addToDepartment(admin, departmentID, agent.account);
+        await addToTeam(admin, teamID, agent.account);
 
         const ticket = (subject: string) =>
             createTicket(admin, {
                 assignedAccountID: agent.account.id,
-                departmentID,
+                teamID,
                 organizationID,
                 requesterID: adminAccount.id,
                 subject
@@ -184,7 +184,7 @@ describe('departments and tags', () => {
 
         expect((await admin.patch(`/ticket/${finished}`, { status: TicketStatus.Closed })).status).toBe(200);
 
-        const removed = await admin.delete(`/department/member/${departmentID}`, { accountID: agent.account.id });
+        const removed = await admin.delete(`/team/member/${teamID}`, { accountID: agent.account.id });
 
         expect(removed.status).toBe(200);
         expect(removed.body.data).toEqual({ status: 'success' });
@@ -202,25 +202,25 @@ describe('departments and tags', () => {
             toValue: null
         });
         expect((await readTicket(admin, finished)).assignedAccount).toMatchObject({ id: agent.account.id });
-        expect((await admin.get(`/department/${departmentID}`)).body.data.accountList).toEqual([]);
+        expect((await admin.get(`/team/${teamID}`)).body.data.accountList).toEqual([]);
 
-        const again = await admin.delete(`/department/member/${departmentID}`, { accountID: agent.account.id });
+        const again = await admin.delete(`/team/member/${teamID}`, { accountID: agent.account.id });
 
         expect(again.status).toBe(404);
-        expect(again.body.message).toBe('That account is not in this department.');
+        expect(again.body.message).toBe('That account is not in this team.');
     });
 
-    it('H5. releases the active tickets of a retired department, and lets finished ones keep it', async () => {
+    it('H5. releases the active tickets of a retired team, and lets finished ones keep it', async () => {
         const { admin, adminAccount, organizationID } = await scene();
         const agent = await withRole(admin, 'agent@example.com', AccountRole.PlatformAgent);
-        const departmentID = await createDepartment(admin, 'support', 'Support');
+        const teamID = await createTeam(admin, 'support', 'Support');
 
-        await addToDepartment(admin, departmentID, agent.account);
+        await addToTeam(admin, teamID, agent.account);
 
         const ticket = (subject: string) =>
             createTicket(admin, {
                 assignedAccountID: agent.account.id,
-                departmentID,
+                teamID,
                 organizationID,
                 requesterID: adminAccount.id,
                 subject
@@ -230,25 +230,21 @@ describe('departments and tags', () => {
 
         await admin.patch(`/ticket/${finished}`, { status: TicketStatus.Closed });
 
-        const retired = await admin.patch(`/department/${departmentID}`, { isActive: false });
+        const retired = await admin.patch(`/team/${teamID}`, { isActive: false });
 
         expect(retired.status).toBe(200);
-        expect(retired.body.data).toMatchObject({ id: departmentID, isActive: false });
+        expect(retired.body.data).toMatchObject({ id: teamID, isActive: false });
 
         const released = await readTicket(admin, active);
         const types = released.eventList.map(({ type }: { type: TicketEventType }) => type);
 
-        expect(released.assignedDepartment).toBeNull();
+        expect(released.assignedTeam).toBeNull();
         expect(released.assignedAccount).toBeNull();
-        expect(types).toEqual(
-            expect.arrayContaining([TicketEventType.DepartmentArchived, TicketEventType.AccountChanged])
-        );
+        expect(types).toEqual(expect.arrayContaining([TicketEventType.TeamArchived, TicketEventType.AccountChanged]));
         expect(
-            released.eventList.find(
-                ({ type }: { type: TicketEventType }) => type === TicketEventType.DepartmentArchived
-            )
-        ).toMatchObject({ fromLabel: 'Support', fromValue: departmentID, toValue: null });
-        expect((await readTicket(admin, finished)).assignedDepartment).toMatchObject({ id: departmentID });
+            released.eventList.find(({ type }: { type: TicketEventType }) => type === TicketEventType.TeamArchived)
+        ).toMatchObject({ fromLabel: 'Support', fromValue: teamID, toValue: null });
+        expect((await readTicket(admin, finished)).assignedTeam).toMatchObject({ id: teamID });
     });
 
     it('H6. creates, lists, reads and edits tags, with ticket counts, and refuses a repeated slug', async () => {
@@ -306,27 +302,23 @@ describe('departments and tags', () => {
         expect((await admin.delete(`/tag/${tag.body.data.id}`)).status).toBe(404);
     });
 
-    it('H8. keeps department changes to the admin, tags to staff, and everything here from customers', async () => {
+    it('H8. keeps team changes to the admin, tags to staff, and everything here from customers', async () => {
         const { admin } = await scene();
         const agent = await withRole(admin, 'agent@example.com', AccountRole.PlatformAgent);
         const customer = await asMember(admin, 'customer@example.com');
-        const departmentID = await createDepartment(admin, 'support', 'Support');
+        const teamID = await createTeam(admin, 'support', 'Support');
         const tag = await admin.post('/tag', { label: 'Keep', slug: 'keep' });
         const tagID = tag.body.data.id;
 
         for (const client of [agent.client, customer.client]) {
-            expect((await client.post('/department', { code: 'x', name: 'X' })).status).toBe(403);
-            expect((await client.patch(`/department/${departmentID}`, { name: 'Y' })).status).toBe(403);
-            expect(
-                (await client.post(`/department/member/${departmentID}`, { accountID: agent.account.id })).status
-            ).toBe(403);
-            expect(
-                (await client.delete(`/department/member/${departmentID}`, { accountID: agent.account.id })).status
-            ).toBe(403);
+            expect((await client.post('/team', { code: 'x', name: 'X' })).status).toBe(403);
+            expect((await client.patch(`/team/${teamID}`, { name: 'Y' })).status).toBe(403);
+            expect((await client.post(`/team/member/${teamID}`, { accountID: agent.account.id })).status).toBe(403);
+            expect((await client.delete(`/team/member/${teamID}`, { accountID: agent.account.id })).status).toBe(403);
         }
 
-        expect((await agent.client.get(`/department/${departmentID}`)).status).toBe(200);
-        expect((await customer.client.get(`/department/${departmentID}`)).status).toBe(403);
+        expect((await agent.client.get(`/team/${teamID}`)).status).toBe(200);
+        expect((await customer.client.get(`/team/${teamID}`)).status).toBe(403);
         expect((await agent.client.post('/tag', { label: 'By agent', slug: 'by-agent' })).status).toBe(201);
         expect((await agent.client.get('/tag')).status).toBe(200);
 

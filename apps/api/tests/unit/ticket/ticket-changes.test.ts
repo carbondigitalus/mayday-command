@@ -16,8 +16,8 @@ import TicketType from '@mayday-command/utils/enums/TicketType.enum';
 
 // Custom Modules
 import Account from 'src/database/account.entity';
-import Department from 'src/database/department.entity';
 import Tag from 'src/database/tag.entity';
+import Team from 'src/database/team.entity';
 import TicketEvent from 'src/database/ticket-event.entity';
 import Ticket from 'src/database/ticket.entity';
 import TicketChanges from 'src/ticket/ticket-changes';
@@ -25,8 +25,8 @@ import TicketChanges from 'src/ticket/ticket-changes';
 describe('TicketChanges', () => {
     const actor = Object.assign(new Account(), { id: 'agent-1' });
     const agent = Object.assign(new Account(), { id: 'agent-2' });
-    const buildings = Object.assign(new Department(), { id: 'dept-1' });
-    const billing = Object.assign(new Department(), { id: 'dept-2' });
+    const buildings = Object.assign(new Team(), { id: 'team-1' });
+    const billing = Object.assign(new Team(), { id: 'team-2' });
 
     /** A real entity manager that never connects; only the methods `save` calls are replaced. */
     let manager: EntityManager;
@@ -39,7 +39,7 @@ describe('TicketChanges', () => {
     const buildTicket = (overrides: Partial<Ticket> = {}) =>
         Object.assign(new Ticket(), {
             assignedAccount: null,
-            assignedDepartment: null,
+            assignedTeam: null,
             id: 'ticket-1',
             priority: TicketPriority.Normal,
             status: TicketStatus.Open,
@@ -75,14 +75,14 @@ describe('TicketChanges', () => {
         changes.setStatus(TicketStatus.Pending);
         changes.setPriority(TicketPriority.Urgent);
         changes.setType(TicketType.Bug);
-        changes.setDepartment(buildings);
+        changes.setTeam(buildings);
         changes.setAccount(agent);
         await changes.save(manager);
 
         expect(update).toHaveBeenCalledTimes(1);
         expect(update).toHaveBeenCalledWith(Ticket, 'ticket-1', {
             assignedAccount: { id: 'agent-2' },
-            assignedDepartment: { id: 'dept-1' },
+            assignedTeam: { id: 'team-1' },
             priority: TicketPriority.Urgent,
             status: TicketStatus.Pending,
             statusChangedOn: expect.any(Date),
@@ -92,7 +92,7 @@ describe('TicketChanges', () => {
             { fromValue: 'open', toValue: 'pending', type: TicketEventType.StatusChanged },
             { fromValue: 'normal', toValue: 'urgent', type: TicketEventType.PriorityChanged },
             { fromValue: 'general', toValue: 'bug', type: TicketEventType.TypeChanged },
-            { fromValue: null, toValue: 'dept-1', type: TicketEventType.DepartmentChanged },
+            { fromValue: null, toValue: 'team-1', type: TicketEventType.TeamChanged },
             { fromValue: null, toValue: 'agent-2', type: TicketEventType.AccountChanged }
         ]);
     });
@@ -118,15 +118,12 @@ describe('TicketChanges', () => {
     });
 
     it('writes no event for a value the ticket already has', async () => {
-        const changes = new TicketChanges(
-            buildTicket({ assignedAccount: agent, assignedDepartment: buildings }),
-            actor
-        );
+        const changes = new TicketChanges(buildTicket({ assignedAccount: agent, assignedTeam: buildings }), actor);
 
         changes.setStatus(TicketStatus.Open);
         changes.setPriority(TicketPriority.Normal);
         changes.setType(TicketType.General);
-        changes.setDepartment(Object.assign(new Department(), { id: 'dept-1' }));
+        changes.setTeam(Object.assign(new Team(), { id: 'team-1' }));
         changes.setAccount(Object.assign(new Account(), { id: 'agent-2' }));
         await changes.save(manager);
 
@@ -139,30 +136,27 @@ describe('TicketChanges', () => {
         expect(update).toHaveBeenCalledWith(Ticket, 'ticket-1', { updatedOn: expect.any(Date) });
     });
 
-    it('clears the department and assignee with null, recording what they were', async () => {
-        const changes = new TicketChanges(
-            buildTicket({ assignedAccount: agent, assignedDepartment: buildings }),
-            actor
-        );
+    it('clears the team and assignee with null, recording what they were', async () => {
+        const changes = new TicketChanges(buildTicket({ assignedAccount: agent, assignedTeam: buildings }), actor);
 
-        changes.setDepartment(null, TicketEventType.DepartmentArchived);
+        changes.setTeam(null, TicketEventType.TeamArchived);
         changes.setAccount(null);
         await changes.save(manager);
 
-        expect(update).toHaveBeenCalledWith(Ticket, 'ticket-1', { assignedAccount: null, assignedDepartment: null });
+        expect(update).toHaveBeenCalledWith(Ticket, 'ticket-1', { assignedAccount: null, assignedTeam: null });
         expectEvents([
-            { fromValue: 'dept-1', toValue: null, type: TicketEventType.DepartmentArchived },
+            { fromValue: 'team-1', toValue: null, type: TicketEventType.TeamArchived },
             { fromValue: 'agent-2', toValue: null, type: TicketEventType.AccountChanged }
         ]);
     });
 
-    it('tracks the department and assignee as changed so far', () => {
-        const changes = new TicketChanges(buildTicket({ assignedDepartment: buildings }), actor);
+    it('tracks the team and assignee as changed so far', () => {
+        const changes = new TicketChanges(buildTicket({ assignedTeam: buildings }), actor);
 
-        changes.setDepartment(billing);
+        changes.setTeam(billing);
         changes.setAccount(agent);
 
-        expect(changes.assignedDepartment).toBe(billing);
+        expect(changes.assignedTeam).toBe(billing);
         expect(changes.assignedAccount).toBe(agent);
     });
 

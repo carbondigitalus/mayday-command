@@ -169,11 +169,11 @@ describe('the email queue routes and the error shapes', () => {
         expect(noRecord.status).toBe(404);
         expect(noRecord.body).toEqual({ error: 'Not Found', message: 'Ticket not found.', statusCode: 404 });
 
-        await admin.post('/department', { code: 'support', name: 'Support' });
+        await admin.post('/team', { code: 'support', name: 'Support' });
         await admin.post('/tag', { label: 'Parts', slug: 'parts' });
 
         for (const duplicate of [
-            await admin.post('/department', { code: 'support', name: 'Again' }),
+            await admin.post('/team', { code: 'support', name: 'Again' }),
             await admin.post('/tag', { label: 'Again', slug: 'parts' })
         ]) {
             expect(duplicate.status).toBe(409);
@@ -184,7 +184,7 @@ describe('the email queue routes and the error shapes', () => {
             });
         }
 
-        const invalid = await admin.post('/department', {});
+        const invalid = await admin.post('/team', {});
 
         expect(invalid.status).toBe(400);
         expect(invalid.body).toEqual({
@@ -201,7 +201,7 @@ describe('the email queue routes and the error shapes', () => {
         expect(unreadable.status).toBe(400);
         expect(unreadable.body).toMatchObject({ statusCode: 400 });
 
-        const forbidden = await customer.client.post('/department', { code: 'sales', name: 'Sales' });
+        const forbidden = await customer.client.post('/team', { code: 'sales', name: 'Sales' });
 
         expect(forbidden.status).toBe(403);
         expect(forbidden.body).toMatchObject({ error: 'Forbidden', statusCode: 403 });

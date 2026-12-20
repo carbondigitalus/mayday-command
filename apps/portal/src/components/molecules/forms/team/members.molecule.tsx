@@ -10,10 +10,10 @@ import AccountDTO from '@mayday-command/utils/dtos/Account.dto';
 // Custom Modules
 import { getAPIErrorMessage } from 'utils/helpers/api-error-message';
 
-/** The department and the members it had when loaded. */
+/** The team and the members it had when loaded. */
 interface FormProps {
-    departmentID: string;
     memberList: AccountDTO[];
+    teamID: string;
 }
 
 /** The members, the search and its results, and which request is in flight. */
@@ -49,8 +49,8 @@ function accountRow(account: AccountDTO, actions: React.ReactNode) {
     );
 }
 
-/** Searches active platform staff to add to a department, and lists and removes its members. */
-export default class DepartmentMembersForm extends React.Component<FormProps, FormState> {
+/** Searches active platform staff to add to a team, and lists and removes its members. */
+export default class TeamMembersForm extends React.Component<FormProps, FormState> {
     constructor(props: FormProps) {
         super(props);
 
@@ -67,7 +67,7 @@ export default class DepartmentMembersForm extends React.Component<FormProps, Fo
     }
 
     private get memberURL(): string {
-        return `${process.env.NEXT_PUBLIC_API_URL}/department/member/${this.props.departmentID}`;
+        return `${process.env.NEXT_PUBLIC_API_URL}/team/member/${this.props.teamID}`;
     }
 
     private async handleAddClick(account: AccountDTO) {
@@ -132,7 +132,7 @@ export default class DepartmentMembersForm extends React.Component<FormProps, Fo
 
     render() {
         const { busyID, confirmingID, errorMessage, isSearching, memberList, resultList, search } = this.state;
-        /** People already in the department aren't offered. */
+        /** People already in the team aren't offered. */
         const candidateList = resultList?.filter((result) => !memberList.some((member) => member.id === result.id));
 
         return (
@@ -194,7 +194,7 @@ export default class DepartmentMembersForm extends React.Component<FormProps, Fo
                 </ul>
 
                 <h2 className='font-bold mb-2 mt-8 text-black text-lg'>Current members</h2>
-                {memberList.length === 0 && <p>This department has no members yet.</p>}
+                {memberList.length === 0 && <p>This team has no members yet.</p>}
 
                 <ul aria-label='Members' className='flex flex-col gap-3'>
                     {memberList.map((member) =>
@@ -203,7 +203,7 @@ export default class DepartmentMembersForm extends React.Component<FormProps, Fo
                             confirmingID === member.id ? (
                                 <div className='flex flex-col gap-2 items-end max-w-xs'>
                                     <p className='text-sm text-white'>
-                                        Their active tickets in this department will be unassigned.
+                                        Their active tickets in this team will be unassigned.
                                     </p>
                                     <div className='flex gap-2'>
                                         <Button

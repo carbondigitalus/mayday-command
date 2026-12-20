@@ -25,8 +25,8 @@ import AccountRegisterDTO from './dto/register.dto';
 import AccountUpdateDTO from './dto/update.dto';
 import AuthService from 'src/auth/auth.service';
 import Account from 'src/database/account.entity';
-import Department from 'src/database/department.entity';
 import Membership from 'src/database/membership.entity';
+import Team from 'src/database/team.entity';
 import TicketEvent from 'src/database/ticket-event.entity';
 import Ticket from 'src/database/ticket.entity';
 import EmailService from 'src/email/email.service';
@@ -499,7 +499,7 @@ export default class AccountService {
      * Organization roles are held per membership and aren't changed here. The install must keep at least one
      * platform:admin, so the last one can't be changed; the platform admins are locked for the length of the check, so
      * two admins changing each other at once can't leave none. A platform admin or agent whose role is removed is also
-     * released from departments and tickets, by `actor`, in the same transaction.
+     * released from teams and tickets, by `actor`, in the same transaction.
      * @throws NotFoundException when the account doesn't exist.
      * @throws ForbiddenException when it would remove the install's last platform:admin. */
     async changeRole(accountID: string, role: AccountRole | null, actor: Account) {
@@ -540,18 +540,18 @@ export default class AccountService {
         return { id: accountID, role };
     }
 
-    /** Removes an account that is no longer platform staff from every department, and unassigns it from every active
+    /** Removes an account that is no longer platform staff from every team, and unassigns it from every active
      * ticket, each with an "account changed" event by `actor`. Finished tickets keep it as history. */
     private async releaseFromPlatformWork(manager: EntityManager, accountID: string, actor: Account) {
         const logContext = 'AccountService-releaseFromPlatformWork';
 
-        const departmentList = await manager.find(Department, {
+        const teamList = await manager.find(Team, {
             select: { id: true },
             where: { accountList: { id: accountID } }
         });
 
-        for (const department of departmentList) {
-            await manager.createQueryBuilder().relation(Department, 'accountList').of(department.id).remove(accountID);
+        for (const team of teamList) {
+            await manager.createQueryBuilder().relation(Team, 'accountList').of(team.id).remove(accountID);
         }
 
         const ticketList = await manager.find(Ticket, {
@@ -574,7 +574,7 @@ export default class AccountService {
         }
 
         this.logger.debug(
-            `Account ${accountID} left ${departmentList.length} department(s) and ${ticketList.length} ticket(s)`,
+            `Account ${accountID} left ${teamList.length} team(s) and ${ticketList.length} ticket(s)`,
             logContext
         );
     }

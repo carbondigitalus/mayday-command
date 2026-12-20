@@ -29,10 +29,10 @@ export default class TicketCreateDTO {
     @IsEnum(TicketType)
     type?: TicketType;
 
-    /** An active department to send the ticket to. */
+    /** An active team to send the ticket to. */
     @IsOptional()
     @IsUUID()
-    departmentID?: string;
+    teamID?: string;
 
     /** Staff only, and required for staff: who the ticket is for, either someone in the organization or the staff
      * member themselves. A customer is always their own requester. */
@@ -45,7 +45,7 @@ export default class TicketCreateDTO {
     @IsEnum(TicketPriority)
     priority?: TicketPriority;
 
-    /** Staff only: the platform admin or agent to assign, who must belong to the department when one is set. */
+    /** Staff only: the platform admin or agent to assign, who must belong to the team when one is set. */
     @IsOptional()
     @IsUUID()
     assignedAccountID?: string;

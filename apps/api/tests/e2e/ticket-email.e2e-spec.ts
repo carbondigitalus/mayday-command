@@ -22,10 +22,10 @@ import VerificationStatus from '@mayday-command/utils/enums/VerificationStatus.e
 import configureApp from 'src/app.setup';
 import AssetsService from 'src/assets/assets.service';
 import Account from 'src/database/account.entity';
-import Department from 'src/database/department.entity';
 import Membership from 'src/database/membership.entity';
 import Organization from 'src/database/organization.entity';
 import Tag from 'src/database/tag.entity';
+import Team from 'src/database/team.entity';
 import TicketEvent from 'src/database/ticket-event.entity';
 import TicketMessage from 'src/database/ticket-message.entity';
 import Ticket from 'src/database/ticket.entity';
@@ -62,7 +62,7 @@ interface Person {
 /** The one ticket the fake database holds. */
 interface FakeTicket {
     assignedAccount: Person | null;
-    assignedDepartment: null;
+    assignedTeam: null;
     createdBy: Person;
     id: string;
     number: number;
@@ -123,7 +123,7 @@ describe('Ticket emails (e2e)', () => {
     const seedTicket = (overrides: Partial<FakeTicket> = {}) => {
         ticket = {
             assignedAccount: null,
-            assignedDepartment: null,
+            assignedTeam: null,
             createdBy: customer,
             id: ticketID,
             number: 1042,
@@ -247,7 +247,7 @@ describe('Ticket emails (e2e)', () => {
                     }
                 },
                 {
-                    provide: getRepositoryToken(Department),
+                    provide: getRepositoryToken(Team),
                     useValue: { exists: jest.fn().mockResolvedValue(true), find: jest.fn(), findOne: jest.fn() }
                 },
                 {

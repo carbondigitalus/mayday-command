@@ -23,9 +23,9 @@ import TicketType from '@mayday-command/utils/enums/TicketType.enum';
 // Custom Modules
 import TicketChannel from '../utils/enums/TicketChannel.enum';
 import Account from './account.entity';
-import Department from './department.entity';
 import Organization from './organization.entity';
 import Tag from './tag.entity';
+import Team from './team.entity';
 import TicketEvent from './ticket-event.entity';
 import TicketMessage from './ticket-message.entity';
 
@@ -94,12 +94,12 @@ export default class Ticket {
     @JoinColumn()
     createdBy: Account;
 
-    /** The department working the ticket. Null while unassigned. Column saved in db will be `assignedDepartmentId`. */
-    @ManyToOne(() => Department, { nullable: true })
+    /** The team working the ticket. Null while unassigned. Column saved in db will be `assignedTeamId`. */
+    @ManyToOne(() => Team, { nullable: true })
     @JoinColumn()
-    assignedDepartment?: Department | null;
+    assignedTeam?: Team | null;
 
-    /** The platform admin or agent working the ticket. Null while unassigned. When {@link Ticket.assignedDepartment} is
+    /** The platform admin or agent working the ticket. Null while unassigned. When {@link Ticket.assignedTeam} is
      * set, this must be one of its members. Column saved in db will be `assignedAccountId`. */
     @ManyToOne(() => Account, { nullable: true })
     @JoinColumn()

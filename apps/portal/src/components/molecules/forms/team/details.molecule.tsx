@@ -4,8 +4,8 @@ import axios from 'axios';
 import * as React from 'react';
 
 // Shared Modules
-import DepartmentDTO from '@mayday-command/utils/dtos/Department.dto';
-import { DepartmentUpdate, departmentUpdateSchema } from '@mayday-command/utils/schema/DepartmentUpdate.schema';
+import TeamDTO from '@mayday-command/utils/dtos/Team.dto';
+import { TeamUpdate, teamUpdateSchema } from '@mayday-command/utils/schema/TeamUpdate.schema';
 import { flattenZodError } from '@mayday-command/utils/schema/shared/ZodErrorFormatter';
 
 // Custom Modules
@@ -13,11 +13,11 @@ import { getAPIErrorMessage } from 'utils/helpers/api-error-message';
 import { fieldErrorProps } from 'utils/helpers/field-error';
 import { focusFirstInvalidField } from 'utils/helpers/focus-invalid-field';
 
-/** The department being edited. */
+/** The team being edited. */
 interface FormProps {
-    department: DepartmentDTO;
-    /** Called with the department once the API has saved it. */
-    onSaved: (department: DepartmentDTO) => void;
+    /** Called with the team once the API has saved it. */
+    onSaved: (team: TeamDTO) => void;
+    team: TeamDTO;
 }
 
 /** The field values, the messages to show, and where a save has got to. */
@@ -34,20 +34,20 @@ interface FormState {
 
 const inputClassNames = { inputWrapper: ['pl-6! py-6!'], label: 'font-bold text-black! text-md' };
 
-/** Edits a department's name, code and active state, confirming first when it would be deactivated. */
-export default class DepartmentDetailsForm extends React.Component<FormProps, FormState> {
+/** Edits a team's name, code and active state, confirming first when it would be deactivated. */
+export default class TeamDetailsForm extends React.Component<FormProps, FormState> {
     constructor(props: FormProps) {
         super(props);
 
         this.state = {
-            code: props.department.code ?? '',
+            code: props.team.code ?? '',
             errorMessage: '',
             fieldErrors: {},
-            isActive: !!props.department.isActive,
+            isActive: !!props.team.isActive,
             isConfirming: false,
             isSaved: false,
             isSaving: false,
-            name: props.department.name ?? ''
+            name: props.team.name ?? ''
         };
         this.handleCancelClick = this.handleCancelClick.bind(this);
         this.handleConfirmClick = this.handleConfirmClick.bind(this);
@@ -75,7 +75,7 @@ export default class DepartmentDetailsForm extends React.Component<FormProps, Fo
             return;
         }
 
-        if (this.props.department.isActive && !data.isActive) {
+        if (this.props.team.isActive && !data.isActive) {
             this.setState({ isConfirming: true, isSaved: false });
             return;
         }
@@ -84,13 +84,13 @@ export default class DepartmentDetailsForm extends React.Component<FormProps, Fo
     }
 
     /** A 409 means the code is taken, so it's reported on that field. */
-    private async submitAPICall(data: DepartmentUpdate) {
+    private async submitAPICall(data: TeamUpdate) {
         this.setState({ errorMessage: '', isSaved: false, isSaving: true });
 
         return await axios({
             data,
             method: 'patch',
-            url: `${process.env.NEXT_PUBLIC_API_URL}/department/${this.props.department.id}`,
+            url: `${process.env.NEXT_PUBLIC_API_URL}/team/${this.props.team.id}`,
             withCredentials: true
         })
             .then((res) => {
@@ -112,9 +112,9 @@ export default class DepartmentDetailsForm extends React.Component<FormProps, Fo
 
     /** The values to send, or null after showing what is missing. Given the `form`, focus moves to the first field
      * that is missing. */
-    private validate(form?: HTMLFormElement): DepartmentUpdate | null {
+    private validate(form?: HTMLFormElement): TeamUpdate | null {
         const { code, isActive, name } = this.state;
-        const result = departmentUpdateSchema.safeParse({ code, isActive, name });
+        const result = teamUpdateSchema.safeParse({ code, isActive, name });
 
         this.setState({ fieldErrors: result.success ? {} : flattenZodError(result.error) }, () => {
             if (!result.success && form) {
@@ -141,7 +141,7 @@ export default class DepartmentDetailsForm extends React.Component<FormProps, Fo
                         variant='faded'
                     />
                 )}
-                <Form aria-label='Edit department' className='flex flex-col gap-6 w-full' onSubmit={this.handleSubmit}>
+                <Form aria-label='Edit team' className='flex flex-col gap-6 w-full' onSubmit={this.handleSubmit}>
                     <Input
                         classNames={inputClassNames}
                         {...fieldErrorProps(fieldErrors, 'name')}
@@ -180,7 +180,7 @@ export default class DepartmentDetailsForm extends React.Component<FormProps, Fo
                     {isConfirming ? (
                         <div className='bg-red-50 border border-red-200 p-4 rounded-lg w-full'>
                             <p className='mb-4 text-red-700'>
-                                Deactivating this department returns its active tickets to the unassigned queue.
+                                Deactivating this team returns its active tickets to the unassigned queue.
                             </p>
                             <div className='flex gap-4'>
                                 <Button
@@ -211,7 +211,7 @@ export default class DepartmentDetailsForm extends React.Component<FormProps, Fo
 
                     {isSaved && (
                         <p className='font-bold text-success-700' role='status'>
-                            Department saved.
+                            Team saved.
                         </p>
                     )}
                 </Form>

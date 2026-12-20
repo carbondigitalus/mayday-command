@@ -303,14 +303,14 @@ describe('authorization across organizations', () => {
 
     it('K5. never widens a customer’s ticket list, whatever the filters name', async () => {
         const { acme, admin, agent, member, owner, rival, rivalOrganization, ticketID } = await scene();
-        const department = await admin.post('/department', { code: 'support', name: 'Support' });
-        const departmentID = department.body.data.id;
+        const team = await admin.post('/team', { code: 'support', name: 'Support' });
+        const teamID = team.body.data.id;
         const tag = await admin.post('/tag', { label: 'Pay', slug: 'pay' });
 
-        await admin.post(`/department/member/${departmentID}`, { accountID: agent.account.id });
+        await admin.post(`/team/member/${teamID}`, { accountID: agent.account.id });
         await admin.patch(`/ticket/${ticketID}`, {
             assignedAccountID: agent.account.id,
-            departmentID,
+            teamID,
             priority: TicketPriority.High,
             tagIDList: [tag.body.data.id],
             type: TicketType.Bug
@@ -321,8 +321,8 @@ describe('authorization across organizations', () => {
             '',
             `organizationID=${acme}`,
             `requesterID=${member.account.id}`,
-            `departmentID=${departmentID}`,
-            'departmentID=mine',
+            `teamID=${teamID}`,
+            'teamID=mine',
             `assignee=${agent.account.id}`,
             'assignee=mine',
             'assignee=unassigned',

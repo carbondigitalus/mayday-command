@@ -6,8 +6,8 @@ import * as React from 'react';
 // Shared Modules
 import { platformRoles } from '@mayday-command/utils/constants/roles.constants';
 import AccountDTO from '@mayday-command/utils/dtos/Account.dto';
-import DepartmentDTO from '@mayday-command/utils/dtos/Department.dto';
 import TagDTO from '@mayday-command/utils/dtos/Tag.dto';
+import TeamDTO from '@mayday-command/utils/dtos/Team.dto';
 import TicketDTO from '@mayday-command/utils/dtos/Ticket.dto';
 import TicketPriority from '@mayday-command/utils/enums/TicketPriority.enum';
 import TicketStatus from '@mayday-command/utils/enums/TicketStatus.enum';
@@ -30,13 +30,13 @@ interface DetailsProps {
 /** What staff can choose from, and the request's state. */
 interface DetailsState {
     assigneeList: AccountDTO[];
-    departmentList: DepartmentDTO[];
     errorMessage: string;
     isSaving: boolean;
     tagList: TagDTO[];
+    teamList: TeamDTO[];
 }
 
-/** The key of the choice that clears a department or assignee. */
+/** The key of the choice that clears a team or assignee. */
 const noneKey = 'none';
 
 /** A choice in a select. */
@@ -51,7 +51,7 @@ function formatTime(value?: Date): string {
 }
 
 /** The panel beside a ticket. It shows the ticket's details, and lets people change what their role may. Staff change
- * the status, priority, type, department, assignee and tags. A customer changes the priority, and closes or reopens
+ * the status, priority, type, team, assignee and tags. A customer changes the priority, and closes or reopens
  * the ticket, and nothing once their organization is deactivated. Each choice is saved at once, one change at a time, and the updated ticket is passed to `onSaved`. Must
  * render inside the portal template, which provides the account. */
 export default class TicketDetailsForm extends React.Component<DetailsProps, DetailsState> {
@@ -61,31 +61,31 @@ export default class TicketDetailsForm extends React.Component<DetailsProps, Det
     constructor(props: DetailsProps) {
         super(props);
 
-        this.state = { assigneeList: [], departmentList: [], errorMessage: '', isSaving: false, tagList: [] };
+        this.state = { assigneeList: [], errorMessage: '', isSaving: false, tagList: [], teamList: [] };
     }
 
     componentDidMount(): void {
         if (this.isStaff) {
-            this.onLoadDepartments();
+            this.onLoadTeams();
             this.onLoadTags();
             this.onLoadAssignees();
         }
     }
 
-    /** The assignee choices depend on the department, so they are loaded again when it changes. */
+    /** The assignee choices depend on the team, so they are loaded again when it changes. */
     componentDidUpdate(previousProps: DetailsProps): void {
-        if (this.isStaff && previousProps.ticket.assignedDepartment?.id !== this.props.ticket.assignedDepartment?.id) {
+        if (this.isStaff && previousProps.ticket.assignedTeam?.id !== this.props.ticket.assignedTeam?.id) {
             this.onLoadAssignees();
         }
     }
 
-    /** With a department, its members; without one, only the signed-in staff member. The current assignee is always
+    /** With a team, its members; without one, only the signed-in staff member. The current assignee is always
      * offered, so it can be shown as chosen. */
     private get assigneeOptions(): Option[] {
         const { assigneeList } = this.state;
         const { ticket } = this.props;
         const self = this.context as AccountDTO;
-        const accounts: Pick<AccountDTO, 'firstName' | 'id' | 'lastName'>[] = ticket.assignedDepartment
+        const accounts: Pick<AccountDTO, 'firstName' | 'id' | 'lastName'>[] = ticket.assignedTeam
             ? assigneeList
             : [{ firstName: 'Assign to me', id: self.id, lastName: '' }];
 
@@ -104,29 +104,19 @@ export default class TicketDetailsForm extends React.Component<DetailsProps, Det
     }
 
     private async onLoadAssignees() {
-        const departmentID = this.props.ticket.assignedDepartment?.id;
+        const teamID = this.props.ticket.assignedTeam?.id;
 
-        if (!departmentID) {
+        if (!teamID) {
             this.setState({ assigneeList: [] });
             return;
         }
 
         return await axios({
             method: 'get',
-            url: `${process.env.NEXT_PUBLIC_API_URL}/department/${departmentID}`,
+            url: `${process.env.NEXT_PUBLIC_API_URL}/team/${teamID}`,
             withCredentials: true
         })
             .then((res) => this.setState({ assigneeList: res.data.data.accountList ?? [] }))
-            .catch((error) => console.log('Error Received:\n', error));
-    }
-
-    private async onLoadDepartments() {
-        return await axios({
-            method: 'get',
-            url: `${process.env.NEXT_PUBLIC_API_URL}/department`,
-            withCredentials: true
-        })
-            .then((res) => this.setState({ departmentList: res.data.data }))
             .catch((error) => console.log('Error Received:\n', error));
     }
 
@@ -137,6 +127,16 @@ export default class TicketDetailsForm extends React.Component<DetailsProps, Det
             withCredentials: true
         })
             .then((res) => this.setState({ tagList: res.data.data }))
+            .catch((error) => console.log('Error Received:\n', error));
+    }
+
+    private async onLoadTeams() {
+        return await axios({
+            method: 'get',
+            url: `${process.env.NEXT_PUBLIC_API_URL}/team`,
+            withCredentials: true
+        })
+            .then((res) => this.setState({ teamList: res.data.data }))
             .catch((error) => console.log('Error Received:\n', error));
     }
 
@@ -228,7 +228,7 @@ export default class TicketDetailsForm extends React.Component<DetailsProps, Det
     }
 
     render() {
-        const { departmentList, errorMessage, isSaving } = this.state;
+        const { errorMessage, isSaving, teamList } = this.state;
         const { ticket } = this.props;
         const { isStaff } = this;
         const isLocked = ticket.status === TicketStatus.Locked;
@@ -326,18 +326,18 @@ export default class TicketDetailsForm extends React.Component<DetailsProps, Det
                     {isStaff ? (
                         <>
                             {this.renderSelect(
-                                'Department',
-                                'departmentID',
+                                'Team',
+                                'teamID',
                                 [
                                     { key: noneKey, label: 'None' },
-                                    ...departmentList
-                                        .filter((department) => department.isActive !== false)
-                                        .map((department) => ({
-                                            key: String(department.id),
-                                            label: String(department.name)
+                                    ...teamList
+                                        .filter((team) => team.isActive !== false)
+                                        .map((team) => ({
+                                            key: String(team.id),
+                                            label: String(team.name)
                                         }))
                                 ],
-                                ticket.assignedDepartment?.id ?? noneKey
+                                ticket.assignedTeam?.id ?? noneKey
                             )}
                             {this.renderSelect(
                                 'Assignee',
@@ -349,7 +349,7 @@ export default class TicketDetailsForm extends React.Component<DetailsProps, Det
                         </>
                     ) : (
                         <>
-                            {this.renderDetail('Department', ticket.assignedDepartment?.name ?? 'None')}
+                            {this.renderDetail('Team', ticket.assignedTeam?.name ?? 'None')}
                             {this.renderDetail(
                                 'Assignee',
                                 ticket.assignedAccount ? personName(ticket.assignedAccount) : 'Nobody'
