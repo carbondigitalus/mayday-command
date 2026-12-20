@@ -32,8 +32,12 @@ describe('ticketCreateSchema', () => {
         expect(ticketCreateSchema.safeParse({ ...valid, type: 'chore' }).success).toBe(false);
     });
 
-    it('accepts the requester, assignee and tags that staff send', () => {
-        const staffFields = { assignedAccountID: 'acc-2', requesterID: 'acc-1', tagIDList: ['tag-1', 'tag-2'] };
+    it('accepts the requester, assignee and ticket tags that staff send', () => {
+        const staffFields = {
+            assignedAccountID: 'acc-2',
+            requesterID: 'acc-1',
+            ticketTagIDList: ['ticket-tag-1', 'ticket-tag-2']
+        };
 
         expect(ticketCreateSchema.parse({ ...valid, ...staffFields })).toMatchObject(staffFields);
     });

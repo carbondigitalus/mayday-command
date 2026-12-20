@@ -59,10 +59,10 @@ export default class TicketQueryDTO {
     @IsOptional()
     status?: TicketStatus | typeof activeStatusFilter;
 
-    /** Staff only: tickets with this tag. Ignored for customers, who never see tags. */
+    /** Staff only: tickets with this ticket tag. Ignored for customers, who never see ticket tags. */
     @IsOptional()
     @IsUUID()
-    tagID?: string;
+    ticketTagID?: string;
 
     /** Tickets of this type. */
     @IsOptional()

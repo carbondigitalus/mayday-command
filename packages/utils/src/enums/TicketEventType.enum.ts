@@ -8,10 +8,10 @@ enum TicketEventType {
     PriorityChanged = 'priority-changed',
     /** The status changed. Values are `TicketStatus` values. */
     StatusChanged = 'status-changed',
-    /** A tag was added. `toValue` is the tag's slug. */
-    TagAdded = 'tag-added',
-    /** A tag was removed. `fromValue` is the tag's slug. */
-    TagRemoved = 'tag-removed',
+    /** A ticket tag was added. `toValue` is the ticket tag's slug. */
+    TicketTagAdded = 'ticket-tag-added',
+    /** A ticket tag was removed. `fromValue` is the ticket tag's slug. */
+    TicketTagRemoved = 'ticket-tag-removed',
     /** The ticket's team was retired while the ticket was still active, so the team was cleared.
      * `fromValue` is the team's ID. */
     TeamArchived = 'team-archived',

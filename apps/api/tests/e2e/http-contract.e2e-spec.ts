@@ -20,10 +20,10 @@ import MessageQueueController from 'src/message-queue/mq.controller';
 import MessageQueueService from 'src/message-queue/mq.service';
 import MFAController from 'src/mfa/mfa.controller';
 import MFAService from 'src/mfa/mfa.service';
-import TagController from 'src/tag/tag.controller';
-import TagService from 'src/tag/tag.service';
 import TeamController from 'src/team/team.controller';
 import TeamService from 'src/team/team.service';
+import TicketTagController from 'src/ticket-tag/ticket-tag.controller';
+import TicketTagService from 'src/ticket-tag/ticket-tag.service';
 import TicketController from 'src/ticket/ticket.controller';
 import TicketService from 'src/ticket/ticket.service';
 import AllowUnverifiedEmail from 'src/utils/decorators/AllowUnverifiedEmail.decorator';
@@ -64,8 +64,8 @@ const cookieName = 'mayday-command-session';
 const accountID = '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f';
 const teamID = '4d5e6f7a-8b9c-4d0e-9f1a-2b3c4d5e6f7a';
 const organizationID = '0f1e2d3c-4b5a-4968-8776-655443322110';
-const tagID = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
-const otherTagID = '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e';
+const ticketTagID = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
+const otherTicketTagID = '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e';
 const ticketID = '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b';
 
 const verifiedEmail = { email: { provider: VerificationProvider.OTP, status: VerificationStatus.Verified } };
@@ -132,7 +132,7 @@ describe('API HTTP contract (e2e)', () => {
     let mfaService: { resend: jest.Mock; verify: jest.Mock };
     let assetsService: { getDownloadURL: jest.Mock };
     let teamService: { create: jest.Mock; readMine: jest.Mock; removeMember: jest.Mock };
-    let tagService: { readAll: jest.Mock };
+    let ticketTagService: { readAll: jest.Mock };
     let ticketService: { addMessage: jest.Mock; create: jest.Mock; readAll: jest.Mock; readOne: jest.Mock };
     let verificationService: { emailConfirm: jest.Mock; emailRequest: jest.Mock; emailResend: jest.Mock };
 
@@ -158,7 +158,7 @@ describe('API HTTP contract (e2e)', () => {
         mfaService = { resend: jest.fn(), verify: jest.fn() };
         assetsService = { getDownloadURL: jest.fn() };
         teamService = { create: jest.fn(), readMine: jest.fn(), removeMember: jest.fn() };
-        tagService = { readAll: jest.fn() };
+        ticketTagService = { readAll: jest.fn() };
         ticketService = { addMessage: jest.fn(), create: jest.fn(), readAll: jest.fn(), readOne: jest.fn() };
         verificationService = { emailConfirm: jest.fn(), emailRequest: jest.fn(), emailResend: jest.fn() };
 
@@ -166,12 +166,12 @@ describe('API HTTP contract (e2e)', () => {
             controllers: [
                 AccountController,
                 AssetsController,
-                TeamController,
                 MessageQueueController,
                 MFAController,
                 ProbeController,
-                TagController,
+                TeamController,
                 TicketController,
+                TicketTagController,
                 VerificationController
             ],
             providers: [
@@ -180,15 +180,15 @@ describe('API HTTP contract (e2e)', () => {
                 RolesGuard,
                 { provide: AccountService, useValue: accountService },
                 { provide: AssetsService, useValue: assetsService },
-                { provide: TeamService, useValue: teamService },
                 {
                     provide: LoggerService,
                     useValue: { debug: jest.fn(), error: jest.fn(), log: jest.fn(), warn: jest.fn() }
                 },
                 { provide: MessageQueueService, useValue: messageQueueService },
                 { provide: MFAService, useValue: mfaService },
-                { provide: TagService, useValue: tagService },
+                { provide: TeamService, useValue: teamService },
                 { provide: TicketService, useValue: ticketService },
+                { provide: TicketTagService, useValue: ticketTagService },
                 { provide: VerificationService, useValue: verificationService },
                 {
                     provide: getRepositoryToken(Membership),
@@ -905,20 +905,20 @@ describe('API HTTP contract (e2e)', () => {
         });
     });
 
-    describe('tag routes', () => {
+    describe('ticket tag routes', () => {
         it('are closed to customers (403)', async () => {
             await request(app.getHttpServer())
-                .get('/tag')
+                .get('/ticket-tag')
                 .set('Cookie', sessionCookie('member@example.com'))
                 .expect(403);
-            expect(tagService.readAll).not.toHaveBeenCalled();
+            expect(ticketTagService.readAll).not.toHaveBeenCalled();
         });
 
         it('are open to platform agents', async () => {
-            tagService.readAll.mockResolvedValue([]);
+            ticketTagService.readAll.mockResolvedValue([]);
 
             await request(app.getHttpServer())
-                .get('/tag')
+                .get('/ticket-tag')
                 .set('Cookie', sessionCookie('agent@example.com'))
                 .expect(200);
         });
@@ -979,14 +979,14 @@ describe('API HTTP contract (e2e)', () => {
             );
         });
 
-        it('accept several tags as a repeated form field', async () => {
+        it('accept several ticket tags as a repeated form field', async () => {
             await ticketForm(request(app.getHttpServer()).post('/ticket'))
-                .field('tagIDList', tagID)
-                .field('tagIDList', otherTagID)
+                .field('ticketTagIDList', ticketTagID)
+                .field('ticketTagIDList', otherTicketTagID)
                 .expect(201);
 
             expect(ticketService.create).toHaveBeenCalledWith(
-                expect.objectContaining({ tagIDList: [tagID, otherTagID] }),
+                expect.objectContaining({ ticketTagIDList: [ticketTagID, otherTicketTagID] }),
                 [],
                 expect.objectContaining({ id: 'acc-m' })
             );

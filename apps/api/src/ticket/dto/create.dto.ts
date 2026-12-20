@@ -7,7 +7,8 @@ import TicketPriority from '@mayday-command/utils/enums/TicketPriority.enum';
 import TicketType from '@mayday-command/utils/enums/TicketType.enum';
 
 /** The body of `POST /ticket`, sent as multipart form data so the first message can carry attachments in the `files`
- * field. `requesterID`, `assignedAccountID` and `tagIDList` are for platform staff only; a customer's are dropped. */
+ * field. `requesterID`, `assignedAccountID` and `ticketTagIDList` are for platform staff only; a customer's are
+ * dropped. */
 export default class TicketCreateDTO {
     /** Short summary of the request. */
     @IsString()
@@ -50,8 +51,8 @@ export default class TicketCreateDTO {
     @IsUUID()
     assignedAccountID?: string;
 
-    /** Staff only: tags to start the ticket with, as a repeated `tagIDList` form field. Form data sends a single value
-     * as text and several as a list, so both are accepted. */
+    /** Staff only: ticket tags to start the ticket with, as a repeated `ticketTagIDList` form field. Form data sends a
+     * single value as text and several as a list, so both are accepted. */
     @ApiPropertyOptional({
         oneOf: [
             { format: 'uuid', type: 'string' },
@@ -60,5 +61,5 @@ export default class TicketCreateDTO {
     })
     @IsOptional()
     @IsUUID('all', { each: true })
-    tagIDList?: string | string[];
+    ticketTagIDList?: string | string[];
 }

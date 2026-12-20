@@ -16,10 +16,10 @@ import Invitation from './database/invitation.entity';
 import Membership from './database/membership.entity';
 import MFAChallenge from './database/mfa-challenge.entity';
 import Organization from './database/organization.entity';
-import Tag from './database/tag.entity';
 import Team from './database/team.entity';
 import TicketEvent from './database/ticket-event.entity';
 import TicketMessage from './database/ticket-message.entity';
+import TicketTag from './database/ticket-tag.entity';
 import Ticket from './database/ticket.entity';
 import EmailModule from './email/email.module';
 import InvitationModule from './invitation/invitation.module';
@@ -28,8 +28,8 @@ import MembershipModule from './membership/membership.module';
 import MessageQueueModule from './message-queue/mq.module';
 import MFAModule from './mfa/mfa.module';
 import OrganizationModule from './organization/organization.module';
-import TagModule from './tag/tag.module';
 import TeamModule from './team/team.module';
+import TicketTagModule from './ticket-tag/ticket-tag.module';
 import TicketModule from './ticket/ticket.module';
 import JWTExceptionFilter from './utils/filters/JWTException.filter';
 import TooManyRequestsFilter from './utils/filters/TooManyRequests.filter';
@@ -67,11 +67,11 @@ serializeSchemaLoading();
                 Membership,
                 MFAChallenge,
                 Organization,
-                Tag,
                 Team,
                 Ticket,
                 TicketEvent,
-                TicketMessage
+                TicketMessage,
+                TicketTag
             ],
             ssl:
                 process.env.DB_SSL === 'true'
@@ -92,7 +92,7 @@ serializeSchemaLoading();
         MessageQueueModule,
         MFAModule,
         OrganizationModule,
-        TagModule,
+        TicketTagModule,
         TeamModule,
         TicketModule,
         VerificationModule

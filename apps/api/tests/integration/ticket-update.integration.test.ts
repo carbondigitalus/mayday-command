@@ -70,16 +70,16 @@ describe('updating and reading a ticket', () => {
     it('I7. lets a customer change the priority, close and reopen, and drops everything else they send', async () => {
         const { acme, admin, agent, member, other, owner } = await scene();
         const team = await teamWith(admin, 'support', [agent.account.id]);
-        const tag = await admin.post('/tag', { label: 'Staff only', slug: 'staff-only' });
+        const ticketTag = await admin.post('/ticket-tag', { label: 'Staff only', slug: 'staff-only' });
         const ticketID = await createTicket(member.client, { organizationID: acme, subject: 'Printer' });
         const before = await readTicket(member.client, ticketID);
         const nextPriority = Object.values(TicketPriority).find((priority) => priority !== before.priority);
         const nextType = Object.values(TicketType).find((type) => type !== before.type);
         const updated = await member.client.patch(`/ticket/${ticketID}`, {
             assignedAccountID: agent.account.id,
-            teamID: team,
             priority: nextPriority,
-            tagIDList: [tag.body.data.id],
+            teamID: team,
+            ticketTagIDList: [ticketTag.body.data.id],
             type: nextType
         });
 
@@ -99,7 +99,7 @@ describe('updating and reading a ticket', () => {
             fromValue: before.priority,
             toValue: nextPriority
         });
-        expect((await readTicket(admin, ticketID)).tagList).toEqual([]);
+        expect((await readTicket(admin, ticketID)).ticketTagList).toEqual([]);
 
         const same = await member.client.patch(`/ticket/${ticketID}`, { priority: nextPriority });
 
@@ -155,19 +155,19 @@ describe('updating and reading a ticket', () => {
         expect((await readTicket(admin, ticketID)).status).toBe(TicketStatus.Locked);
     });
 
-    it('I8. lets staff change anything, replace the tags, clear links and unlock, and refuses what does not fit', async () => {
+    it('I8. lets staff change anything, replace the ticket tags, clear links and unlock, and refuses what does not fit', async () => {
         const { acme, admin, adminAccount, agent, member } = await scene();
         const team = await teamWith(admin, 'support', [agent.account.id]);
-        const first = (await admin.post('/tag', { label: 'First', slug: 'first' })).body.data.id;
-        const second = (await admin.post('/tag', { label: 'Second', slug: 'second' })).body.data.id;
+        const first = (await admin.post('/ticket-tag', { label: 'First', slug: 'first' })).body.data.id;
+        const second = (await admin.post('/ticket-tag', { label: 'Second', slug: 'second' })).body.data.id;
         const ticketID = await createTicket(admin, { organizationID: acme, requesterID: member.account.id });
         const before = await readTicket(admin, ticketID);
         const updated = await admin.patch(`/ticket/${ticketID}`, {
             assignedAccountID: agent.account.id,
-            teamID: team,
             priority: TicketPriority.Urgent,
             status: TicketStatus.Pending,
-            tagIDList: [first, second],
+            teamID: team,
+            ticketTagIDList: [first, second],
             type: TicketType.Incident
         });
 
@@ -179,7 +179,10 @@ describe('updating and reading a ticket', () => {
             status: TicketStatus.Pending,
             type: TicketType.Incident
         });
-        expect(updated.body.data.tagList.map(({ slug }: { slug: string }) => slug).sort()).toEqual(['first', 'second']);
+        expect(updated.body.data.ticketTagList.map(({ slug }: { slug: string }) => slug).sort()).toEqual([
+            'first',
+            'second'
+        ]);
         expect(eventTypesOf(updated.body.data)).toEqual(
             [
                 TicketEventType.AccountChanged,
@@ -187,8 +190,8 @@ describe('updating and reading a ticket', () => {
                 TicketEventType.TeamChanged,
                 TicketEventType.PriorityChanged,
                 TicketEventType.StatusChanged,
-                TicketEventType.TagAdded,
-                TicketEventType.TagAdded,
+                TicketEventType.TicketTagAdded,
+                TicketEventType.TicketTagAdded,
                 TicketEventType.TypeChanged
             ].sort()
         );
@@ -198,14 +201,14 @@ describe('updating and reading a ticket', () => {
             toValue: TicketStatus.Pending
         });
 
-        const swapped = await admin.patch(`/ticket/${ticketID}`, { tagIDList: [second] });
+        const swapped = await admin.patch(`/ticket/${ticketID}`, { ticketTagIDList: [second] });
 
-        expect(swapped.body.data.tagList.map(({ slug }: { slug: string }) => slug)).toEqual(['second']);
-        expect(eventsOf(swapped.body.data, TicketEventType.TagRemoved)[0]).toMatchObject({ fromValue: 'first' });
+        expect(swapped.body.data.ticketTagList.map(({ slug }: { slug: string }) => slug)).toEqual(['second']);
+        expect(eventsOf(swapped.body.data, TicketEventType.TicketTagRemoved)[0]).toMatchObject({ fromValue: 'first' });
 
-        const emptied = await admin.patch(`/ticket/${ticketID}`, { tagIDList: [] });
+        const emptied = await admin.patch(`/ticket/${ticketID}`, { ticketTagIDList: [] });
 
-        expect(emptied.body.data.tagList).toEqual([]);
+        expect(emptied.body.data.ticketTagList).toEqual([]);
 
         const unchanged = await admin.patch(`/ticket/${ticketID}`, { priority: TicketPriority.Urgent });
 
@@ -230,9 +233,9 @@ describe('updating and reading a ticket', () => {
         expect(customerAssignee.body.message).toBe('Tickets can only be assigned to platform admins and agents.');
         expect((await patch({ assignedAccountID: unknownID })).status).toBe(404);
         expect((await patch({ teamID: unknownID })).status).toBe(404);
-        expect((await patch({ tagIDList: [unknownID] })).status).toBe(404);
+        expect((await patch({ ticketTagIDList: [unknownID] })).status).toBe(404);
         expect((await patch({ priority: 'bogus' })).status).toBe(400);
-        expect((await patch({ tagIDList: ['nope'] })).status).toBe(400);
+        expect((await patch({ ticketTagIDList: ['nope'] })).status).toBe(400);
 
         await patch({ teamID: team });
         await patch({ assignedAccountID: agent.account.id });
@@ -342,12 +345,12 @@ describe('updating and reading a ticket', () => {
     it('I10. shows a ticket with its messages and events oldest first, and hides staff-only parts from customers', async () => {
         const { acme, admin, adminAccount, agent, member, other } = await scene();
         const team = await teamWith(admin, 'support', [agent.account.id]);
-        const tag = await admin.post('/tag', { label: 'Parts', slug: 'parts' });
+        const ticketTag = await admin.post('/ticket-tag', { label: 'Parts', slug: 'parts' });
         const ticketID = await createTicket(admin, {
             body: 'First message',
             organizationID: acme,
             requesterID: member.account.id,
-            tagIDList: [tag.body.data.id]
+            ticketTagIDList: [ticketTag.body.data.id]
         });
 
         await admin.patch(`/ticket/${ticketID}`, { assignedAccountID: agent.account.id, teamID: team });
@@ -371,7 +374,7 @@ describe('updating and reading a ticket', () => {
         ]);
         expect(staff.messageList[1]).toMatchObject({ attachmentList: [], author: { id: adminAccount.id } });
         expect(staff.messageList[2].author).toMatchObject({ id: agent.account.id });
-        expect(staff.tagList.map(({ slug }: { slug: string }) => slug)).toEqual(['parts']);
+        expect(staff.ticketTagList.map(({ slug }: { slug: string }) => slug)).toEqual(['parts']);
 
         const times = staff.eventList.map(({ createdOn }: { createdOn: string }) => Date.parse(createdOn));
 
@@ -383,7 +386,7 @@ describe('updating and reading a ticket', () => {
         );
 
         expect(eventTypesOf({ eventList: earliest })).toContain(TicketEventType.Created);
-        expect(eventsOf(staff, TicketEventType.TagAdded)).toHaveLength(1);
+        expect(eventsOf(staff, TicketEventType.TicketTagAdded)).toHaveLength(1);
         expect(eventsOf(staff, TicketEventType.AccountChanged)[0]).toMatchObject({
             actor: { id: adminAccount.id },
             fromLabel: null,
@@ -403,8 +406,8 @@ describe('updating and reading a ticket', () => {
             'Public reply',
             'Customer reply'
         ]);
-        expect(customer.tagList ?? []).toEqual([]);
-        expect(eventsOf(customer, TicketEventType.TagAdded)).toHaveLength(0);
+        expect(customer.ticketTagList ?? []).toEqual([]);
+        expect(eventsOf(customer, TicketEventType.TicketTagAdded)).toHaveLength(0);
         expect(eventsOf(customer, TicketEventType.AccountChanged)).toHaveLength(1);
         expect(customer.eventList.length).toBe(staff.eventList.length - 1);
         expect((await other.client.get(`/ticket/${ticketID}`)).status).toBe(404);

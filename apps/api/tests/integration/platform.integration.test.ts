@@ -170,11 +170,11 @@ describe('the email queue routes and the error shapes', () => {
         expect(noRecord.body).toEqual({ error: 'Not Found', message: 'Ticket not found.', statusCode: 404 });
 
         await admin.post('/team', { code: 'support', name: 'Support' });
-        await admin.post('/tag', { label: 'Parts', slug: 'parts' });
+        await admin.post('/ticket-tag', { label: 'Parts', slug: 'parts' });
 
         for (const duplicate of [
             await admin.post('/team', { code: 'support', name: 'Again' }),
-            await admin.post('/tag', { label: 'Again', slug: 'parts' })
+            await admin.post('/ticket-tag', { label: 'Again', slug: 'parts' })
         ]) {
             expect(duplicate.status).toBe(409);
             expect(duplicate.body).toEqual({

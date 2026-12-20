@@ -19,9 +19,9 @@ export default class TicketUpdateDTO extends PartialType(PickType(Ticket, ['prio
     @IsUUID()
     assignedAccountID?: string | null;
 
-    /** The ticket's complete set of tags. Tags not listed are removed; an empty list removes them all. */
+    /** The ticket's complete set of ticket tags. Ticket tags not listed are removed; an empty list removes them all. */
     @IsOptional()
     @IsArray()
     @IsUUID('all', { each: true })
-    tagIDList?: string[];
+    ticketTagIDList?: string[];
 }
