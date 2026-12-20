@@ -4,39 +4,39 @@ import axios from 'axios';
 import * as React from 'react';
 
 // Shared Modules
-import TagDTO from '@mayday-command/utils/dtos/Tag.dto';
+import TicketTagDTO from '@mayday-command/utils/dtos/TicketTag.dto';
 
 // Custom Modules
 import { AdminTemplate } from 'components/templates';
 import { getAPIErrorMessage } from 'utils/helpers/api-error-message';
 
-/** The tags, and the request's loading and error state. */
+/** The ticket tags, and the request's loading and error state. */
 interface PageState {
     errorMessage: string;
     isLoading: boolean;
-    tags: TagDTO[];
+    ticketTags: TicketTagDTO[];
 }
 
-/** Platform admins' list of every tag. */
-export default class AdminTagsPage extends React.Component<Record<string, never>, PageState> {
+/** Platform admins' list of every ticket tag. */
+export default class AdminTicketTagsPage extends React.Component<Record<string, never>, PageState> {
     constructor(props: Record<string, never>) {
         super(props);
 
-        this.state = { errorMessage: '', isLoading: true, tags: [] };
+        this.state = { errorMessage: '', isLoading: true, ticketTags: [] };
     }
 
     componentDidMount(): void {
-        this.onLoadTags();
+        this.onLoadTicketTags();
     }
 
-    private async onLoadTags() {
+    private async onLoadTicketTags() {
         return await axios({
             method: 'get',
-            url: `${process.env.NEXT_PUBLIC_API_URL}/tag`,
+            url: `${process.env.NEXT_PUBLIC_API_URL}/ticket-tag`,
             withCredentials: true
         })
             .then((res) => {
-                this.setState({ isLoading: false, tags: res.data.data });
+                this.setState({ isLoading: false, ticketTags: res.data.data });
             })
             .catch((error) => {
                 this.setState({ errorMessage: getAPIErrorMessage(error), isLoading: false });
@@ -45,19 +45,21 @@ export default class AdminTagsPage extends React.Component<Record<string, never>
     }
 
     render() {
-        const { errorMessage, isLoading, tags } = this.state;
+        const { errorMessage, isLoading, ticketTags } = this.state;
 
         return (
-            <AdminTemplate documentTitle='Tags | Admin' pageTitle='Tag Administration'>
+            <AdminTemplate documentTitle='Ticket Tags | Admin' pageTitle='Ticket Tag Administration'>
                 <div className='page-content'>
-                    <h1 className='border-b-4 border-safetyYellow font-bold mb-6 pb-2 text-3xl text-black'>Tags</h1>
+                    <h1 className='border-b-4 border-safetyYellow font-bold mb-6 pb-2 text-3xl text-black'>
+                        Ticket Tags
+                    </h1>
 
                     <div className='flex justify-end mb-4'>
                         <Link
                             className='bg-safetyYellow font-bold px-4 py-2 rounded-lg text-black uppercase'
-                            href='/admin/tags/create'
+                            href='/admin/ticket-tags/create'
                         >
-                            Create Tag
+                            Create Ticket Tag
                         </Link>
                     </div>
 
@@ -73,12 +75,15 @@ export default class AdminTagsPage extends React.Component<Record<string, never>
                         />
                     )}
 
-                    {isLoading && <p>Loading tags...</p>}
+                    {isLoading && <p>Loading ticket tags...</p>}
 
-                    {!isLoading && !errorMessage && tags.length === 0 && <p>There are no tags yet.</p>}
+                    {!isLoading && !errorMessage && ticketTags.length === 0 && <p>There are no ticket tags yet.</p>}
 
-                    {!isLoading && tags.length > 0 && (
-                        <Table aria-label='Tags' classNames={{ th: 'bg-black font-bold text-safetyYellow text-sm' }}>
+                    {!isLoading && ticketTags.length > 0 && (
+                        <Table
+                            aria-label='Ticket Tags'
+                            classNames={{ th: 'bg-black font-bold text-safetyYellow text-sm' }}
+                        >
                             <TableHeader>
                                 <TableColumn>Label</TableColumn>
                                 <TableColumn>Slug</TableColumn>
@@ -86,20 +91,21 @@ export default class AdminTagsPage extends React.Component<Record<string, never>
                                 <TableColumn>Last updated</TableColumn>
                             </TableHeader>
                             <TableBody>
-                                {tags.map((tag) => (
-                                    <TableRow key={tag.id}>
+                                {ticketTags.map((ticketTag) => (
+                                    <TableRow key={ticketTag.id}>
                                         <TableCell>
                                             <Link
                                                 className='font-bold text-black text-sm underline'
-                                                href={`/admin/tags/${tag.id}`}
+                                                href={`/admin/ticket-tags/${ticketTag.id}`}
                                             >
-                                                {tag.label}
+                                                {ticketTag.label}
                                             </Link>
                                         </TableCell>
-                                        <TableCell>{tag.slug}</TableCell>
-                                        <TableCell>{tag.ticketCount}</TableCell>
+                                        <TableCell>{ticketTag.slug}</TableCell>
+                                        <TableCell>{ticketTag.ticketCount}</TableCell>
                                         <TableCell>
-                                            {tag.updatedOn && new Date(tag.updatedOn).toLocaleDateString('en-US')}
+                                            {ticketTag.updatedOn &&
+                                                new Date(ticketTag.updatedOn).toLocaleDateString('en-US')}
                                         </TableCell>
                                     </TableRow>
                                 ))}

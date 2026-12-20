@@ -6,7 +6,7 @@ import * as React from 'react';
 
 // Shared Modules
 import { flattenZodError } from '@mayday-command/utils/schema/shared/ZodErrorFormatter';
-import { TagForm, tagSchema } from '@mayday-command/utils/schema/tag.schema';
+import { TicketTagForm, ticketTagSchema } from '@mayday-command/utils/schema/ticket-tag.schema';
 
 // Custom Modules
 import { getAPIErrorMessage } from 'utils/helpers/api-error-message';
@@ -27,8 +27,8 @@ interface FormState {
 
 const inputClassNames = { inputWrapper: ['pl-6! py-6!'], label: 'font-bold text-black! text-md' };
 
-/** Creates a tag, suggesting its slug from the label, then returns to the tag list. */
-export default class TagCreateForm extends React.Component<Record<string, never>, FormState> {
+/** Creates a ticket tag, suggesting its slug from the label, then returns to the ticket tag list. */
+export default class TicketTagCreateForm extends React.Component<Record<string, never>, FormState> {
     constructor(props: Record<string, never>) {
         super(props);
 
@@ -54,7 +54,7 @@ export default class TagCreateForm extends React.Component<Record<string, never>
         event.preventDefault();
 
         const form = event.currentTarget;
-        const result = tagSchema.safeParse({ label: this.state.label, slug: this.state.slug });
+        const result = ticketTagSchema.safeParse({ label: this.state.label, slug: this.state.slug });
 
         if (!result.success) {
             this.setState({ errorMessage: '', fieldErrors: flattenZodError(result.error) }, () =>
@@ -67,16 +67,16 @@ export default class TagCreateForm extends React.Component<Record<string, never>
     }
 
     /** A 409 means the slug is taken, so it's reported on that field. */
-    private async submitAPICall(data: TagForm) {
+    private async submitAPICall(data: TicketTagForm) {
         this.setState({ errorMessage: '', fieldErrors: {}, isSaving: true });
 
         return await axios({
             data,
             method: 'post',
-            url: `${process.env.NEXT_PUBLIC_API_URL}/tag`,
+            url: `${process.env.NEXT_PUBLIC_API_URL}/ticket-tag`,
             withCredentials: true
         })
-            .then(() => Router.push('/admin/tags'))
+            .then(() => Router.push('/admin/ticket-tags'))
             .catch((error) => {
                 const isDuplicate = error.response?.status === 409;
 
@@ -105,7 +105,11 @@ export default class TagCreateForm extends React.Component<Record<string, never>
                         variant='faded'
                     />
                 )}
-                <Form aria-label='Create tag' className='flex flex-col gap-6 w-full' onSubmit={this.handleSubmit}>
+                <Form
+                    aria-label='Create ticket tag'
+                    className='flex flex-col gap-6 w-full'
+                    onSubmit={this.handleSubmit}
+                >
                     <Input
                         classNames={inputClassNames}
                         {...fieldErrorProps(fieldErrors, 'label')}
@@ -136,7 +140,7 @@ export default class TagCreateForm extends React.Component<Record<string, never>
                         isLoading={isSaving}
                         type='submit'
                     >
-                        Create Tag
+                        Create Ticket Tag
                     </Button>
                 </Form>
             </div>

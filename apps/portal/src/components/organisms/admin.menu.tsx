@@ -22,7 +22,7 @@ const sections: PortalMenuSection[] = [
     {
         icon: <TagIcon />,
         isVisible: true,
-        items: [{ href: '/admin/tags', key: 'tags', label: 'Tags' }],
+        items: [{ href: '/admin/ticket-tags', key: 'ticket-tags', label: 'Ticket Tags' }],
         key: 'tickets',
         label: 'Tickets'
     }

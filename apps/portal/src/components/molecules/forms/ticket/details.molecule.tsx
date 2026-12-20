@@ -6,9 +6,9 @@ import * as React from 'react';
 // Shared Modules
 import { platformRoles } from '@mayday-command/utils/constants/roles.constants';
 import AccountDTO from '@mayday-command/utils/dtos/Account.dto';
-import TagDTO from '@mayday-command/utils/dtos/Tag.dto';
 import TeamDTO from '@mayday-command/utils/dtos/Team.dto';
 import TicketDTO from '@mayday-command/utils/dtos/Ticket.dto';
+import TicketTagDTO from '@mayday-command/utils/dtos/TicketTag.dto';
 import TicketPriority from '@mayday-command/utils/enums/TicketPriority.enum';
 import TicketStatus from '@mayday-command/utils/enums/TicketStatus.enum';
 import TicketType from '@mayday-command/utils/enums/TicketType.enum';
@@ -32,8 +32,8 @@ interface DetailsState {
     assigneeList: AccountDTO[];
     errorMessage: string;
     isSaving: boolean;
-    tagList: TagDTO[];
     teamList: TeamDTO[];
+    ticketTagList: TicketTagDTO[];
 }
 
 /** The key of the choice that clears a team or assignee. */
@@ -51,7 +51,7 @@ function formatTime(value?: Date): string {
 }
 
 /** The panel beside a ticket. It shows the ticket's details, and lets people change what their role may. Staff change
- * the status, priority, type, team, assignee and tags. A customer changes the priority, and closes or reopens
+ * the status, priority, type, team, assignee and ticket tags. A customer changes the priority, and closes or reopens
  * the ticket, and nothing once their organization is deactivated. Each choice is saved at once, one change at a time, and the updated ticket is passed to `onSaved`. Must
  * render inside the portal template, which provides the account. */
 export default class TicketDetailsForm extends React.Component<DetailsProps, DetailsState> {
@@ -61,13 +61,13 @@ export default class TicketDetailsForm extends React.Component<DetailsProps, Det
     constructor(props: DetailsProps) {
         super(props);
 
-        this.state = { assigneeList: [], errorMessage: '', isSaving: false, tagList: [], teamList: [] };
+        this.state = { assigneeList: [], errorMessage: '', isSaving: false, teamList: [], ticketTagList: [] };
     }
 
     componentDidMount(): void {
         if (this.isStaff) {
             this.onLoadTeams();
-            this.onLoadTags();
+            this.onLoadTicketTags();
             this.onLoadAssignees();
         }
     }
@@ -120,16 +120,6 @@ export default class TicketDetailsForm extends React.Component<DetailsProps, Det
             .catch((error) => console.log('Error Received:\n', error));
     }
 
-    private async onLoadTags() {
-        return await axios({
-            method: 'get',
-            url: `${process.env.NEXT_PUBLIC_API_URL}/tag`,
-            withCredentials: true
-        })
-            .then((res) => this.setState({ tagList: res.data.data }))
-            .catch((error) => console.log('Error Received:\n', error));
-    }
-
     private async onLoadTeams() {
         return await axios({
             method: 'get',
@@ -137,6 +127,16 @@ export default class TicketDetailsForm extends React.Component<DetailsProps, Det
             withCredentials: true
         })
             .then((res) => this.setState({ teamList: res.data.data }))
+            .catch((error) => console.log('Error Received:\n', error));
+    }
+
+    private async onLoadTicketTags() {
+        return await axios({
+            method: 'get',
+            url: `${process.env.NEXT_PUBLIC_API_URL}/ticket-tag`,
+            withCredentials: true
+        })
+            .then((res) => this.setState({ ticketTagList: res.data.data }))
             .catch((error) => console.log('Error Received:\n', error));
     }
 
@@ -180,27 +180,27 @@ export default class TicketDetailsForm extends React.Component<DetailsProps, Det
         );
     }
 
-    /** The tags select, which saves the whole set of chosen tags. */
-    private renderTags(ticket: TicketDTO) {
-        const { isSaving, tagList } = this.state;
+    /** The ticket tags select, which saves the whole set of chosen ticket tags. */
+    private renderTicketTags(ticket: TicketDTO) {
+        const { isSaving, ticketTagList } = this.state;
 
         return (
             <div className='flow-root mb-4'>
                 <Select
                     classNames={{ label: 'font-bold text-black! text-sm' }}
                     isDisabled={isSaving}
-                    label='Tags'
+                    label='Ticket Tags'
                     labelPlacement='outside'
-                    popoverProps={{ dialogProps: { 'aria-label': 'Tags' } }}
+                    popoverProps={{ dialogProps: { 'aria-label': 'Ticket Tags' } }}
                     onSelectionChange={(keys) =>
-                        this.save({ tagIDList: keys === 'all' ? [] : Array.from(keys).map(String) })
+                        this.save({ ticketTagIDList: keys === 'all' ? [] : Array.from(keys).map(String) })
                     }
                     placeholder='None'
-                    selectedKeys={(ticket.tagList ?? []).map((tag) => String(tag.id))}
+                    selectedKeys={(ticket.ticketTagList ?? []).map((ticketTag) => String(ticketTag.id))}
                     selectionMode='multiple'
                 >
-                    {tagList.map((tag) => (
-                        <SelectItem key={String(tag.id)}>{String(tag.label)}</SelectItem>
+                    {ticketTagList.map((ticketTag) => (
+                        <SelectItem key={String(ticketTag.id)}>{String(ticketTag.label)}</SelectItem>
                     ))}
                 </Select>
             </div>
@@ -345,7 +345,7 @@ export default class TicketDetailsForm extends React.Component<DetailsProps, Det
                                 this.assigneeOptions,
                                 ticket.assignedAccount?.id ?? noneKey
                             )}
-                            {this.renderTags(ticket)}
+                            {this.renderTicketTags(ticket)}
                         </>
                     ) : (
                         <>
