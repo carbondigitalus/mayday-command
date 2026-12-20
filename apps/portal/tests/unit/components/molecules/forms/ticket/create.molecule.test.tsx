@@ -119,8 +119,8 @@ const organizations = [
     { id: 'org-2', name: 'Globex' }
 ];
 const teams = [
-    { id: 'dep-1', isActive: true, name: 'IT' },
-    { id: 'dep-2', isActive: false, name: 'Old' }
+    { id: 'team-1', isActive: true, name: 'IT' },
+    { id: 'team-2', isActive: false, name: 'Old' }
 ];
 
 /** Answers the two lists the form loads, and the create request with `createResult`. */
@@ -200,8 +200,8 @@ describe('TicketCreateForm', () => {
     it('offers only active teams', async () => {
         await renderForm();
 
-        expect(screen.getByRole('option', { name: 'dep-1' })).toBeTruthy();
-        expect(screen.queryByRole('option', { name: 'dep-2' })).toBeNull();
+        expect(screen.getByRole('option', { name: 'team-1' })).toBeTruthy();
+        expect(screen.queryByRole('option', { name: 'team-2' })).toBeNull();
     });
 
     it('shows messages for missing fields, then clears them as they are edited', async () => {
@@ -232,7 +232,7 @@ describe('TicketCreateForm', () => {
         choose('Organization', 'org-2');
         choose('Type', 'bug');
         choose('Priority', 'urgent');
-        choose('Team', 'dep-1');
+        choose('Team', 'team-1');
         fill();
         attach([new File(['x'], 'a.txt', { type: 'text/plain' })]);
         submit();
@@ -247,7 +247,7 @@ describe('TicketCreateForm', () => {
         expect(sent.get('body')).toBe('It stopped.');
         expect(sent.get('type')).toBe('bug');
         expect(sent.get('priority')).toBe('urgent');
-        expect(sent.get('teamID')).toBe('dep-1');
+        expect(sent.get('teamID')).toBe('team-1');
         expect(sent.getAll('files')).toHaveLength(1);
     });
 
@@ -307,7 +307,7 @@ describe('TicketCreateForm', () => {
 
             expect(screen.getAllByRole('option', { name: 'staff-1' }).length).toBeGreaterThan(0);
 
-            choose('Team', 'dep-1');
+            choose('Team', 'team-1');
 
             await waitFor(() => expect(screen.getAllByRole('option', { name: 'member-1' }).length).toBeGreaterThan(0));
         });
@@ -318,7 +318,7 @@ describe('TicketCreateForm', () => {
             await waitFor(() => expect(screen.getAllByRole('option', { name: 'member-1' }).length).toBe(1));
             choose('Requester', 'member-1');
             choose('Assignee', 'staff-1');
-            choose('Team', 'dep-1');
+            choose('Team', 'team-1');
 
             expect((screen.getByLabelText(/Assignee/) as HTMLSelectElement).value).toBe('');
 
@@ -329,7 +329,7 @@ describe('TicketCreateForm', () => {
 
         it('clears the team members when the team is cleared', async () => {
             await renderForm(staff);
-            choose('Team', 'dep-1');
+            choose('Team', 'team-1');
             choose('Team', 'every');
 
             expect((screen.getByLabelText(/Assignee/) as HTMLSelectElement).value).toBe('');

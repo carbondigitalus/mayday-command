@@ -152,8 +152,8 @@ describe('TicketDetailsForm', () => {
             return Promise.resolve({
                 data: {
                     data: [
-                        { id: 'dep-1', isActive: true, name: 'IT' },
-                        { id: 'dep-2', isActive: false, name: 'Old' }
+                        { id: 'team-1', isActive: true, name: 'IT' },
+                        { id: 'team-2', isActive: false, name: 'Old' }
                     ]
                 }
             });
@@ -178,7 +178,7 @@ describe('TicketDetailsForm', () => {
         });
 
         it('shows the team and assignee by name', () => {
-            renderPanel(customer, { assignedAccount: ann, assignedTeam: { id: 'dep-1', name: 'IT' } });
+            renderPanel(customer, { assignedAccount: ann, assignedTeam: { id: 'team-1', name: 'IT' } });
 
             expect(screen.getByText('IT')).toBeTruthy();
             expect(screen.getByText('Ann Agent')).toBeTruthy();
@@ -234,10 +234,10 @@ describe('TicketDetailsForm', () => {
 
     describe('as staff', () => {
         it('loads teams, tags and assignees, and offers active teams only', async () => {
-            renderPanel(agent, { assignedTeam: { id: 'dep-1', name: 'IT' } });
+            renderPanel(agent, { assignedTeam: { id: 'team-1', name: 'IT' } });
 
-            await waitFor(() => expect(screen.getByRole('option', { name: 'dep-1' })).toBeTruthy());
-            expect(screen.queryByRole('option', { name: 'dep-2' })).toBeNull();
+            await waitFor(() => expect(screen.getByRole('option', { name: 'team-1' })).toBeTruthy());
+            expect(screen.queryByRole('option', { name: 'team-2' })).toBeNull();
             await waitFor(() => expect(screen.getByRole('option', { name: 'staff-2' })).toBeTruthy());
             expect(screen.getByRole('option', { name: 'tag-2' })).toBeTruthy();
         });
@@ -254,8 +254,8 @@ describe('TicketDetailsForm', () => {
         });
 
         it('saves a team, and clears it with None', async () => {
-            renderPanel(agent, { assignedTeam: { id: 'dep-1', name: 'IT' } });
-            await waitFor(() => expect(screen.getByRole('option', { name: 'dep-1' })).toBeTruthy());
+            renderPanel(agent, { assignedTeam: { id: 'team-1', name: 'IT' } });
+            await waitFor(() => expect(screen.getByRole('option', { name: 'team-1' })).toBeTruthy());
             choose('Team', 'none');
 
             expect((await lastPatch()).data).toEqual({ teamID: null });
@@ -278,7 +278,7 @@ describe('TicketDetailsForm', () => {
         });
 
         it('does not add an assignee twice, and reloads assignees when the team changes', async () => {
-            const { rerender } = renderPanel(agent, { assignedAccount: ann, assignedTeam: { id: 'dep-1' } });
+            const { rerender } = renderPanel(agent, { assignedAccount: ann, assignedTeam: { id: 'team-1' } });
 
             await waitFor(() =>
                 expect(
@@ -318,7 +318,7 @@ describe('TicketDetailsForm', () => {
 
         it('keeps going when the lists fail to load', async () => {
             mockAxios.mockRejectedValue(new Error('down'));
-            renderPanel(agent, { assignedTeam: { id: 'dep-1' } });
+            renderPanel(agent, { assignedTeam: { id: 'team-1' } });
 
             await waitFor(() => expect(console.log).toHaveBeenCalledTimes(3));
             expect(screen.getByLabelText('Status')).toBeTruthy();
