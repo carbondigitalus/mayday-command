@@ -41,14 +41,14 @@ Every page of the portal, with what it is for and where it is described. Pages u
 
 ## Platform admin
 
-| Page                  | Purpose                                                | Described in                                     |
-| --------------------- | ------------------------------------------------------ | ------------------------------------------------ |
-| `/admin`              | Has no page of its own. Forwards to `/admin/accounts`. | [The admin area](../organizations/admin-area.md) |
-| `/admin/accounts`     | Search accounts.                                       | [The admin area](../organizations/admin-area.md) |
-| `/admin/accounts/:id` | One account: platform role, status and organizations.  | [The admin area](../organizations/admin-area.md) |
-| `/admin/teams`        | The teams table.                                       | [Teams](../organizations/teams.md#in-the-portal) |
-| `/admin/teams/create` | Create a team.                                         | [Teams](../organizations/teams.md#in-the-portal) |
-| `/admin/teams/:id`    | One team: Details and Members tabs.                    | [Teams](../organizations/teams.md#in-the-portal) |
-| `/admin/tags`         | The tags table.                                        | [Tags](../organizations/tags.md#in-the-portal)   |
-| `/admin/tags/create`  | Create a tag.                                          | [Tags](../organizations/tags.md#in-the-portal)   |
-| `/admin/tags/:id`     | Edit or delete one tag.                                | [Tags](../organizations/tags.md#in-the-portal)   |
+| Page                        | Purpose                                                | Described in                                                 |
+| --------------------------- | ------------------------------------------------------ | ------------------------------------------------------------ |
+| `/admin`                    | Has no page of its own. Forwards to `/admin/accounts`. | [The admin area](../organizations/admin-area.md)             |
+| `/admin/accounts`           | Search accounts.                                       | [The admin area](../organizations/admin-area.md)             |
+| `/admin/accounts/:id`       | One account: platform role, status and organizations.  | [The admin area](../organizations/admin-area.md)             |
+| `/admin/teams`              | The teams table.                                       | [Teams](../organizations/teams.md#in-the-portal)             |
+| `/admin/teams/create`       | Create a team.                                         | [Teams](../organizations/teams.md#in-the-portal)             |
+| `/admin/teams/:id`          | One team: Details and Members tabs.                    | [Teams](../organizations/teams.md#in-the-portal)             |
+| `/admin/ticket-tags`        | The ticket tags table.                                 | [Ticket Tags](../organizations/ticket-tags.md#in-the-portal) |
+| `/admin/ticket-tags/create` | Create a ticket tag.                                   | [Ticket Tags](../organizations/ticket-tags.md#in-the-portal) |
+| `/admin/ticket-tags/:id`    | Edit or delete one ticket tag.                         | [Ticket Tags](../organizations/ticket-tags.md#in-the-portal) |

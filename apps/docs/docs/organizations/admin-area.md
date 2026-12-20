@@ -4,7 +4,7 @@ sidebar_position: 6
 title: The admin area
 ---
 
-The admin area is a separate part of the portal for platform admins. Open it from **Admin Settings** in the profile menu; anyone else is sent back to `/`. Its menu holds **Accounts**, **Teams** and **Tags**, and **Back to App**. `/admin` has no page of its own and forwards to **Accounts**.
+The admin area is a separate part of the portal for platform admins. Open it from **Admin Settings** in the profile menu; anyone else is sent back to `/`. Its menu holds **Accounts**, **Teams** and **Ticket Tags**, and **Back to App**. `/admin` has no page of its own and forwards to **Accounts**.
 
 ## Accounts
 
@@ -19,9 +19,9 @@ An account's page shows:
 
 Removing a platform role releases the account from teams and active tickets, and the last platform admin cannot be changed. See [Roles and permissions](../accounts/roles.md#platform-admin-rules).
 
-## Teams and tags
+## Teams and ticket tags
 
-See [Teams](./teams.md#in-the-portal) and [Tags](./tags.md#in-the-portal).
+See [Teams](./teams.md#in-the-portal) and [Ticket tags](./ticket-tags.md#in-the-portal).
 
 ## Not built yet
 

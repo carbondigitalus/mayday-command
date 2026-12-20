@@ -40,11 +40,11 @@ There are 11 entities in `apps/api/src/database`:
 | `Membership`    | An account's role in one organization.                 |
 | `MFAChallenge`  | Pending two-factor sign-in codes.                      |
 | `Organization`  | Customers.                                             |
-| `Tag`           | Staff-only ticket labels.                              |
 | `Team`          | Teams of platform staff.                               |
 | `Ticket`        | Tickets.                                               |
 | `TicketEvent`   | A ticket's history.                                    |
 | `TicketMessage` | Replies and internal notes, with their attachments.    |
+| `TicketTag`     | Staff-only ticket labels.                              |
 
 ```mermaid
 erDiagram
@@ -54,7 +54,7 @@ erDiagram
     Account ||--o{ Ticket : requests
     Account }o--o{ Team : "belongs to"
     Team ||--o{ Ticket : "is assigned"
-    Ticket }o--o{ Tag : "labelled with"
+    Ticket }o--o{ TicketTag : "labelled with"
     Ticket ||--o{ TicketMessage : holds
     Ticket ||--o{ TicketEvent : records
     TicketMessage }o--o{ Asset : attaches

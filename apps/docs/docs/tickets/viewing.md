@@ -19,18 +19,18 @@ Messages show their author, the time and any attachments. Their text is Markdown
 
 ## The details panel
 
-| Detail            | Staff                                 | Customers                                           |
-| ----------------- | ------------------------------------- | --------------------------------------------------- |
-| **Status**        | A menu with every status.             | A label, and **Close Ticket** or **Reopen Ticket**. |
-| **Priority**      | A menu.                               | A menu, unless the ticket is locked or read only.   |
-| **Type**          | A menu.                               | Text.                                               |
-| **Organization**  | Text.                                 | Text.                                               |
-| **Requester**     | Name and email address.               | Name and email address.                             |
-| **Team**          | A menu of active teams, or none.      | Text.                                               |
-| **Assignee**      | A menu, or **Nobody**.                | Text.                                               |
-| **Tags**          | A menu of tags, with several choices. | Not shown.                                          |
-| **Created**       | Date and time.                        | Date and time.                                      |
-| **Last activity** | Date and time.                        | Date and time.                                      |
+| Detail            | Staff                                        | Customers                                           |
+| ----------------- | -------------------------------------------- | --------------------------------------------------- |
+| **Status**        | A menu with every status.                    | A label, and **Close Ticket** or **Reopen Ticket**. |
+| **Priority**      | A menu.                                      | A menu, unless the ticket is locked or read only.   |
+| **Type**          | A menu.                                      | Text.                                               |
+| **Organization**  | Text.                                        | Text.                                               |
+| **Requester**     | Name and email address.                      | Name and email address.                             |
+| **Team**          | A menu of active teams, or none.             | Text.                                               |
+| **Assignee**      | A menu, or **Nobody**.                       | Text.                                               |
+| **Ticket Tags**   | A menu of ticket tags, with several choices. | Not shown.                                          |
+| **Created**       | Date and time.                               | Date and time.                                      |
+| **Last activity** | Date and time.                               | Date and time.                                      |
 
 Staff changes are saved the moment they are made, one at a time. An error, such as an assignee who is not in the team, is shown above the panel.
 

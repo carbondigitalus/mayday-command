@@ -27,7 +27,7 @@ Each list shows 25 tickets per page, newest activity first, with **Previous** an
 | **Organization** | Staff                    | Any organization.                        |
 | **Team**         | Staff, on Team Tickets   | **All my teams**, or one of yours.       |
 | **Assignee**     | Staff, except My Tickets | **Assigned to me** or **Unassigned**.    |
-| **Tag**          | Staff                    | Any tag.                                 |
+| **Ticket Tag**   | Staff                    | Any ticket tag.                          |
 
 Filters combine. **Search** applies them, and **Reset** puts them back to what the page starts with. With no match, the list says "No tickets match that search."
 

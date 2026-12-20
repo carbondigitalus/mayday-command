@@ -19,7 +19,7 @@ A requester who is removed from an organization can no longer see their tickets 
 Customers never see:
 
 - internal notes and their attachments,
-- tags, or the history entries for tags added or removed.
+- ticket tags, or the history entries for ticket tags added or removed.
 
 ## What customers can change
 
@@ -28,7 +28,7 @@ A customer can change the **priority**, and **close** or **reopen** a ticket.
 - **Close** is allowed from any status except locked.
 - **Reopen** moves a closed or resolved ticket back to open.
 - Any other status is refused with "Customers can only close or reopen a ticket."
-- Anything else in the request, such as the type, team, assignee or tags, is ignored without an error.
+- Anything else in the request, such as the type, team, assignee or ticket tags, is ignored without an error.
 - Nothing can be changed on a locked ticket. The answer is "This ticket is locked. Please open a new ticket."
 - Nothing can be changed in a deactivated organization: "This organization is deactivated, so it is read only." Customers can still read the ticket.
 
@@ -36,7 +36,7 @@ In the portal a customer gets a **Close Ticket** or **Reopen Ticket** button, an
 
 ## What staff can change
 
-Platform admins and agents can change the status, priority, type, team, assignee and tags, on any ticket, including locked ones and ones in a deactivated organization. In the portal each choice in the details panel is saved as soon as it is made.
+Platform admins and agents can change the status, priority, type, team, assignee and ticket tags, on any ticket, including locked ones and ones in a deactivated organization. In the portal each choice in the details panel is saved as soon as it is made.
 
 ### Team and assignee
 
@@ -45,9 +45,9 @@ Platform admins and agents can change the status, priority, type, team, assignee
 - The assignee must be a platform admin or agent, and must belong to the ticket's team when it has one. To move a ticket to a team that the assignee isn't in, change or clear the assignee first.
 - In the portal, with a team set, the assignee menu lists that team's members. Without one, it offers only **Assign to me**. **Nobody** clears it.
 
-### Tags
+### Ticket tags
 
-`tagIDList` is the ticket's complete set of tags. Tags not listed are removed, and an empty list removes them all. A tag that does not exist is refused with "Tag not found."
+`ticketTagIDList` is the ticket's complete set of ticket tags. Ticket tags not listed are removed, and an empty list removes them all. A ticket tag that does not exist is refused with "Ticket tag not found."
 
 ### Reopening a finished ticket
 
@@ -73,6 +73,6 @@ When a ticket moves from closed or locked to any active status, whoever does it,
 | `type`              | A [type](./lifecycle.md#types).          |
 | `teamID`            | A UUID, or `null` to clear.              |
 | `assignedAccountID` | A UUID, or `null` to unassign.           |
-| `tagIDList`         | The complete list of tag UUIDs.          |
+| `ticketTagIDList`   | The complete list of ticket tag UUIDs.   |
 
 It answers with the whole ticket again. Setting a value the ticket already has changes nothing and records nothing.

@@ -1,24 +1,24 @@
 ---
 id: history
 sidebar_position: 6
-title: History and tags
+title: History and ticket tags
 ---
 
 ## History
 
 Every change to a ticket is recorded as an event that says who changed what, from which value to which. Events are written by the API and never edited. Replies are not events, and they are listed separately.
 
-| Event              | What it records                                                      |
-| ------------------ | -------------------------------------------------------------------- |
-| `created`          | The ticket was created.                                              |
-| `status-changed`   | The status changed, from one status to another.                      |
-| `priority-changed` | The priority changed.                                                |
-| `type-changed`     | The type changed.                                                    |
-| `team-changed`     | The team changed, from one team to another or to none.               |
-| `team-archived`    | The team was retired while the ticket was active, so it was cleared. |
-| `account-changed`  | The assignee changed, to someone else or to nobody.                  |
-| `tag-added`        | A tag was added. The event holds the tag's slug.                     |
-| `tag-removed`      | A tag was removed. The event holds the tag's slug.                   |
+| Event                | What it records                                                      |
+| -------------------- | -------------------------------------------------------------------- |
+| `created`            | The ticket was created.                                              |
+| `status-changed`     | The status changed, from one status to another.                      |
+| `priority-changed`   | The priority changed.                                                |
+| `type-changed`       | The type changed.                                                    |
+| `team-changed`       | The team changed, from one team to another or to none.               |
+| `team-archived`      | The team was retired while the ticket was active, so it was cleared. |
+| `account-changed`    | The assignee changed, to someone else or to nobody.                  |
+| `ticket-tag-added`   | A ticket tag was added. The event holds the ticket tag's slug.       |
+| `ticket-tag-removed` | A ticket tag was removed. The event holds the ticket tag's slug.     |
 
 The person behind an event is its actor. When the actor is empty, the system made the change, as when the timers close a ticket.
 
@@ -34,22 +34,22 @@ The ticket page shows events between the replies, in time order, as one line eac
 - Sam Staff changed the team from none to Support
 - Sam Staff changed the assignee from nobody to Alex Agent
 - The Support team was retired, so the ticket has no team
-- Sam Staff added the tag billing
+- Sam Staff added the ticket tag billing
 - The system changed the status from Resolved to Closed
 
-Customers do not see the tag lines.
+Customers do not see the ticket tag lines.
 
 ## Last activity
 
 A ticket's **last activity** moves forward whenever a reply or an event is added, even when nothing on the ticket itself changed. Ticket lists are sorted by it, newest first.
 
-## Tags
+## Ticket tags
 
-Tags are staff-only labels for sorting and filtering tickets. A tag has a label and a slug.
+Ticket tags are staff-only labels for sorting and filtering tickets. A ticket tag has a label and a slug.
 
-- Staff set tags when creating a ticket and on the ticket page.
-- Staff can filter the ticket list by a tag.
-- Customers never see a ticket's tags.
-- Deleting a tag removes it from every ticket. The history keeps the tag's slug, so the past still reads correctly.
+- Staff set ticket tags when creating a ticket and on the ticket page.
+- Staff can filter the ticket list by a ticket tag.
+- Customers never see a ticket's ticket tags.
+- Deleting a ticket tag removes it from every ticket. The history keeps the ticket tag's slug, so the past still reads correctly.
 
-Creating, renaming and deleting tags is done in the admin area.
+Creating, renaming and deleting ticket tags is done in the admin area.

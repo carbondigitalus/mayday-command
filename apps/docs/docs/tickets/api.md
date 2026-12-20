@@ -14,7 +14,7 @@ All ticket routes need a signed-in account (the session cookie) and are open to 
 | `PATCH /ticket/{ticketID}`        | Change a ticket. See [Who can see and change what](./permissions.md).            | JSON                |
 | `POST /ticket/message/{ticketID}` | Add a reply or an internal note. See [Replies and internal notes](./replies.md). | Multipart form data |
 
-`GET /ticket/{ticketID}` also returns the ticket's organization, requester, who created it, team, assignee, status timestamps, and for staff its tags. Customers do not get internal notes, tags or tag events.
+`GET /ticket/{ticketID}` also returns the ticket's organization, requester, who created it, team, assignee, status timestamps, and for staff its ticket tags. Customers do not get internal notes, ticket tags or ticket tag events.
 
 ## Status codes
 
@@ -23,7 +23,7 @@ All ticket routes need a signed-in account (the session cookie) and are open to 
 | 400  | The request is not valid: a missing field, a requester outside the organization, a retired team, an assignee who is not staff or not in the team, or an ID that isn't `mine` or a UUID. |
 | 401  | There is no valid session.                                                                                                                                                              |
 | 403  | A customer sent an internal note, asked for a status other than close or reopen, or changed a ticket in a deactivated organization.                                                     |
-| 404  | The ticket, organization, team, assignee or tag does not exist, or you may not see it.                                                                                                  |
+| 404  | The ticket, organization, team, assignee or ticket tag does not exist, or you may not see it.                                                                                           |
 | 409  | The ticket is locked.                                                                                                                                                                   |
 | 413  | An attachment is over 5 MB.                                                                                                                                                             |
 | 415  | An attachment's contents are not an allowed type.                                                                                                                                       |
