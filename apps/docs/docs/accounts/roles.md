@@ -37,8 +37,8 @@ Some routes are checked further in the service, such as which tickets a customer
 | Signed in, unverified    | `POST /account`, `POST /account/logout`, `POST /verification/email/request`                                                                                  | Allowed before the email is verified            |
 | Own account              | `GET /account`, `POST /account/activate`, `DELETE /account/deactivate`                                                                                       | Platform admin, agent                           |
 | Account administration   | `GET /account/admin`, `GET /account/admin/:id`, activate, deactivate, role                                                                                   | Platform admin                                  |
-| Departments              | `GET /department`                                                                                                                                            | All roles                                       |
-|                          | `GET /department/mine`, `GET /department/:id`                                                                                                                | Platform staff                                  |
+| Teams                    | `GET /team`                                                                                                                                                  | All roles                                       |
+|                          | `GET /team/mine`, `GET /team/:id`                                                                                                                            | Platform staff                                  |
 |                          | Create, update, add and remove member                                                                                                                        | Platform admin                                  |
 | Tags                     | All five routes                                                                                                                                              | Platform admin, agent                           |
 | Message queue            | All six routes                                                                                                                                               | Platform admin                                  |
@@ -52,4 +52,4 @@ Some routes are checked further in the service, such as which tickets a customer
 ## Platform admin rules
 
 - **The last platform admin cannot be changed.** Demoting or removing the only platform admin is refused, and the check locks the admin rows so two requests cannot both succeed.
-- **Removing a platform role** releases the account from every department and unassigns it from active tickets, with a history event on each.
+- **Removing a platform role** releases the account from every team and unassigns it from active tickets, with a history event on each.

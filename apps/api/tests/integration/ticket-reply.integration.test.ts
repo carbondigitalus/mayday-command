@@ -170,27 +170,27 @@ describe('replying to a ticket and its attachments', () => {
         expect((await member.client.post(`/ticket/message/${ticketID}`, {})).status).toBe(400);
     });
 
-    it('I11. clears a retired department and a lost assignee when a customer reply reopens a closed ticket', async () => {
+    it('I11. clears a retired team and a lost assignee when a customer reply reopens a closed ticket', async () => {
         const { acme, admin, agent, member } = await scene();
-        const department = (await admin.post('/department', { code: 'support', name: 'Support' })).body.data.id;
+        const team = (await admin.post('/team', { code: 'support', name: 'Support' })).body.data.id;
 
-        await admin.post(`/department/member/${department}`, { accountID: agent.account.id });
+        await admin.post(`/team/member/${team}`, { accountID: agent.account.id });
 
         const ticketID = await createTicket(admin, {
             assignedAccountID: agent.account.id,
-            departmentID: department,
+            teamID: team,
             organizationID: acme,
             requesterID: member.account.id
         });
 
         await admin.patch(`/ticket/${ticketID}`, { status: TicketStatus.Closed });
-        await admin.patch(`/department/${department}`, { isActive: false });
+        await admin.patch(`/team/${team}`, { isActive: false });
 
         const replied = await reply(member.client, ticketID, 'It came back');
 
         expect(replied.body.data).toMatchObject({
             assignedAccount: null,
-            assignedDepartment: null,
+            assignedTeam: null,
             status: TicketStatus.Open
         });
     });

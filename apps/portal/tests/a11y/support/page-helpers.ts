@@ -82,7 +82,7 @@ export async function seedTag(label = 'Needs parts', slug = 'needs-parts'): Prom
     return ((await response.json()) as { data: { id: string } }).data.id;
 }
 
-/** Gives the stub's listed account a platform role, so the department member search finds it. */
+/** Gives the stub's listed account a platform role, so the team member search finds it. */
 export async function makeListedAccountStaff(): Promise<void> {
     await fetch(`${stubAPIURL}/account/admin/account-9/role`, {
         body: JSON.stringify({ role: 'platform:agent' }),

@@ -10,14 +10,14 @@ import TicketType from '@mayday-command/utils/enums/TicketType.enum';
 
 // Custom Modules
 import Account from 'src/database/account.entity';
-import Department from 'src/database/department.entity';
 import Tag from 'src/database/tag.entity';
+import Team from 'src/database/team.entity';
 import TicketEvent from 'src/database/ticket-event.entity';
 import Ticket from 'src/database/ticket.entity';
 
 /** Collects changes to one {@link Ticket}, with the {@link TicketEvent} that records each one, so they're saved
  * together. Setting a value the ticket already has does nothing, so no empty events are written. The ticket must be
- * loaded with its assigned account and department. */
+ * loaded with its assigned account and team. */
 export default class TicketChanges {
     /** One event per change, in the order the changes were made. */
     private readonly events: QueryDeepPartialEntity<TicketEvent>[] = [];
@@ -34,8 +34,8 @@ export default class TicketChanges {
     /** The assignee as of the changes so far. */
     private account: Account | null;
 
-    /** The department as of the changes so far. */
-    private department: Department | null;
+    /** The team as of the changes so far. */
+    private team: Team | null;
 
     /** Starts from `ticket` as loaded. `actor` is recorded on every event; null means the system made the change. */
     constructor(
@@ -43,7 +43,7 @@ export default class TicketChanges {
         private readonly actor: Account | null
     ) {
         this.account = ticket.assignedAccount ?? null;
-        this.department = ticket.assignedDepartment ?? null;
+        this.team = ticket.assignedTeam ?? null;
     }
 
     /** The assignee the ticket will have once these changes are saved. */
@@ -51,9 +51,9 @@ export default class TicketChanges {
         return this.account;
     }
 
-    /** The department the ticket will have once these changes are saved. */
-    get assignedDepartment() {
-        return this.department;
+    /** The team the ticket will have once these changes are saved. */
+    get assignedTeam() {
+        return this.team;
     }
 
     /** Links `tagList` to the ticket, each with a "tag added" event holding the tag's slug. */
@@ -108,18 +108,6 @@ export default class TicketChanges {
         this.values.assignedAccount = account ? { id: account.id } : null;
     }
 
-    /** Sends the ticket to `department`, or clears it when null. `type` is the event to record: "department changed"
-     * normally, or "department archived" when it's cleared because the department was retired. */
-    setDepartment(department: Department | null, type = TicketEventType.DepartmentChanged) {
-        if (this.department?.id === department?.id) {
-            return;
-        }
-
-        this.record(type, this.department?.id ?? null, department?.id ?? null);
-        this.department = department;
-        this.values.assignedDepartment = department ? { id: department.id } : null;
-    }
-
     /** Changes the ticket's priority, with a "priority changed" event. */
     setPriority(priority: TicketPriority) {
         if (this.ticket.priority === priority) {
@@ -139,6 +127,18 @@ export default class TicketChanges {
         this.record(TicketEventType.StatusChanged, this.ticket.status, status);
         this.values.status = status;
         this.values.statusChangedOn = new Date();
+    }
+
+    /** Sends the ticket to `team`, or clears it when null. `type` is the event to record: "team changed"
+     * normally, or "team archived" when it's cleared because the team was retired. */
+    setTeam(team: Team | null, type = TicketEventType.TeamChanged) {
+        if (this.team?.id === team?.id) {
+            return;
+        }
+
+        this.record(type, this.team?.id ?? null, team?.id ?? null);
+        this.team = team;
+        this.values.assignedTeam = team ? { id: team.id } : null;
     }
 
     /** Changes the ticket's type, with a "type changed" event. */

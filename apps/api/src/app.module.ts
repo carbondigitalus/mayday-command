@@ -12,13 +12,12 @@ import AuthModule from './auth/auth.module';
 import CronModule from './cron/cron.module';
 import Account from './database/account.entity';
 import Asset from './database/asset.entity';
-import Department from './database/department.entity';
-import DepartmentModule from './department/department.module';
 import Invitation from './database/invitation.entity';
 import Membership from './database/membership.entity';
 import MFAChallenge from './database/mfa-challenge.entity';
 import Organization from './database/organization.entity';
 import Tag from './database/tag.entity';
+import Team from './database/team.entity';
 import TicketEvent from './database/ticket-event.entity';
 import TicketMessage from './database/ticket-message.entity';
 import Ticket from './database/ticket.entity';
@@ -30,6 +29,7 @@ import MessageQueueModule from './message-queue/mq.module';
 import MFAModule from './mfa/mfa.module';
 import OrganizationModule from './organization/organization.module';
 import TagModule from './tag/tag.module';
+import TeamModule from './team/team.module';
 import TicketModule from './ticket/ticket.module';
 import JWTExceptionFilter from './utils/filters/JWTException.filter';
 import TooManyRequestsFilter from './utils/filters/TooManyRequests.filter';
@@ -63,12 +63,12 @@ serializeSchemaLoading();
             entities: [
                 Account,
                 Asset,
-                Department,
                 Invitation,
                 Membership,
                 MFAChallenge,
                 Organization,
                 Tag,
+                Team,
                 Ticket,
                 TicketEvent,
                 TicketMessage
@@ -85,7 +85,6 @@ serializeSchemaLoading();
         AssetsModule,
         AuthModule,
         CronModule,
-        DepartmentModule,
         EmailModule,
         InvitationModule,
         LoggerModule,
@@ -94,6 +93,7 @@ serializeSchemaLoading();
         MFAModule,
         OrganizationModule,
         TagModule,
+        TeamModule,
         TicketModule,
         VerificationModule
     ],

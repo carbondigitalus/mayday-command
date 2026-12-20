@@ -145,7 +145,7 @@ describe('accounts and roles', () => {
         expect((await admin.patch(`/account/admin/${unknownID}/deactivate`)).status).toBe(404);
     });
 
-    it('E4. lets an admin change a role, takes a demoted agent out of its departments, and refuses everyone else', async () => {
+    it('E4. lets an admin change a role, takes a demoted agent out of its teams, and refuses everyone else', async () => {
         const { client: admin } = await setupAdminAccount(harness, 'root@example.com');
         const member = await customer('member@example.com');
         const agent = await withRole(admin, 'agent@example.com', AccountRole.PlatformAgent);
@@ -162,12 +162,12 @@ describe('accounts and roles', () => {
         expect(given.body.data).toEqual({ id: member.id, role: AccountRole.PlatformAgent });
         expect((await admin.patch(`/account/admin/${member.id}/role`, { role: 'owner' })).status).toBe(400);
 
-        const department = await admin.post('/department', { code: 'support', name: 'Support' });
-        const departmentID = department.body.data.id;
+        const team = await admin.post('/team', { code: 'support', name: 'Support' });
+        const teamID = team.body.data.id;
 
-        await admin.post(`/department/member/${departmentID}`, { accountID: agent.account.id });
+        await admin.post(`/team/member/${teamID}`, { accountID: agent.account.id });
 
-        expect((await admin.get(`/department/${departmentID}`)).body.data.accountList).toHaveLength(1);
+        expect((await admin.get(`/team/${teamID}`)).body.data.accountList).toHaveLength(1);
 
         expect(
             (await admin.patch(`/account/admin/${agent.account.id}/role`, { role: AccountRole.OrganizationAdmin }))
@@ -176,7 +176,7 @@ describe('accounts and roles', () => {
 
         await giveRole(admin, agent.account.id, null);
 
-        expect((await admin.get(`/department/${departmentID}`)).body.data.accountList).toEqual([]);
+        expect((await admin.get(`/team/${teamID}`)).body.data.accountList).toEqual([]);
     });
 
     it('E5. never lets the last admin be demoted, even when two admins demote each other at once', async () => {

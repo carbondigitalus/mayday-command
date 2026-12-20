@@ -34,7 +34,7 @@ Creates a ticket with its first message, as multipart form data with up to five 
 customer's behalf. Any role.
 
 - **Who may call it:** All roles.
-- **Body** (multipart form): `tagIDList`, `subject` (required), `body` (required), `organizationID` (required), `type`, `departmentID`, `requesterID`, `priority`, `assignedAccountID`, `files`.
+- **Body** (multipart form): `tagIDList`, `subject` (required), `body` (required), `organizationID` (required), `type`, `teamID`, `requesterID`, `priority`, `assignedAccountID`, `files`.
 - **Success:** 201.
 
 ## `GET /ticket`
@@ -43,7 +43,7 @@ One page of the tickets the account may see, most recently active first, with fi
 role; organization members see only their own tickets.
 
 - **Who may call it:** All roles.
-- **Query:** `status`, `assignee`, `departmentID`, `limit`, `organizationID`, `page`, `priority`, `requesterID`, `search`, `tagID`, `type`.
+- **Query:** `status`, `assignee`, `teamID`, `limit`, `organizationID`, `page`, `priority`, `requesterID`, `search`, `tagID`, `type`.
 - **Success:** 200.
 
 ## `GET /ticket/:ticketID`
@@ -57,10 +57,10 @@ don't see internal notes or tags.
 
 ## `PATCH /ticket/:ticketID`
 
-Changes the status, priority, type, department, assignee or tags. Staff change
+Changes the status, priority, type, team, assignee or tags. Staff change
 anything; customers can only close or reopen. Any role that can see the ticket.
 
 - **Who may call it:** All roles.
 - **Path:** `ticketID`.
-- **Body** (JSON): `priority`, `status`, `type`, `departmentID`, `assignedAccountID`, `tagIDList`.
+- **Body** (JSON): `priority`, `status`, `type`, `teamID`, `assignedAccountID`, `tagIDList`.
 - **Success:** 200.

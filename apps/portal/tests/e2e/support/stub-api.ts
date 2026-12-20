@@ -8,16 +8,16 @@ import { appURL, stubAPIPort, validEmailCode, validMFACode } from './constants';
 interface StubState {
     /** Whether the install has its platform:admin. False is a fresh install, which first-run setup is for. */
     adminExists: boolean;
-    /** The departments listed, with any a spec has created. */
-    departments: Record<string, unknown>[];
     /** The listed account's role, once a spec gives it one. */
     listedRole?: string;
-    /** IDs of the departments the listed account belongs to. */
+    /** IDs of the teams the listed account belongs to. */
     memberOf: string[];
-    /** IDs of the departments the signed-in account belongs to. */
-    myDepartments: string[];
+    /** IDs of the teams the signed-in account belongs to. */
+    myTeams: string[];
     /** The tags a spec has created. */
     tags: Record<string, unknown>[];
+    /** The teams listed, with any a spec has created. */
+    teams: Record<string, unknown>[];
     /** The tickets a spec has created, each with its messages and events. */
     tickets: StubTicket[];
     /** How long every answer but a test endpoint's waits, in milliseconds, so a spec can see a page while it loads. */
@@ -37,7 +37,7 @@ interface StubState {
 /** A ticket as the stub keeps it. */
 interface StubTicket {
     assignedAccount: Record<string, unknown> | null;
-    assignedDepartment: Record<string, unknown> | null;
+    assignedTeam: Record<string, unknown> | null;
     createdOn: string;
     eventList: Record<string, unknown>[];
     id: string;
@@ -104,7 +104,7 @@ export interface RecordedRequest {
  * `POST /__account` (`{ hasOrganization, hasPendingInvitations, isEmailVerified, organizationRole }`) sets who the
  * signed-in account is in its organization: the role it holds there (`organization:member` to start), whether it has
  * an organization at all (true to start), whether its email is verified (true to start), and whether `GET /invitation/account` and `GET /invitation/organization/:id` list a pending
- * invitation (false to start). It isn't recorded. `POST /__ticket` (`{ isAssignedToMe, status }`) adds a ticket, in the first department, with a customer
+ * invitation (false to start). It isn't recorded. `POST /__ticket` (`{ isAssignedToMe, status }`) adds a ticket, in the first team, with a customer
  * message that has an attachment, a reply from an agent, and an event, in that status (`open` to start), and answers
  * its ID, assigned to the signed-in account when `isAssignedToMe` is true. `POST /__reset-tickets` empties the tickets. Neither is recorded.
  *
@@ -123,7 +123,7 @@ export interface RecordedRequest {
  * sending the browser back to `/login`. It has no role unless a spec gives it one with `POST /__role` (`{ role }`),
  * which isn't recorded.
  *
- * `POST /__reset-departments` puts the departments, and who belongs to them, back to how they started. It isn't
+ * `POST /__reset-teams` puts the teams, and who belongs to them, back to how they started. It isn't
  * recorded.
  *
  * Account administration, whatever the role, since the portal's own access check is what's under test:
@@ -133,15 +133,15 @@ export interface RecordedRequest {
  * - `GET /account/admin/account-9`  {@link listedAccount}
  * - `PATCH /account/admin/account-9/role`  gives it that role
  *
- * Departments, which start as {@link listedDepartment} alone:
+ * Teams, which start as {@link listedTeam} alone:
  *
- * - `GET /department`   every department
- * - `GET /department/mine`  the active ones the signed-in account belongs to, by name; that's {@link listedDepartment}
- *                            until a member request names {@link signedInPerson}
- * - `POST /department`  adds the department, active and with no members, to that list
- * - `GET` and `PATCH /department/:id`  reads or updates one, with its `accountList`
- * - `POST` and `DELETE /department/member/:id`  adds the account named by `accountID` to it, or removes it; any but
- *                                                the signed-in one is {@link listedAccount}
+ * - `GET /team`                   every team
+ * - `GET /team/mine`              the active ones the signed-in account belongs to, by name; that's
+ *                                 {@link listedTeam} until a member request names {@link signedInPerson}
+ * - `POST /team`                  adds the team, active and with no members, to that list
+ * - `GET` and `PATCH /team/:id`   reads or updates one, with its `accountList`
+ * - `POST` and `DELETE /team/member/:id`  adds the account named by `accountID` to it, or removes it; any but
+ *                                 the signed-in one is {@link listedAccount}
  *
  * Tags, which start empty:
  *
@@ -156,12 +156,12 @@ export interface RecordedRequest {
  *                                      members
  * - `GET /ticket` and `GET /ticket/:id`  the tickets, or one with its messages and events. The list is filtered by
  *                                      `status`, which may be `active` for every status but closed and locked, and by
- *                                      `departmentID`, which may be `mine`, and by `assignee`, which may be `mine`
+ *                                      `teamID`, which may be `mine`, and by `assignee`, which may be `mine`
  *                                      (the signed-in account), `unassigned` or an account ID; the other filters are
  *                                      ignored
  * - `POST /ticket`                     opens a ticket with its first message
  * - `POST /ticket/message/:id`         adds a reply, or an internal note when `isInternal` is `'true'`
- * - `PATCH /ticket/:id`                changes the status, priority, type, department, assignee or tags, recording an
+ * - `PATCH /ticket/:id`                changes the status, priority, type, team, assignee or tags, recording an
  *                                      event for each
  */
 export function startStubAPI(port: number = stubAPIPort, portalURL: string = appURL): Promise<Server> {
@@ -172,11 +172,11 @@ export function startStubAPI(port: number = stubAPIPort, portalURL: string = app
         hasOrganization: true,
         hasPendingInvitations: false,
         isEmailVerified: true,
-        organizationRole: 'organization:member',
-        departments: [{ ...listedDepartment }],
         memberOf: [],
-        myDepartments: [listedDepartment.id],
+        myTeams: [listedTeam.id],
+        organizationRole: 'organization:member',
         tags: [],
+        teams: [{ ...listedTeam }],
         tickets: []
     };
 
@@ -291,10 +291,10 @@ const listedAccount = {
 /** The statuses of a finished ticket, which the `active` status filter leaves out. */
 const finishedStatuses = ['closed', 'locked'];
 
-/** The one department there is before a spec creates another. */
-const listedDepartment = {
+/** The one team there is before a spec creates another. */
+const listedTeam = {
     code: 'buildings',
-    id: 'department-1',
+    id: 'team-1',
     isActive: true,
     memberCount: 3,
     name: 'Buildings'
@@ -330,7 +330,7 @@ function createTicket(state: StubState, body: Record<string, unknown>): StubTick
     const now = new Date().toISOString();
     const created: StubTicket = {
         assignedAccount: null,
-        assignedDepartment: state.departments.find((candidate) => candidate.id === body.departmentID) ?? null,
+        assignedTeam: state.teams.find((candidate) => candidate.id === body.teamID) ?? null,
         createdOn: now,
         eventList: [{ actor: signedInPerson, createdOn: now, id: 'event-1', type: 'created' }],
         id: `ticket-${state.tickets.length + 1}`,
@@ -372,14 +372,14 @@ function changeTicket(ticket: StubTicket, body: Record<string, unknown>, state: 
         }
     });
 
-    if (body.departmentID !== undefined) {
-        const department = state.departments.find((candidate) => candidate.id === body.departmentID) ?? null;
+    if (body.teamID !== undefined) {
+        const team = state.teams.find((candidate) => candidate.id === body.teamID) ?? null;
 
-        record('department-changed', ticket.assignedDepartment?.id ?? null, body.departmentID, {
-            fromLabel: ticket.assignedDepartment?.name ?? null,
-            toLabel: department?.name ?? null
+        record('team-changed', ticket.assignedTeam?.id ?? null, body.teamID, {
+            fromLabel: ticket.assignedTeam?.name ?? null,
+            toLabel: team?.name ?? null
         });
-        ticket.assignedDepartment = department;
+        ticket.assignedTeam = team;
     }
 
     if (body.assignedAccountID !== undefined) {
@@ -429,11 +429,11 @@ async function handle(
     /** The listed account as it now is. */
     const account = { ...listedAccount, role: state.listedRole };
 
-    /** The department with `id`, with its members. */
-    const departmentWithMembers = (id: string) => {
-        const department = state.departments.find((candidate) => candidate.id === id);
+    /** The team with `id`, with its members. */
+    const teamWithMembers = (id: string) => {
+        const team = state.teams.find((candidate) => candidate.id === id);
 
-        return department && { ...department, accountList: state.memberOf.includes(id) ? [account] : [] };
+        return team && { ...team, accountList: state.memberOf.includes(id) ? [account] : [] };
     };
 
     /** The ticket a message is being added to, if this is such a request. */
@@ -486,13 +486,13 @@ async function handle(
             return send(res, 200, { data: account });
         }
 
-        if (path === '/department') {
-            return send(res, 200, { data: state.departments });
+        if (path === '/team') {
+            return send(res, 200, { data: state.teams });
         }
 
-        if (path === '/department/mine') {
-            const data = state.departments
-                .filter((department) => department.isActive && state.myDepartments.includes(String(department.id)))
+        if (path === '/team/mine') {
+            const data = state.teams
+                .filter((team) => team.isActive && state.myTeams.includes(String(team.id)))
                 .map(({ code, id, name }) => ({ code, id, name }))
                 .sort((first, second) => String(first.name).localeCompare(String(second.name)));
 
@@ -520,12 +520,12 @@ async function handle(
         if (path === '/ticket') {
             const { searchParams } = new URL(req.url ?? '/', appURL);
             const assignee = searchParams.get('assignee');
-            const departmentID = searchParams.get('departmentID');
+            const teamID = searchParams.get('teamID');
             const status = searchParams.get('status');
 
             const data = state.tickets
                 .filter((candidate) => {
-                    const candidateDepartmentID = String(candidate.assignedDepartment?.id);
+                    const candidateTeamID = String(candidate.assignedTeam?.id);
 
                     const candidateAssigneeID = candidate.assignedAccount ? String(candidate.assignedAccount.id) : null;
 
@@ -538,10 +538,8 @@ async function handle(
                             (status === 'active'
                                 ? !finishedStatuses.includes(candidate.status)
                                 : candidate.status === status)) &&
-                        (!departmentID ||
-                            (departmentID === 'mine'
-                                ? state.myDepartments.includes(candidateDepartmentID)
-                                : candidateDepartmentID === departmentID))
+                        (!teamID ||
+                            (teamID === 'mine' ? state.myTeams.includes(candidateTeamID) : candidateTeamID === teamID))
                     );
                 })
                 .map((candidate) => ({ ...candidate, eventList: undefined, messageList: undefined }));
@@ -553,10 +551,10 @@ async function handle(
             return send(res, 200, { data: ticket });
         }
 
-        const department = departmentWithMembers(path.replace('/department/', ''));
+        const team = teamWithMembers(path.replace('/team/', ''));
 
-        if (department) {
-            return send(res, 200, { data: department });
+        if (team) {
+            return send(res, 200, { data: team });
         }
 
         res.writeHead(404);
@@ -573,10 +571,10 @@ async function handle(
         return;
     }
 
-    if (path === '/__reset-departments') {
-        state.departments = [{ ...listedDepartment }];
+    if (path === '/__reset-teams') {
+        state.teams = [{ ...listedTeam }];
         state.memberOf = [];
-        state.myDepartments = [listedDepartment.id];
+        state.myTeams = [listedTeam.id];
         res.writeHead(204);
         res.end();
         return;
@@ -610,9 +608,9 @@ async function handle(
     if (path === '/__ticket') {
         const created = createTicket(state, {
             body: 'The printer on the second floor will not print.',
-            departmentID: listedDepartment.id,
             files: ['printer-log.txt'],
-            subject: 'Printer will not print'
+            subject: 'Printer will not print',
+            teamID: listedTeam.id
         });
 
         changeTicket(
@@ -698,17 +696,17 @@ async function handle(
         return send(res, 200, { data: { id: listedAccount.id, role: state.listedRole } });
     }
 
-    if (path.startsWith('/department/member/')) {
-        const departmentID = path.replace('/department/member/', '');
+    if (path.startsWith('/team/member/')) {
+        const teamID = path.replace('/team/member/', '');
         const isSignedIn = body.accountID === signedInPerson.id;
-        const members = (isSignedIn ? state.myDepartments : state.memberOf).filter((id) => id !== departmentID);
+        const members = (isSignedIn ? state.myTeams : state.memberOf).filter((id) => id !== teamID);
 
         if (req.method === 'POST') {
-            members.push(departmentID);
+            members.push(teamID);
         }
 
         if (isSignedIn) {
-            state.myDepartments = members;
+            state.myTeams = members;
         } else {
             state.memberOf = members;
         }
@@ -716,27 +714,27 @@ async function handle(
         return send(res, 200, { data: { status: 'success' } });
     }
 
-    if (req.method === 'PATCH' && path.startsWith('/department/')) {
-        const department = state.departments.find((candidate) => `/department/${String(candidate.id)}` === path);
+    if (req.method === 'PATCH' && path.startsWith('/team/')) {
+        const team = state.teams.find((candidate) => `/team/${String(candidate.id)}` === path);
 
-        if (department) {
-            Object.assign(department, body);
+        if (team) {
+            Object.assign(team, body);
 
-            return send(res, 200, { data: department });
+            return send(res, 200, { data: team });
         }
     }
 
-    if (path === '/department') {
-        const department = {
+    if (path === '/team') {
+        const team = {
             ...body,
-            id: `department-${state.departments.length + 1}`,
+            id: `team-${state.teams.length + 1}`,
             isActive: true,
             memberCount: 0
         };
 
-        state.departments.push(department);
+        state.teams.push(team);
 
-        return send(res, 201, { data: department });
+        return send(res, 201, { data: team });
     }
 
     if (path === '/account/login') {

@@ -429,7 +429,7 @@
         },
         "/account/admin/{accountID}/role": {
             "patch": {
-                "description": "`PATCH /account/admin/:accountID/role`: sets or removes an account's platform role. platform:admin only. The\nlast platform admin can't be changed. An account that stops being platform staff leaves its departments and\nactive tickets.",
+                "description": "`PATCH /account/admin/:accountID/role`: sets or removes an account's platform role. platform:admin only. The\nlast platform admin can't be changed. An account that stops being platform staff leaves its teams and\nactive tickets.",
                 "operationId": "AccountController_accountAdminChangeRole",
                 "parameters": [
                     {
@@ -1849,10 +1849,10 @@
                         }
                     },
                     {
-                        "name": "departmentID",
+                        "name": "teamID",
                         "required": false,
                         "in": "query",
-                        "description": "A department ID, or `mine` for every department the signed-in account belongs to.",
+                        "description": "A team ID, or `mine` for every team the signed-in account belongs to.",
                         "schema": {
                             "type": "string"
                         }
@@ -2046,7 +2046,7 @@
                 ]
             },
             "patch": {
-                "description": "`PATCH /ticket/:ticketID`: changes the status, priority, type, department, assignee or tags. Staff change\nanything; customers can only close or reopen. Any role that can see the ticket.",
+                "description": "`PATCH /ticket/:ticketID`: changes the status, priority, type, team, assignee or tags. Staff change\nanything; customers can only close or reopen. Any role that can see the ticket.",
                 "operationId": "TicketController_ticketUpdateOne",
                 "parameters": [
                     {
@@ -2096,454 +2096,6 @@
                 "summary": "",
                 "tags": [
                     "Ticket"
-                ]
-            }
-        },
-        "/department/member/{departmentID}": {
-            "post": {
-                "description": "`POST /department/member/:departmentID`: adds the platform admin or agent named by `accountID` in the body to\nthe department. Platform admin only.",
-                "operationId": "DepartmentController_departmentAddMember",
-                "parameters": [
-                    {
-                        "name": "departmentID",
-                        "required": true,
-                        "in": "path",
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "requestBody": {
-                    "required": true,
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/DepartmentMemberDTO"
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "201": {
-                        "description": "The account is added.",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "properties": {
-                                        "data": {
-                                            "properties": {
-                                                "status": {
-                                                    "enum": [
-                                                        "success"
-                                                    ],
-                                                    "type": "string"
-                                                }
-                                            },
-                                            "required": [
-                                                "status"
-                                            ],
-                                            "type": "object"
-                                        }
-                                    },
-                                    "required": [
-                                        "data"
-                                    ],
-                                    "type": "object"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "cookie": []
-                    }
-                ],
-                "summary": "",
-                "tags": [
-                    "Department"
-                ]
-            },
-            "delete": {
-                "description": "`DELETE /department/member/:departmentID`: removes the account named by `accountID` in the body from the\ndepartment, unassigning it from the department's active tickets. Platform admin only.",
-                "operationId": "DepartmentController_departmentRemoveMember",
-                "parameters": [
-                    {
-                        "name": "departmentID",
-                        "required": true,
-                        "in": "path",
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "requestBody": {
-                    "required": true,
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/DepartmentMemberDTO"
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "200": {
-                        "description": "The account is removed.",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "properties": {
-                                        "data": {
-                                            "properties": {
-                                                "status": {
-                                                    "enum": [
-                                                        "success"
-                                                    ],
-                                                    "type": "string"
-                                                }
-                                            },
-                                            "required": [
-                                                "status"
-                                            ],
-                                            "type": "object"
-                                        }
-                                    },
-                                    "required": [
-                                        "data"
-                                    ],
-                                    "type": "object"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "cookie": []
-                    }
-                ],
-                "summary": "",
-                "tags": [
-                    "Department"
-                ]
-            }
-        },
-        "/department": {
-            "post": {
-                "description": "`POST /department`: creates a department. Platform admin only.",
-                "operationId": "DepartmentController_departmentCreateOne",
-                "parameters": [],
-                "requestBody": {
-                    "required": true,
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/DepartmentCreateDTO"
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "201": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/components/schemas/Department"
-                                        }
-                                    },
-                                    "required": [
-                                        "data"
-                                    ],
-                                    "type": "object"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "cookie": []
-                    }
-                ],
-                "summary": "",
-                "tags": [
-                    "Department"
-                ]
-            },
-            "get": {
-                "description": "`GET /department`: the departments to pick from. Any role; platform admins and agents also see inactive ones and\neach department's `memberCount`.",
-                "operationId": "DepartmentController_departmentReadAll",
-                "parameters": [],
-                "responses": {
-                    "200": {
-                        "description": "The departments, ordered by name.",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "properties": {
-                                        "data": {
-                                            "items": {
-                                                "allOf": [
-                                                    {
-                                                        "$ref": "#/components/schemas/Department"
-                                                    }
-                                                ],
-                                                "properties": {
-                                                    "memberCount": {
-                                                        "description": "Only for platform admins and agents.",
-                                                        "type": "integer"
-                                                    }
-                                                }
-                                            },
-                                            "type": "array"
-                                        }
-                                    },
-                                    "required": [
-                                        "data"
-                                    ],
-                                    "type": "object"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "cookie": []
-                    }
-                ],
-                "summary": "",
-                "tags": [
-                    "Department"
-                ]
-            }
-        },
-        "/department/mine": {
-            "get": {
-                "description": "`GET /department/mine`: the active departments the signed-in account belongs to. Platform admin or agent.",
-                "operationId": "DepartmentController_departmentReadMine",
-                "parameters": [],
-                "responses": {
-                    "200": {
-                        "description": "The departments, ordered by name.",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "properties": {
-                                        "data": {
-                                            "items": {
-                                                "properties": {
-                                                    "code": {
-                                                        "type": "string"
-                                                    },
-                                                    "id": {
-                                                        "format": "uuid",
-                                                        "type": "string"
-                                                    },
-                                                    "name": {
-                                                        "type": "string"
-                                                    }
-                                                },
-                                                "required": [
-                                                    "code",
-                                                    "id",
-                                                    "name"
-                                                ],
-                                                "type": "object"
-                                            },
-                                            "type": "array"
-                                        }
-                                    },
-                                    "required": [
-                                        "data"
-                                    ],
-                                    "type": "object"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "cookie": []
-                    }
-                ],
-                "summary": "",
-                "tags": [
-                    "Department"
-                ]
-            }
-        },
-        "/department/{departmentID}": {
-            "get": {
-                "description": "`GET /department/:departmentID`: one department with its members. Platform admin or agent.",
-                "operationId": "DepartmentController_departmentReadOne",
-                "parameters": [
-                    {
-                        "name": "departmentID",
-                        "required": true,
-                        "in": "path",
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "properties": {
-                                        "data": {
-                                            "properties": {
-                                                "accountList": {
-                                                    "items": {
-                                                        "properties": {
-                                                            "email": {
-                                                                "format": "email",
-                                                                "type": "string"
-                                                            },
-                                                            "firstName": {
-                                                                "type": "string"
-                                                            },
-                                                            "id": {
-                                                                "format": "uuid",
-                                                                "type": "string"
-                                                            },
-                                                            "lastName": {
-                                                                "type": "string"
-                                                            },
-                                                            "role": {
-                                                                "enum": [
-                                                                    "organization:admin",
-                                                                    "organization:member",
-                                                                    "platform:admin",
-                                                                    "platform:agent"
-                                                                ],
-                                                                "nullable": true,
-                                                                "type": "string"
-                                                            }
-                                                        },
-                                                        "required": [
-                                                            "email",
-                                                            "firstName",
-                                                            "id",
-                                                            "lastName",
-                                                            "role"
-                                                        ],
-                                                        "type": "object"
-                                                    },
-                                                    "type": "array"
-                                                },
-                                                "code": {
-                                                    "type": "string"
-                                                },
-                                                "createdOn": {
-                                                    "format": "date-time",
-                                                    "type": "string"
-                                                },
-                                                "id": {
-                                                    "format": "uuid",
-                                                    "type": "string"
-                                                },
-                                                "isActive": {
-                                                    "type": "boolean"
-                                                },
-                                                "name": {
-                                                    "type": "string"
-                                                },
-                                                "updatedOn": {
-                                                    "format": "date-time",
-                                                    "type": "string"
-                                                }
-                                            },
-                                            "required": [
-                                                "accountList",
-                                                "code",
-                                                "createdOn",
-                                                "id",
-                                                "isActive",
-                                                "name",
-                                                "updatedOn"
-                                            ],
-                                            "type": "object"
-                                        }
-                                    },
-                                    "required": [
-                                        "data"
-                                    ],
-                                    "type": "object"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "cookie": []
-                    }
-                ],
-                "summary": "",
-                "tags": [
-                    "Department"
-                ]
-            },
-            "patch": {
-                "description": "`PATCH /department/:departmentID`: updates the department's name, code or active state. Setting `isActive` to\nfalse retires it and sends its active tickets back to the unassigned queue. Platform admin only.",
-                "operationId": "DepartmentController_departmentUpdateOne",
-                "parameters": [
-                    {
-                        "name": "departmentID",
-                        "required": true,
-                        "in": "path",
-                        "schema": {
-                            "type": "string"
-                        }
-                    }
-                ],
-                "requestBody": {
-                    "required": true,
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/DepartmentUpdateDTO"
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "200": {
-                        "description": "",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/components/schemas/Department"
-                                        }
-                                    },
-                                    "required": [
-                                        "data"
-                                    ],
-                                    "type": "object"
-                                }
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "cookie": []
-                    }
-                ],
-                "summary": "",
-                "tags": [
-                    "Department"
                 ]
             }
         },
@@ -4020,6 +3572,454 @@
                     "Tag"
                 ]
             }
+        },
+        "/team/member/{teamID}": {
+            "post": {
+                "description": "`POST /team/member/:teamID`: adds the platform admin or agent named by `accountID` in the body to\nthe team. Platform admin only.",
+                "operationId": "TeamController_teamAddMember",
+                "parameters": [
+                    {
+                        "name": "teamID",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TeamMemberDTO"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "The account is added.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "data": {
+                                            "properties": {
+                                                "status": {
+                                                    "enum": [
+                                                        "success"
+                                                    ],
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "status"
+                                            ],
+                                            "type": "object"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "cookie": []
+                    }
+                ],
+                "summary": "",
+                "tags": [
+                    "Team"
+                ]
+            },
+            "delete": {
+                "description": "`DELETE /team/member/:teamID`: removes the account named by `accountID` in the body from the\nteam, unassigning it from the team's active tickets. Platform admin only.",
+                "operationId": "TeamController_teamRemoveMember",
+                "parameters": [
+                    {
+                        "name": "teamID",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TeamMemberDTO"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The account is removed.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "data": {
+                                            "properties": {
+                                                "status": {
+                                                    "enum": [
+                                                        "success"
+                                                    ],
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "status"
+                                            ],
+                                            "type": "object"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "cookie": []
+                    }
+                ],
+                "summary": "",
+                "tags": [
+                    "Team"
+                ]
+            }
+        },
+        "/team": {
+            "post": {
+                "description": "`POST /team`: creates a team. Platform admin only.",
+                "operationId": "TeamController_teamCreateOne",
+                "parameters": [],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TeamCreateDTO"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Team"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "cookie": []
+                    }
+                ],
+                "summary": "",
+                "tags": [
+                    "Team"
+                ]
+            },
+            "get": {
+                "description": "`GET /team`: the teams to pick from. Any role; platform admins and agents also see inactive ones and\neach team's `memberCount`.",
+                "operationId": "TeamController_teamReadAll",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "The teams, ordered by name.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "data": {
+                                            "items": {
+                                                "allOf": [
+                                                    {
+                                                        "$ref": "#/components/schemas/Team"
+                                                    }
+                                                ],
+                                                "properties": {
+                                                    "memberCount": {
+                                                        "description": "Only for platform admins and agents.",
+                                                        "type": "integer"
+                                                    }
+                                                }
+                                            },
+                                            "type": "array"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "cookie": []
+                    }
+                ],
+                "summary": "",
+                "tags": [
+                    "Team"
+                ]
+            }
+        },
+        "/team/mine": {
+            "get": {
+                "description": "`GET /team/mine`: the active teams the signed-in account belongs to. Platform admin or agent.",
+                "operationId": "TeamController_teamReadMine",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": "The teams, ordered by name.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "data": {
+                                            "items": {
+                                                "properties": {
+                                                    "code": {
+                                                        "type": "string"
+                                                    },
+                                                    "id": {
+                                                        "format": "uuid",
+                                                        "type": "string"
+                                                    },
+                                                    "name": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "code",
+                                                    "id",
+                                                    "name"
+                                                ],
+                                                "type": "object"
+                                            },
+                                            "type": "array"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "cookie": []
+                    }
+                ],
+                "summary": "",
+                "tags": [
+                    "Team"
+                ]
+            }
+        },
+        "/team/{teamID}": {
+            "get": {
+                "description": "`GET /team/:teamID`: one team with its members. Platform admin or agent.",
+                "operationId": "TeamController_teamReadOne",
+                "parameters": [
+                    {
+                        "name": "teamID",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "data": {
+                                            "properties": {
+                                                "accountList": {
+                                                    "items": {
+                                                        "properties": {
+                                                            "email": {
+                                                                "format": "email",
+                                                                "type": "string"
+                                                            },
+                                                            "firstName": {
+                                                                "type": "string"
+                                                            },
+                                                            "id": {
+                                                                "format": "uuid",
+                                                                "type": "string"
+                                                            },
+                                                            "lastName": {
+                                                                "type": "string"
+                                                            },
+                                                            "role": {
+                                                                "enum": [
+                                                                    "organization:admin",
+                                                                    "organization:member",
+                                                                    "platform:admin",
+                                                                    "platform:agent"
+                                                                ],
+                                                                "nullable": true,
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "email",
+                                                            "firstName",
+                                                            "id",
+                                                            "lastName",
+                                                            "role"
+                                                        ],
+                                                        "type": "object"
+                                                    },
+                                                    "type": "array"
+                                                },
+                                                "code": {
+                                                    "type": "string"
+                                                },
+                                                "createdOn": {
+                                                    "format": "date-time",
+                                                    "type": "string"
+                                                },
+                                                "id": {
+                                                    "format": "uuid",
+                                                    "type": "string"
+                                                },
+                                                "isActive": {
+                                                    "type": "boolean"
+                                                },
+                                                "name": {
+                                                    "type": "string"
+                                                },
+                                                "updatedOn": {
+                                                    "format": "date-time",
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "accountList",
+                                                "code",
+                                                "createdOn",
+                                                "id",
+                                                "isActive",
+                                                "name",
+                                                "updatedOn"
+                                            ],
+                                            "type": "object"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "cookie": []
+                    }
+                ],
+                "summary": "",
+                "tags": [
+                    "Team"
+                ]
+            },
+            "patch": {
+                "description": "`PATCH /team/:teamID`: updates the team's name, code or active state. Setting `isActive` to\nfalse retires it and sends its active tickets back to the unassigned queue. Platform admin only.",
+                "operationId": "TeamController_teamUpdateOne",
+                "parameters": [
+                    {
+                        "name": "teamID",
+                        "required": true,
+                        "in": "path",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TeamUpdateDTO"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Team"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ],
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "cookie": []
+                    }
+                ],
+                "summary": "",
+                "tags": [
+                    "Team"
+                ]
+            }
         }
     },
     "info": {
@@ -4491,7 +4491,7 @@
                     "body"
                 ]
             },
-            "Department": {
+            "Team": {
                 "type": "object",
                 "properties": {
                     "id": {
@@ -4500,28 +4500,28 @@
                     },
                     "name": {
                         "type": "string",
-                        "description": "Display name of the department."
+                        "description": "Display name of the team."
                     },
                     "code": {
                         "type": "string",
-                        "description": "Short unique label, such as `buildings`, that email subject triggers use to pick the department."
+                        "description": "Short unique label, such as `buildings`, that email subject triggers use to pick the team."
                     },
                     "isActive": {
                         "type": "boolean",
-                        "description": "Whether tickets can still be assigned to the department."
+                        "description": "Whether tickets can still be assigned to the team."
                     },
                     "createdOn": {
                         "format": "date-time",
                         "type": "string",
-                        "description": "Timestamp the department was created."
+                        "description": "Timestamp the team was created."
                     },
                     "updatedOn": {
                         "format": "date-time",
                         "type": "string",
-                        "description": "Timestamp the department was last updated."
+                        "description": "Timestamp the team was last updated."
                     },
                     "accountList": {
-                        "description": "The platform staff in the department. A ticket's assigned account must be one of them whenever the ticket has a\ndepartment. Stored in a join table, not a column here.",
+                        "description": "The platform staff in the team. A ticket's assigned account must be one of them whenever the ticket has a\nteam. Stored in a join table, not a column here.",
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/Account"
@@ -4602,12 +4602,12 @@
                         "enum": [
                             "account-changed",
                             "created",
-                            "department-archived",
-                            "department-changed",
                             "priority-changed",
                             "status-changed",
                             "tag-added",
                             "tag-removed",
+                            "team-archived",
+                            "team-changed",
                             "type-changed"
                         ]
                     },
@@ -4714,19 +4714,19 @@
                             }
                         ]
                     },
-                    "assignedDepartment": {
+                    "assignedTeam": {
                         "nullable": true,
-                        "description": "The department working the ticket. Null while unassigned. Column saved in db will be `assignedDepartmentId`.",
+                        "description": "The team working the ticket. Null while unassigned. Column saved in db will be `assignedTeamId`.",
                         "type": "object",
                         "allOf": [
                             {
-                                "$ref": "#/components/schemas/Department"
+                                "$ref": "#/components/schemas/Team"
                             }
                         ]
                     },
                     "assignedAccount": {
                         "nullable": true,
-                        "description": "The platform admin or agent working the ticket. Null while unassigned. When {@link Ticket.assignedDepartment} is\nset, this must be one of its members. Column saved in db will be `assignedAccountId`.",
+                        "description": "The platform admin or agent working the ticket. Null while unassigned. When {@link Ticket.assignedTeam} is\nset, this must be one of its members. Column saved in db will be `assignedAccountId`.",
                         "type": "object",
                         "allOf": [
                             {
@@ -4898,9 +4898,9 @@
                             "work-request"
                         ]
                     },
-                    "departmentID": {
+                    "teamID": {
                         "type": "string",
-                        "description": "An active department to send the ticket to.",
+                        "description": "An active team to send the ticket to.",
                         "format": "uuid"
                     },
                     "requesterID": {
@@ -4920,7 +4920,7 @@
                     },
                     "assignedAccountID": {
                         "type": "string",
-                        "description": "Staff only: the platform admin or agent to assign, who must belong to the department when one is set.",
+                        "description": "Staff only: the platform admin or agent to assign, who must belong to the team when one is set.",
                         "format": "uuid"
                     }
                 },
@@ -4968,16 +4968,16 @@
                         ],
                         "type": "string"
                     },
-                    "departmentID": {
+                    "teamID": {
                         "type": "string",
                         "nullable": true,
-                        "description": "An active department to send the ticket to, or `null` to clear it.",
+                        "description": "An active team to send the ticket to, or `null` to clear it.",
                         "format": "uuid"
                     },
                     "assignedAccountID": {
                         "type": "string",
                         "nullable": true,
-                        "description": "The platform admin or agent to assign, or `null` to unassign. Must belong to the ticket's department when it\nhas one.",
+                        "description": "The platform admin or agent to assign, or `null` to unassign. Must belong to the ticket's team when it\nhas one.",
                         "format": "uuid"
                     },
                     "tagIDList": {
@@ -4987,53 +4987,6 @@
                             "type": "string",
                             "format": "uuid"
                         }
-                    }
-                }
-            },
-            "DepartmentMemberDTO": {
-                "type": "object",
-                "properties": {
-                    "accountID": {
-                        "type": "string",
-                        "description": "The platform admin or agent to add to, or remove from, the department.",
-                        "format": "uuid"
-                    }
-                },
-                "required": [
-                    "accountID"
-                ]
-            },
-            "DepartmentCreateDTO": {
-                "type": "object",
-                "properties": {
-                    "name": {
-                        "type": "string",
-                        "description": "The department's display name, such as `Buildings`."
-                    },
-                    "code": {
-                        "type": "string",
-                        "description": "The department's unique short label, such as `buildings`, used by email subject triggers."
-                    }
-                },
-                "required": [
-                    "name",
-                    "code"
-                ]
-            },
-            "DepartmentUpdateDTO": {
-                "type": "object",
-                "properties": {
-                    "name": {
-                        "type": "string",
-                        "description": "Display name of the department."
-                    },
-                    "code": {
-                        "type": "string",
-                        "description": "Short unique label, such as `buildings`, that email subject triggers use to pick the department."
-                    },
-                    "isActive": {
-                        "type": "boolean",
-                        "description": "Whether tickets can still be assigned to the department."
                     }
                 }
             },
@@ -5210,6 +5163,53 @@
                     "label": {
                         "type": "string",
                         "description": "Display text for the tag."
+                    }
+                }
+            },
+            "TeamMemberDTO": {
+                "type": "object",
+                "properties": {
+                    "accountID": {
+                        "type": "string",
+                        "description": "The platform admin or agent to add to, or remove from, the team.",
+                        "format": "uuid"
+                    }
+                },
+                "required": [
+                    "accountID"
+                ]
+            },
+            "TeamCreateDTO": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "description": "The team's display name, such as `Buildings`."
+                    },
+                    "code": {
+                        "type": "string",
+                        "description": "The team's unique short label, such as `buildings`, used by email subject triggers."
+                    }
+                },
+                "required": [
+                    "name",
+                    "code"
+                ]
+            },
+            "TeamUpdateDTO": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "description": "Display name of the team."
+                    },
+                    "code": {
+                        "type": "string",
+                        "description": "Short unique label, such as `buildings`, that email subject triggers use to pick the team."
+                    },
+                    "isActive": {
+                        "type": "boolean",
+                        "description": "Whether tickets can still be assigned to the team."
                     }
                 }
             }

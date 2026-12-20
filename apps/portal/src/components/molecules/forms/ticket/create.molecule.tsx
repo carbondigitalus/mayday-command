@@ -7,9 +7,9 @@ import * as React from 'react';
 // Shared Modules
 import { platformRoles } from '@mayday-command/utils/constants/roles.constants';
 import AccountDTO from '@mayday-command/utils/dtos/Account.dto';
-import DepartmentDTO from '@mayday-command/utils/dtos/Department.dto';
 import OrganizationDTO from '@mayday-command/utils/dtos/Organization.dto';
 import TagDTO from '@mayday-command/utils/dtos/Tag.dto';
+import TeamDTO from '@mayday-command/utils/dtos/Team.dto';
 import TicketPriority from '@mayday-command/utils/enums/TicketPriority.enum';
 import TicketType from '@mayday-command/utils/enums/TicketType.enum';
 import { flattenZodError } from '@mayday-command/utils/schema/shared/ZodErrorFormatter';
@@ -31,8 +31,6 @@ interface FormState {
     assigneeList: AccountDTO[];
     /** The message, as Markdown. */
     body: string;
-    departmentID: string;
-    departmentList: DepartmentDTO[];
     errorMessage: string;
     fieldErrors: Record<string, string>;
     fileList: File[];
@@ -44,6 +42,8 @@ interface FormState {
     requesterID: string;
     tagIDList: string[];
     tagList: TagDTO[];
+    teamID: string;
+    teamList: TeamDTO[];
     type: TicketType;
 }
 
@@ -62,8 +62,6 @@ export default class TicketCreateForm extends React.Component<Record<string, nev
             assignedAccountID: '',
             assigneeList: [],
             body: '',
-            departmentID: '',
-            departmentList: [],
             errorMessage: '',
             fieldErrors: {},
             fileList: [],
@@ -75,21 +73,23 @@ export default class TicketCreateForm extends React.Component<Record<string, nev
             requesterID: '',
             tagIDList: [],
             tagList: [],
+            teamID: '',
+            teamList: [],
             type: TicketType.General
         };
         this.handleSubmit = this.handleSubmit.bind(this);
     }
 
     componentDidMount(): void {
-        this.onLoadDepartments();
         this.onLoadOrganizations();
+        this.onLoadTeams();
 
         if (this.isStaff) {
             this.onLoadTags();
         }
     }
 
-    /** Reloads what depends on a choice just made: the organization's members, or the department's members. The
+    /** Reloads what depends on a choice just made: the organization's members, or the team's members. The
      * requester or assignee picked from the old list is cleared. */
     private afterChoose(field: string, value: string) {
         if (!this.isStaff) {
@@ -102,11 +102,11 @@ export default class TicketCreateForm extends React.Component<Record<string, nev
             if (value) {
                 this.onLoadMembers(value);
             }
-        } else if (field === 'departmentID') {
+        } else if (field === 'teamID') {
             this.setState({ assignedAccountID: '', assigneeList: [] });
 
             if (value) {
-                this.onLoadDepartmentMembers(value);
+                this.onLoadTeamMembers(value);
             }
         }
     }
@@ -124,23 +124,23 @@ export default class TicketCreateForm extends React.Component<Record<string, nev
         const {
             assignedAccountID,
             body: message,
-            departmentID,
             fileList,
             organizationID,
             priority,
             requesterID,
             tagIDList,
+            teamID,
             type
         } = this.state;
         const result = ticketCreateSchema.safeParse({
             assignedAccountID: this.isStaff ? assignedAccountID || undefined : undefined,
             body: message,
-            departmentID: departmentID || undefined,
             organizationID,
             priority,
             requesterID: this.isStaff ? requesterID || undefined : undefined,
             subject: String(formData.get('subject') ?? ''),
             tagIDList: this.isStaff && tagIDList.length ? tagIDList : undefined,
+            teamID: teamID || undefined,
             type
         });
         const fieldErrors = result.success ? {} : flattenZodError(result.error);
@@ -175,27 +175,6 @@ export default class TicketCreateForm extends React.Component<Record<string, nev
     /** A person's name for a choice, or their email when they have none. */
     private nameOf(account: AccountDTO): string {
         return [account.firstName, account.lastName].filter(Boolean).join(' ') || account.email;
-    }
-
-    /** The members of the chosen department, who can be assigned. */
-    private async onLoadDepartmentMembers(departmentID: string) {
-        return await axios({
-            method: 'get',
-            url: `${process.env.NEXT_PUBLIC_API_URL}/department/${departmentID}`,
-            withCredentials: true
-        })
-            .then((res) => this.setState({ assigneeList: res.data.data.accountList ?? [] }))
-            .catch((error) => console.log('Error Received:\n', error));
-    }
-
-    private async onLoadDepartments() {
-        return await axios({
-            method: 'get',
-            url: `${process.env.NEXT_PUBLIC_API_URL}/department`,
-            withCredentials: true
-        })
-            .then((res) => this.setState({ departmentList: res.data.data }))
-            .catch((error) => console.log('Error Received:\n', error));
     }
 
     /** The members of the chosen organization, who can be the requester. */
@@ -237,10 +216,31 @@ export default class TicketCreateForm extends React.Component<Record<string, nev
             .catch((error) => console.log('Error Received:\n', error));
     }
 
+    /** The members of the chosen team, who can be assigned. */
+    private async onLoadTeamMembers(teamID: string) {
+        return await axios({
+            method: 'get',
+            url: `${process.env.NEXT_PUBLIC_API_URL}/team/${teamID}`,
+            withCredentials: true
+        })
+            .then((res) => this.setState({ assigneeList: res.data.data.accountList ?? [] }))
+            .catch((error) => console.log('Error Received:\n', error));
+    }
+
+    private async onLoadTeams() {
+        return await axios({
+            method: 'get',
+            url: `${process.env.NEXT_PUBLIC_API_URL}/team`,
+            withCredentials: true
+        })
+            .then((res) => this.setState({ teamList: res.data.data }))
+            .catch((error) => console.log('Error Received:\n', error));
+    }
+
     /** A select over `options` whose one chosen key is kept in `field`. A key not among the options, as when the
      * select is cleared, becomes empty. */
     private renderSelect(
-        field: 'assignedAccountID' | 'departmentID' | 'organizationID' | 'priority' | 'requesterID' | 'type',
+        field: 'assignedAccountID' | 'organizationID' | 'priority' | 'requesterID' | 'teamID' | 'type',
         label: string,
         options: { key: string; label: string }[],
         isRequired: boolean
@@ -274,7 +274,7 @@ export default class TicketCreateForm extends React.Component<Record<string, nev
 
     /** The staff-only fields: who the ticket is for, who it is assigned to, and its tags. */
     private renderStaffFields() {
-        const { assigneeList, departmentID, memberList, tagIDList, tagList } = this.state;
+        const { assigneeList, memberList, tagIDList, tagList, teamID } = this.state;
         const self = this.context as AccountDTO;
         const requesters = [
             { key: self.id, label: 'Myself' },
@@ -282,7 +282,7 @@ export default class TicketCreateForm extends React.Component<Record<string, nev
                 .filter((member) => member.id !== self.id)
                 .map((member) => ({ key: member.id, label: this.nameOf(member) }))
         ];
-        const assignees = departmentID
+        const assignees = teamID
             ? assigneeList.map((member) => ({ key: member.id, label: this.nameOf(member) }))
             : [{ key: self.id, label: 'Assign to me' }];
 
@@ -328,7 +328,7 @@ export default class TicketCreateForm extends React.Component<Record<string, nev
     }
 
     render() {
-        const { departmentList, errorMessage, fieldErrors, fileList, isSaving, organizationList } = this.state;
+        const { errorMessage, fieldErrors, fileList, isSaving, organizationList, teamList } = this.state;
 
         return (
             <div>
@@ -391,11 +391,11 @@ export default class TicketCreateForm extends React.Component<Record<string, nev
                         true
                     )}
                     {this.renderSelect(
-                        'departmentID',
-                        'Department (optional)',
-                        departmentList
-                            .filter((department) => department.isActive !== false)
-                            .map((department) => ({ key: String(department.id), label: String(department.name) })),
+                        'teamID',
+                        'Team (optional)',
+                        teamList
+                            .filter((team) => team.isActive !== false)
+                            .map((team) => ({ key: String(team.id), label: String(team.name) })),
                         false
                     )}
                     {this.isStaff && this.renderStaffFields()}

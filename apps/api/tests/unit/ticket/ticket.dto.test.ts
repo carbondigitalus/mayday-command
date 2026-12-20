@@ -57,13 +57,13 @@ describe('TicketUpdateDTO', () => {
         expect(body).toEqual({ priority: 'high', status: 'pending', type: 'bug' });
     });
 
-    it('accepts null to clear the department and assignee', async () => {
+    it('accepts null to clear the team and assignee', async () => {
         const body: unknown = await pipe.transform(
-            { assignedAccountID: null, departmentID: null },
+            { assignedAccountID: null, teamID: null },
             { metatype: TicketUpdateDTO, type: 'body' }
         );
 
-        expect(body).toEqual({ assignedAccountID: null, departmentID: null });
+        expect(body).toEqual({ assignedAccountID: null, teamID: null });
     });
 
     it.each([
@@ -103,13 +103,10 @@ describe('TicketQueryDTO', () => {
         expect(query).toEqual({ assignee: 'mine', limit: '50', page: '2', search: '#1042', status: 'open' });
     });
 
-    it('accepts mine as a department', async () => {
-        const query: unknown = await pipe.transform(
-            { departmentID: 'mine' },
-            { metatype: TicketQueryDTO, type: 'query' }
-        );
+    it('accepts mine as a team', async () => {
+        const query: unknown = await pipe.transform({ teamID: 'mine' }, { metatype: TicketQueryDTO, type: 'query' });
 
-        expect(query).toEqual({ departmentID: 'mine' });
+        expect(query).toEqual({ teamID: 'mine' });
     });
 
     it('accepts active as a status', async () => {
@@ -121,7 +118,7 @@ describe('TicketQueryDTO', () => {
     it.each([
         ['a page that is not a number', { page: 'two' }],
         ['an unknown status', { status: 'archived' }],
-        ['a department ID that is not text', { departmentID: ['dept-1'] }]
+        ['a team ID that is not text', { teamID: ['team-1'] }]
     ])('refuses %s (400)', async (_name, data) => {
         await expect(pipe.transform(data, { metatype: TicketQueryDTO, type: 'query' })).rejects.toThrow();
     });

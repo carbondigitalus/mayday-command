@@ -23,16 +23,13 @@ describe('describeEvent', () => {
             'Sam Staff changed the assignee from Ann Agent to nobody'
         ],
         [
-            { fromLabel: null, toLabel: 'IT', type: TicketEventType.DepartmentChanged },
-            'Sam Staff changed the department from none to IT'
+            { fromLabel: null, toLabel: 'IT', type: TicketEventType.TeamChanged },
+            'Sam Staff changed the team from none to IT'
         ],
+        [{ fromLabel: 'IT', type: TicketEventType.TeamArchived }, 'The IT team was retired, so the ticket has no team'],
         [
-            { fromLabel: 'IT', type: TicketEventType.DepartmentArchived },
-            'The IT department was retired, so the ticket has no department'
-        ],
-        [
-            { fromLabel: null, type: TicketEventType.DepartmentArchived },
-            'The assigned department was retired, so the ticket has no department'
+            { fromLabel: null, type: TicketEventType.TeamArchived },
+            'The assigned team was retired, so the ticket has no team'
         ],
         [
             { fromValue: 'normal', toValue: 'urgent', type: TicketEventType.PriorityChanged },
@@ -61,8 +58,8 @@ describe('describeEvent', () => {
         expect(describeEvent({ actor: sam, type: TicketEventType.AccountChanged })).toBe(
             'Sam Staff changed the assignee from nobody to nobody'
         );
-        expect(describeEvent({ actor: sam, type: TicketEventType.DepartmentChanged })).toBe(
-            'Sam Staff changed the department from none to none'
+        expect(describeEvent({ actor: sam, type: TicketEventType.TeamChanged })).toBe(
+            'Sam Staff changed the team from none to none'
         );
     });
 });

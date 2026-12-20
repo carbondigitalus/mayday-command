@@ -67,7 +67,7 @@ describe('MainMenu', () => {
     });
 
     it.each([AccountRole.PlatformAdmin, AccountRole.PlatformAgent])(
-        'gives a %s a Tickets group with all, department and my tickets',
+        'gives a %s a Tickets group with all, team and my tickets',
         (role) => {
             render(
                 <AccountContext.Provider value={{ ...customer, role }}>
@@ -79,14 +79,14 @@ describe('MainMenu', () => {
                 ['Dashboard', '/'],
                 ['Organizations', '/organization'],
                 ['All Tickets', '/ticket'],
-                ['Department Tickets', '/ticket/department'],
+                ['Team Tickets', '/ticket/team'],
                 ['My Tickets', '/ticket/mine']
             ]);
             expect(screen.getByText('Tickets')).toBeTruthy();
         }
     );
 
-    it.each(['/ticket/department', '/ticket/mine'])('does not highlight All Tickets on %s', (pathname) => {
+    it.each(['/ticket/team', '/ticket/mine'])('does not highlight All Tickets on %s', (pathname) => {
         window.history.pushState({}, '', pathname);
         render(
             <AccountContext.Provider value={{ ...customer, role: AccountRole.PlatformAgent }}>
@@ -98,7 +98,7 @@ describe('MainMenu', () => {
     });
 
     it.each([
-        ['/ticket/department', 'Department Tickets'],
+        ['/ticket/team', 'Team Tickets'],
         ['/ticket/mine', 'My Tickets']
     ])('highlights only %s on its page', (pathname, label) => {
         window.history.pushState({}, '', pathname);

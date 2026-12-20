@@ -15,9 +15,9 @@ Choose **Create Ticket** from a ticket list. The form has these fields:
 | **Message**      | Required. The first message, written in Markdown.                                               |
 | **Type**         | Required. General unless you choose another.                                                    |
 | **Priority**     | Required. Normal unless you choose another.                                                     |
-| **Department**   | Optional. Only active departments are offered.                                                  |
+| **Team**         | Optional. Only active teams are offered.                                                        |
 | **Requester**    | Staff only, required. Who the ticket is for: **Myself** or a member of the chosen organization. |
-| **Assignee**     | Staff only, optional. With a department, its members. Without one, only **Assign to me**.       |
+| **Assignee**     | Staff only, optional. With a team, its members. Without one, only **Assign to me**.             |
 | **Tags**         | Staff only, optional. Any number of tags.                                                       |
 | **Attachments**  | Optional. See [Attachments](./attachments.md).                                                  |
 
@@ -30,7 +30,7 @@ Everyone with an account can create one, but the rules differ.
 **Customers** create a ticket for an organization they belong to.
 
 - They are always the requester.
-- A department is allowed.
+- A team is allowed.
 - A requester, assignee or tags in the request are dropped without an error.
 - An organization they don't belong to is refused with "Organization not found."
 
@@ -42,11 +42,11 @@ Everyone with an account can create one, but the rules differ.
 
 For everyone, the organization must be active. A deactivated organization is treated as if it did not exist.
 
-## Department and assignee
+## Team and assignee
 
-- The department must be active. A retired department is refused with "That department has been retired."
+- The team must be active. A retired team is refused with "That team has been retired."
 - The assignee must be a platform admin or agent. Anyone else is refused with "Tickets can only be assigned to platform admins and agents."
-- When the ticket has a department, the assignee must belong to it. Otherwise the request is refused with "The assignee must belong to the ticket's department."
+- When the ticket has a team, the assignee must belong to it. Otherwise the request is refused with "The assignee must belong to the ticket's team."
 
 ## What happens next
 
@@ -65,7 +65,7 @@ For everyone, the organization must be active. A deactivated organization is tre
 | `organizationID`    | Yes                  | A UUID.                                                           |
 | `type`              | No                   | A [type](./lifecycle.md#types). `general` when left out.          |
 | `priority`          | No                   | A [priority](./lifecycle.md#priorities). `normal` when left out.  |
-| `departmentID`      | No                   | A UUID.                                                           |
+| `teamID`            | No                   | A UUID.                                                           |
 | `requesterID`       | Staff only, required | A UUID. Dropped for customers.                                    |
 | `assignedAccountID` | Staff only           | A UUID. Dropped for customers.                                    |
 | `tagIDList`         | Staff only           | A UUID, or the field repeated for several. Dropped for customers. |

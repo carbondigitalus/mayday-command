@@ -986,13 +986,13 @@ describe('AccountService', () => {
                 manager.findOne.mockResolvedValue({ id: 'acc-1', role: AccountRole.PlatformAgent });
             });
 
-            it('removes them from departments and unassigns their active tickets, with events', async () => {
-                manager.find.mockResolvedValueOnce([{ id: 'dept-1' }, { id: 'dept-2' }]);
+            it('removes them from teams and unassigns their active tickets, with events', async () => {
+                manager.find.mockResolvedValueOnce([{ id: 'team-1' }, { id: 'team-2' }]);
                 manager.find.mockResolvedValueOnce([{ id: 'ticket-1' }]);
 
                 await service.changeRole('acc-1', null, admin);
 
-                expect(relation.of.mock.calls).toEqual([['dept-1'], ['dept-2']]);
+                expect(relation.of.mock.calls).toEqual([['team-1'], ['team-2']]);
                 expect(relation.remove).toHaveBeenCalledWith('acc-1');
                 expect(manager.find).toHaveBeenLastCalledWith(Ticket, {
                     select: { id: true },

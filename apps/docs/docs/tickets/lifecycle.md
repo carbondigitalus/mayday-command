@@ -26,7 +26,7 @@ A ticket is in one of seven statuses. A new ticket starts as **Open**.
 
 Platform staff can set any status at any time. Customers can only close a ticket or reopen one. See [Who can see and change what](./permissions.md).
 
-Closed and locked are the **finished** statuses. Every other status counts as **active**. A finished ticket keeps its department and assignee as history.
+Closed and locked are the **finished** statuses. Every other status counts as **active**. A finished ticket keeps its team and assignee as history.
 
 ## What changes a status by itself
 

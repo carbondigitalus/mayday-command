@@ -144,7 +144,7 @@ describe('docs/openapi.json', () => {
     /** The body of each update route is its DTO minus every field the API drops, so each lists only the fields a
      * request can really change. The pipe's whitelist drops any property without a validator. */
     it.each([
-        ['DepartmentUpdateDTO', ['code', 'isActive', 'name']],
+        ['TeamUpdateDTO', ['code', 'isActive', 'name']],
         ['OrganizationUpdateDTO', ['name']],
         ['TagUpdateDTO', ['label', 'slug']]
     ])('documents only the fields %s accepts', (name, fields) => {

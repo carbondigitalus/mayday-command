@@ -100,7 +100,7 @@ describe('EmailService', () => {
         it.each([
             [AccountRole.OrganizationAdmin, 'Organization Admin', "manage your organization's members"],
             [AccountRole.OrganizationMember, 'Organization Member', 'open support tickets'],
-            [AccountRole.PlatformAdmin, 'Platform Admin', 'manage agents, departments and settings'],
+            [AccountRole.PlatformAdmin, 'Platform Admin', 'manage agents, teams and settings'],
             [AccountRole.PlatformAgent, 'Platform Agent', 'work tickets']
         ])('describes the %s role in words, never as its raw value', async (role, label, description) => {
             await service.send(EmailJob.Invitation, {

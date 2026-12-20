@@ -13,7 +13,7 @@ The API serves 66 operations in ten groups. Each group has a page in this sectio
 | [MFA](./mfa.md)                     | 2          |
 | [Organization](./organization.md)   | 9          |
 | [Invitation](./invitation.md)       | 10         |
-| [Department](./department.md)       | 7          |
+| [Team](./team.md)                   | 7          |
 | [Tag](./tag.md)                     | 5          |
 | [Ticket](./ticket.md)               | 5          |
 | [Asset](./asset.md)                 | 1          |
@@ -36,7 +36,7 @@ The API serves 66 operations in ten groups. Each group has a page in this sectio
 | 401  | The session is missing, invalid, expired, or the account was deactivated or changed its password. See [sessions](../accounts/signing-in.md#the-session-cookie).                                |
 | 403  | The role does not allow it, the email is not verified, a deactivated organization is read only, an emailed token is invalid, or a rule such as "an organization must keep at least one admin". |
 | 404  | Not found, or not visible to the caller. Tickets and files you may not see answer the same 404 as ones that do not exist.                                                                      |
-| 409  | A conflict: a duplicate unique value (a department code, a tag slug), setup already done, already a member, or a job a worker is running.                                                      |
+| 409  | A conflict: a duplicate unique value (a team code, a tag slug), setup already done, already a member, or a job a worker is running.                                                            |
 | 413  | An uploaded file is over its size limit.                                                                                                                                                       |
 | 415  | An uploaded file's contents are not an allowed type.                                                                                                                                           |
 | 429  | Rate limited, locked out, or a code was requested too soon. Sent with `Retry-After` when the wait is known.                                                                                    |

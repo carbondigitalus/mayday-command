@@ -54,12 +54,12 @@ describe('creating and finding tickets', () => {
         return { acme, admin, adminAccount, agent, member, other, owner, rival, rivalOrganization };
     }
 
-    /** Creates a department that `agent` belongs to, as `admin`. */
-    async function departmentWith(admin: Client, code: string, accountIDList: string[]): Promise<string> {
-        const created = await admin.post('/department', { code, name: code });
+    /** Creates a team that `agent` belongs to, as `admin`. */
+    async function teamWith(admin: Client, code: string, accountIDList: string[]): Promise<string> {
+        const created = await admin.post('/team', { code, name: code });
 
         for (const accountID of accountIDList) {
-            await admin.post(`/department/member/${created.body.data.id}`, { accountID });
+            await admin.post(`/team/member/${created.body.data.id}`, { accountID });
         }
 
         return created.body.data.id;
@@ -113,12 +113,12 @@ describe('creating and finding tickets', () => {
 
     it('I3. lets staff open a ticket for a requester with an assignee and tags, and refuses what does not fit', async () => {
         const { acme, admin, adminAccount, agent, member, rival, rivalOrganization } = await scene();
-        const department = await departmentWith(admin, 'support', [agent.account.id]);
+        const team = await teamWith(admin, 'support', [agent.account.id]);
         const first = await admin.post('/tag', { label: 'First', slug: 'first' });
         const second = await admin.post('/tag', { label: 'Second', slug: 'second' });
         const ticketID = await createTicket(admin, {
             assignedAccountID: agent.account.id,
-            departmentID: department,
+            teamID: team,
             organizationID: acme,
             priority: TicketPriority.Urgent,
             requesterID: member.account.id,
@@ -129,7 +129,7 @@ describe('creating and finding tickets', () => {
 
         expect(ticket).toMatchObject({
             assignedAccount: { id: agent.account.id },
-            assignedDepartment: { code: 'support', id: department },
+            assignedTeam: { code: 'support', id: team },
             createdBy: { id: adminAccount.id },
             priority: TicketPriority.Urgent,
             requester: { id: member.account.id },
@@ -165,27 +165,27 @@ describe('creating and finding tickets', () => {
 
         expect(elsewhere.status).toBe(400);
 
-        const other = await departmentWith(admin, 'other', []);
+        const other = await teamWith(admin, 'other', []);
         const unpaired = await post({
             assignedAccountID: agent.account.id,
-            departmentID: other,
+            teamID: other,
             requesterID: adminAccount.id
         });
 
         expect(unpaired.status).toBe(400);
-        expect(unpaired.body.message).toBe("The assignee must belong to the ticket's department.");
+        expect(unpaired.body.message).toBe("The assignee must belong to the ticket's team.");
 
         const customerAssignee = await post({ assignedAccountID: member.account.id, requesterID: adminAccount.id });
 
         expect(customerAssignee.status).toBe(400);
         expect(customerAssignee.body.message).toBe('Tickets can only be assigned to platform admins and agents.');
 
-        await admin.patch(`/department/${other}`, { isActive: false });
+        await admin.patch(`/team/${other}`, { isActive: false });
 
-        const retired = await post({ departmentID: other, requesterID: adminAccount.id });
+        const retired = await post({ teamID: other, requesterID: adminAccount.id });
 
         expect(retired.status).toBe(400);
-        expect(retired.body.message).toBe('That department has been retired.');
+        expect(retired.body.message).toBe('That team has been retired.');
         expect((await post({ requesterID: adminAccount.id, tagIDList: [unknownID] })).status).toBe(404);
     });
 
@@ -223,12 +223,12 @@ describe('creating and finding tickets', () => {
     it('I5. filters, searches and pages the list, newest activity first', async () => {
         const { acme, admin, agent, member, other, rival, rivalOrganization } = await scene();
         const lone = await accountWithRole(harness, admin, 'lone@example.com', AccountRole.PlatformAgent);
-        const department = await departmentWith(admin, 'support', [agent.account.id]);
+        const team = await teamWith(admin, 'support', [agent.account.id]);
         const tag = await admin.post('/tag', { label: 'Parts', slug: 'parts' });
         const tagID = tag.body.data.id;
         const printer = await createTicket(admin, {
             assignedAccountID: agent.account.id,
-            departmentID: department,
+            teamID: team,
             organizationID: acme,
             priority: TicketPriority.High,
             requesterID: member.account.id,
@@ -263,15 +263,15 @@ describe('creating and finding tickets', () => {
         expect(await subjects('type=question')).toEqual(['Password help']);
         expect(await subjects(`organizationID=${rivalOrganization}`)).toEqual(['Invoice question']);
         expect(await subjects(`requesterID=${other.account.id}`)).toEqual(['Password help']);
-        expect(await subjects(`departmentID=${department}`)).toEqual(['Printer jammed']);
+        expect(await subjects(`teamID=${team}`)).toEqual(['Printer jammed']);
         expect(await subjects('assignee=unassigned')).toEqual(['Wifi down', 'Invoice question', 'Password help']);
         expect(await subjects(`assignee=${agent.account.id}`)).toEqual(['Printer jammed']);
         expect(await subjects('assignee=mine', agent.client)).toEqual(['Printer jammed']);
-        expect(await subjects('departmentID=mine', agent.client)).toEqual(['Printer jammed']);
+        expect(await subjects('teamID=mine', agent.client)).toEqual(['Printer jammed']);
         expect(await subjects(`tagID=${tagID}`)).toEqual(['Printer jammed']);
         expect(await subjects('search=PRINTER')).toEqual(['Printer jammed']);
 
-        const empty = await lone.client.get('/ticket?departmentID=mine');
+        const empty = await lone.client.get('/ticket?teamID=mine');
 
         expect(empty.body.data).toEqual({ data: [], limit: 25, page: 1, total: 0 });
         expect(await subjects(`tagID=${tagID}`, member.client)).toEqual(['Wifi down', 'Printer jammed']);
@@ -290,9 +290,7 @@ describe('creating and finding tickets', () => {
         expect(second.body.data).toMatchObject({ limit: 2, page: 2, total: 4 });
         expect(second.body.data.data).toHaveLength(2);
         expect((await admin.get('/ticket?limit=500')).body.data.limit).toBe(100);
-        expect((await admin.get('/ticket?departmentID=nope')).body.message).toBe(
-            'departmentID must be mine or a department ID.'
-        );
+        expect((await admin.get('/ticket?teamID=nope')).body.message).toBe('teamID must be mine or a team ID.');
         expect((await admin.get('/ticket?assignee=nope')).body.message).toBe(
             'assignee must be unassigned, mine or an account ID.'
         );

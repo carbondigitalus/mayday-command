@@ -4,7 +4,7 @@ import { SchemaObject } from '@nestjs/swagger';
 // Shared Modules
 import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
 
-/** The fields of an account that member lists return, whether of an organization or of a department. */
+/** The fields of an account that member lists return, whether of an organization or of a team. */
 const memberSchema: SchemaObject = {
     properties: {
         email: { format: 'email', type: 'string' },

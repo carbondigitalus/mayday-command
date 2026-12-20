@@ -21,14 +21,14 @@ const customerTicketSection: PortalMenuSection = {
     label: 'Tickets'
 };
 
-/** The Tickets entry for platform staff: a group with every ticket, the tickets of their departments and the
+/** The Tickets entry for platform staff: a group with every ticket, the tickets of their teams and the
  * tickets assigned to them. */
 const staffTicketSection: PortalMenuSection = {
     icon: <TicketIcon />,
     isVisible: true,
     items: [
-        { except: ['/ticket/department', '/ticket/mine'], href: '/ticket', key: 'all', label: 'All Tickets' },
-        { href: '/ticket/department', key: 'department', label: 'Department Tickets' },
+        { except: ['/ticket/team', '/ticket/mine'], href: '/ticket', key: 'all', label: 'All Tickets' },
+        { href: '/ticket/team', key: 'team', label: 'Team Tickets' },
         { href: '/ticket/mine', key: 'mine', label: 'My Tickets' }
     ],
     key: 'ticket',

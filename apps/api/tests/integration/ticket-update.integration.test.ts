@@ -56,12 +56,12 @@ describe('updating and reading a ticket', () => {
         return { acme, admin, adminAccount, agent, member, other, owner };
     }
 
-    /** Creates a department as `admin` and puts the accounts in `accountIDList` in it. */
-    async function departmentWith(admin: Client, code: string, accountIDList: string[]): Promise<string> {
-        const created = await admin.post('/department', { code, name: code });
+    /** Creates a team as `admin` and puts the accounts in `accountIDList` in it. */
+    async function teamWith(admin: Client, code: string, accountIDList: string[]): Promise<string> {
+        const created = await admin.post('/team', { code, name: code });
 
         for (const accountID of accountIDList) {
-            await admin.post(`/department/member/${created.body.data.id}`, { accountID });
+            await admin.post(`/team/member/${created.body.data.id}`, { accountID });
         }
 
         return created.body.data.id;
@@ -69,7 +69,7 @@ describe('updating and reading a ticket', () => {
 
     it('I7. lets a customer change the priority, close and reopen, and drops everything else they send', async () => {
         const { acme, admin, agent, member, other, owner } = await scene();
-        const department = await departmentWith(admin, 'support', [agent.account.id]);
+        const team = await teamWith(admin, 'support', [agent.account.id]);
         const tag = await admin.post('/tag', { label: 'Staff only', slug: 'staff-only' });
         const ticketID = await createTicket(member.client, { organizationID: acme, subject: 'Printer' });
         const before = await readTicket(member.client, ticketID);
@@ -77,7 +77,7 @@ describe('updating and reading a ticket', () => {
         const nextType = Object.values(TicketType).find((type) => type !== before.type);
         const updated = await member.client.patch(`/ticket/${ticketID}`, {
             assignedAccountID: agent.account.id,
-            departmentID: department,
+            teamID: team,
             priority: nextPriority,
             tagIDList: [tag.body.data.id],
             type: nextType
@@ -86,7 +86,7 @@ describe('updating and reading a ticket', () => {
         expect(updated.status).toBe(200);
         expect(updated.body.data).toMatchObject({
             assignedAccount: null,
-            assignedDepartment: null,
+            assignedTeam: null,
             priority: nextPriority,
             status: TicketStatus.Open,
             type: before.type
@@ -157,14 +157,14 @@ describe('updating and reading a ticket', () => {
 
     it('I8. lets staff change anything, replace the tags, clear links and unlock, and refuses what does not fit', async () => {
         const { acme, admin, adminAccount, agent, member } = await scene();
-        const department = await departmentWith(admin, 'support', [agent.account.id]);
+        const team = await teamWith(admin, 'support', [agent.account.id]);
         const first = (await admin.post('/tag', { label: 'First', slug: 'first' })).body.data.id;
         const second = (await admin.post('/tag', { label: 'Second', slug: 'second' })).body.data.id;
         const ticketID = await createTicket(admin, { organizationID: acme, requesterID: member.account.id });
         const before = await readTicket(admin, ticketID);
         const updated = await admin.patch(`/ticket/${ticketID}`, {
             assignedAccountID: agent.account.id,
-            departmentID: department,
+            teamID: team,
             priority: TicketPriority.Urgent,
             status: TicketStatus.Pending,
             tagIDList: [first, second],
@@ -174,7 +174,7 @@ describe('updating and reading a ticket', () => {
         expect(updated.status).toBe(200);
         expect(updated.body.data).toMatchObject({
             assignedAccount: { id: agent.account.id },
-            assignedDepartment: { id: department },
+            assignedTeam: { id: team },
             priority: TicketPriority.Urgent,
             status: TicketStatus.Pending,
             type: TicketType.Incident
@@ -184,7 +184,7 @@ describe('updating and reading a ticket', () => {
             [
                 TicketEventType.AccountChanged,
                 TicketEventType.Created,
-                TicketEventType.DepartmentChanged,
+                TicketEventType.TeamChanged,
                 TicketEventType.PriorityChanged,
                 TicketEventType.StatusChanged,
                 TicketEventType.TagAdded,
@@ -211,44 +211,44 @@ describe('updating and reading a ticket', () => {
 
         expect(unchanged.body.data.eventList).toHaveLength(emptied.body.data.eventList.length);
 
-        const cleared = await admin.patch(`/ticket/${ticketID}`, { assignedAccountID: null, departmentID: null });
+        const cleared = await admin.patch(`/ticket/${ticketID}`, { assignedAccountID: null, teamID: null });
 
         expect(cleared.status).toBe(200);
-        expect(cleared.body.data).toMatchObject({ assignedAccount: null, assignedDepartment: null });
+        expect(cleared.body.data).toMatchObject({ assignedAccount: null, assignedTeam: null });
         expect((await agent.client.patch(`/ticket/${ticketID}`, { priority: TicketPriority.Low })).status).toBe(200);
 
         const patch = (fields: Record<string, unknown>) => admin.patch(`/ticket/${ticketID}`, fields);
-        const elsewhere = await departmentWith(admin, 'elsewhere', []);
-        const unpaired = await patch({ assignedAccountID: agent.account.id, departmentID: elsewhere });
+        const elsewhere = await teamWith(admin, 'elsewhere', []);
+        const unpaired = await patch({ assignedAccountID: agent.account.id, teamID: elsewhere });
 
         expect(unpaired.status).toBe(400);
-        expect(unpaired.body.message).toBe("The assignee must belong to the ticket's department.");
+        expect(unpaired.body.message).toBe("The assignee must belong to the ticket's team.");
 
         const customerAssignee = await patch({ assignedAccountID: member.account.id });
 
         expect(customerAssignee.status).toBe(400);
         expect(customerAssignee.body.message).toBe('Tickets can only be assigned to platform admins and agents.');
         expect((await patch({ assignedAccountID: unknownID })).status).toBe(404);
-        expect((await patch({ departmentID: unknownID })).status).toBe(404);
+        expect((await patch({ teamID: unknownID })).status).toBe(404);
         expect((await patch({ tagIDList: [unknownID] })).status).toBe(404);
         expect((await patch({ priority: 'bogus' })).status).toBe(400);
         expect((await patch({ tagIDList: ['nope'] })).status).toBe(400);
 
-        await patch({ departmentID: department });
+        await patch({ teamID: team });
         await patch({ assignedAccountID: agent.account.id });
 
-        const pairBroken = await patch({ departmentID: elsewhere });
+        const pairBroken = await patch({ teamID: elsewhere });
 
         expect(pairBroken.status).toBe(400);
-        expect(pairBroken.body.message).toBe("The assignee must belong to the ticket's department.");
+        expect(pairBroken.body.message).toBe("The assignee must belong to the ticket's team.");
 
-        await admin.patch(`/department/${elsewhere}`, { isActive: false });
+        await admin.patch(`/team/${elsewhere}`, { isActive: false });
 
-        const retired = await patch({ departmentID: elsewhere });
+        const retired = await patch({ teamID: elsewhere });
 
         expect(retired.status).toBe(400);
-        expect(retired.body.message).toBe('That department has been retired.');
-        expect((await readTicket(admin, ticketID)).assignedDepartment).toMatchObject({ id: department });
+        expect(retired.body.message).toBe('That team has been retired.');
+        expect((await readTicket(admin, ticketID)).assignedTeam).toMatchObject({ id: team });
         expect((await admin.patch(`/ticket/${unknownID}`, { priority: TicketPriority.Low })).status).toBe(404);
 
         await patch({ status: TicketStatus.Locked });
@@ -256,28 +256,28 @@ describe('updating and reading a ticket', () => {
         expect((await patch({ status: TicketStatus.Open })).body.data.status).toBe(TicketStatus.Open);
     });
 
-    it('I9. clears a retired department and an assignee who is no longer valid when a finished ticket is reopened', async () => {
+    it('I9. clears a retired team and an assignee who is no longer valid when a finished ticket is reopened', async () => {
         const { acme, admin, agent, member } = await scene();
-        const assigned = async (departmentID: string, subject: string) =>
+        const assigned = async (teamID: string, subject: string) =>
             createTicket(admin, {
                 assignedAccountID: agent.account.id,
-                departmentID,
+                teamID,
                 organizationID: acme,
                 requesterID: member.account.id,
                 subject
             });
 
-        const retiring = await departmentWith(admin, 'retiring', [agent.account.id]);
+        const retiring = await teamWith(admin, 'retiring', [agent.account.id]);
         const retired = await assigned(retiring, 'Retired');
 
         await admin.patch(`/ticket/${retired}`, { status: TicketStatus.Closed });
-        await admin.patch(`/department/${retiring}`, { isActive: false });
+        await admin.patch(`/team/${retiring}`, { isActive: false });
 
         const stillThere = await readTicket(admin, retired);
 
         expect(stillThere).toMatchObject({
             assignedAccount: { id: agent.account.id },
-            assignedDepartment: { id: retiring }
+            assignedTeam: { id: retiring }
         });
 
         const reopenedRetired = await member.client.patch(`/ticket/${retired}`, { status: TicketStatus.Open });
@@ -285,10 +285,10 @@ describe('updating and reading a ticket', () => {
         expect(reopenedRetired.status).toBe(200);
         expect(reopenedRetired.body.data).toMatchObject({
             assignedAccount: null,
-            assignedDepartment: null,
+            assignedTeam: null,
             status: TicketStatus.Open
         });
-        expect(eventsOf(reopenedRetired.body.data, TicketEventType.DepartmentArchived)[0]).toMatchObject({
+        expect(eventsOf(reopenedRetired.body.data, TicketEventType.TeamArchived)[0]).toMatchObject({
             actor: { id: member.account.id },
             fromLabel: 'retiring',
             fromValue: retiring,
@@ -296,18 +296,18 @@ describe('updating and reading a ticket', () => {
         });
         expect(eventsOf(reopenedRetired.body.data, TicketEventType.AccountChanged)).toHaveLength(1);
 
-        const leaving = await departmentWith(admin, 'leaving', [agent.account.id]);
+        const leaving = await teamWith(admin, 'leaving', [agent.account.id]);
         const left = await assigned(leaving, 'Left');
 
         await admin.patch(`/ticket/${left}`, { status: TicketStatus.Closed });
-        await admin.delete(`/department/member/${leaving}`, { accountID: agent.account.id });
+        await admin.delete(`/team/member/${leaving}`, { accountID: agent.account.id });
 
         const reopenedLeft = await member.client.patch(`/ticket/${left}`, { status: TicketStatus.Open });
 
-        expect(reopenedLeft.body.data).toMatchObject({ assignedAccount: null, assignedDepartment: { id: leaving } });
-        expect(eventsOf(reopenedLeft.body.data, TicketEventType.DepartmentArchived)).toHaveLength(0);
+        expect(reopenedLeft.body.data).toMatchObject({ assignedAccount: null, assignedTeam: { id: leaving } });
+        expect(eventsOf(reopenedLeft.body.data, TicketEventType.TeamArchived)).toHaveLength(0);
 
-        const staying = await departmentWith(admin, 'staying', [agent.account.id]);
+        const staying = await teamWith(admin, 'staying', [agent.account.id]);
         const stayed = await assigned(staying, 'Stayed');
 
         await admin.patch(`/ticket/${stayed}`, { status: TicketStatus.Closed });
@@ -316,32 +316,32 @@ describe('updating and reading a ticket', () => {
 
         expect(reopenedStayed.body.data).toMatchObject({
             assignedAccount: { id: agent.account.id },
-            assignedDepartment: { id: staying }
+            assignedTeam: { id: staying }
         });
         expect(eventsOf(reopenedStayed.body.data, TicketEventType.AccountChanged)).toHaveLength(0);
 
-        const locking = await departmentWith(admin, 'locking', [agent.account.id]);
+        const locking = await teamWith(admin, 'locking', [agent.account.id]);
         const locked = await assigned(locking, 'Locked');
 
         await admin.patch(`/ticket/${locked}`, { status: TicketStatus.Closed });
-        await admin.patch(`/department/${locking}`, { isActive: false });
+        await admin.patch(`/team/${locking}`, { isActive: false });
 
         const stillLinked = await admin.patch(`/ticket/${locked}`, { status: TicketStatus.Locked });
 
         expect(stillLinked.body.data).toMatchObject({
             assignedAccount: { id: agent.account.id },
-            assignedDepartment: { id: locking }
+            assignedTeam: { id: locking }
         });
 
         const unlocked = await admin.patch(`/ticket/${locked}`, { status: TicketStatus.Open });
 
-        expect(unlocked.body.data).toMatchObject({ assignedAccount: null, assignedDepartment: null });
-        expect(eventsOf(unlocked.body.data, TicketEventType.DepartmentArchived)).toHaveLength(1);
+        expect(unlocked.body.data).toMatchObject({ assignedAccount: null, assignedTeam: null });
+        expect(eventsOf(unlocked.body.data, TicketEventType.TeamArchived)).toHaveLength(1);
     });
 
     it('I10. shows a ticket with its messages and events oldest first, and hides staff-only parts from customers', async () => {
         const { acme, admin, adminAccount, agent, member, other } = await scene();
-        const department = await departmentWith(admin, 'support', [agent.account.id]);
+        const team = await teamWith(admin, 'support', [agent.account.id]);
         const tag = await admin.post('/tag', { label: 'Parts', slug: 'parts' });
         const ticketID = await createTicket(admin, {
             body: 'First message',
@@ -350,7 +350,7 @@ describe('updating and reading a ticket', () => {
             tagIDList: [tag.body.data.id]
         });
 
-        await admin.patch(`/ticket/${ticketID}`, { assignedAccountID: agent.account.id, departmentID: department });
+        await admin.patch(`/ticket/${ticketID}`, { assignedAccountID: agent.account.id, teamID: team });
         await admin.post(`/ticket/message/${ticketID}`, { body: 'Internal note', isInternal: 'true' });
         await agent.client.post(`/ticket/message/${ticketID}`, { body: 'Public reply' });
         await member.client.post(`/ticket/message/${ticketID}`, { body: 'Customer reply' });
@@ -390,10 +390,10 @@ describe('updating and reading a ticket', () => {
             toLabel: 'Test Person',
             toValue: agent.account.id
         });
-        expect(eventsOf(staff, TicketEventType.DepartmentChanged)[0]).toMatchObject({
+        expect(eventsOf(staff, TicketEventType.TeamChanged)[0]).toMatchObject({
             fromLabel: null,
             toLabel: 'support',
-            toValue: department
+            toValue: team
         });
 
         const customer = await readTicket(member.client, ticketID);

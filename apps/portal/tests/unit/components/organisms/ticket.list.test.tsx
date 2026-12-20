@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import * as React from 'react';
 
 // Shared Modules
-import { activeStatusFilter, myDepartmentsFilter } from '@mayday-command/utils/constants/ticket.constants';
+import { activeStatusFilter, myTeamsFilter } from '@mayday-command/utils/constants/ticket.constants';
 import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
 import TicketPriority from '@mayday-command/utils/enums/TicketPriority.enum';
 import TicketStatus from '@mayday-command/utils/enums/TicketStatus.enum';
@@ -79,7 +79,7 @@ const agent = { ...customer, id: 'account-2', role: AccountRole.PlatformAgent };
 const tickets = [
     {
         assignedAccount: { firstName: 'Ada', id: 'account-2', lastName: 'Agent' },
-        assignedDepartment: { code: 'billing', id: 'dept-1', name: 'Billing' },
+        assignedTeam: { code: 'billing', id: 'team-1', name: 'Billing' },
         id: 'ticket-1',
         number: 1042,
         organization: { id: 'org-1', name: 'Acme' },
@@ -103,7 +103,6 @@ function request(params: object) {
         method: 'get',
         params: {
             assignee: undefined,
-            departmentID: undefined,
             limit: 25,
             organizationID: undefined,
             page: 1,
@@ -111,6 +110,7 @@ function request(params: object) {
             search: undefined,
             status: undefined,
             tagID: undefined,
+            teamID: undefined,
             type: undefined,
             ...params
         },
@@ -120,7 +120,7 @@ function request(params: object) {
 }
 
 /** Renders the list for `account` and lets its first load finish. */
-async function renderList(account = customer, view?: 'all' | 'department' | 'mine') {
+async function renderList(account = customer, view?: 'all' | 'mine' | 'team') {
     await act(async () => {
         render(
             <AccountContext.Provider value={account}>
@@ -177,12 +177,12 @@ describe('TicketList', () => {
             ]);
         });
 
-        it('adds a department column in the department view, with a dash where there is none', async () => {
+        it('adds a team column in the team view, with a dash where there is none', async () => {
             mockAxios.mockImplementation(({ url }: { url: string }) =>
                 Promise.resolve(url.endsWith('/ticket') ? answer(tickets) : { data: { data: [] } })
             );
 
-            await renderList(agent, 'department');
+            await renderList(agent, 'team');
 
             expect(screen.getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
                 '#',
@@ -190,7 +190,7 @@ describe('TicketList', () => {
                 'Status',
                 'Priority',
                 'Organization',
-                'Department',
+                'Team',
                 'Requester',
                 'Assignee',
                 'Last activity'
@@ -250,17 +250,15 @@ describe('TicketList', () => {
             expect(mockAxios).toHaveBeenCalledWith(request({}));
         });
 
-        it('starts the department view with active tickets of my departments, titled Department Tickets', async () => {
+        it('starts the team view with active tickets of my teams, titled Team Tickets', async () => {
             mockAxios.mockImplementation(({ url }: { url: string }) =>
                 Promise.resolve(url.endsWith('/ticket') ? answer(tickets) : { data: { data: [] } })
             );
 
-            await renderList(agent, 'department');
+            await renderList(agent, 'team');
 
-            expect(screen.getByRole('heading', { name: 'Department Tickets' })).toBeTruthy();
-            expect(mockAxios).toHaveBeenCalledWith(
-                request({ departmentID: myDepartmentsFilter, status: activeStatusFilter })
-            );
+            expect(screen.getByRole('heading', { name: 'Team Tickets' })).toBeTruthy();
+            expect(mockAxios).toHaveBeenCalledWith(request({ teamID: myTeamsFilter, status: activeStatusFilter }));
             expect((screen.getByLabelText('Status') as HTMLSelectElement).value).toBe(activeStatusFilter);
         });
     });
@@ -314,80 +312,78 @@ describe('TicketList', () => {
         });
     });
 
-    describe('department filter', () => {
-        /** Answers each request the department view makes for staff. */
-        function answerDepartmentView({ url }: { url: string }) {
-            if (url.endsWith('/department/mine')) {
-                return Promise.resolve({ data: { data: [{ code: 'billing', id: 'dept-1', name: 'Billing' }] } });
+    describe('team filter', () => {
+        /** Answers each request the team view makes for staff. */
+        function answerTeamView({ url }: { url: string }) {
+            if (url.endsWith('/team/mine')) {
+                return Promise.resolve({ data: { data: [{ code: 'billing', id: 'team-1', name: 'Billing' }] } });
             }
 
             return Promise.resolve(url.endsWith('/ticket') ? answer(tickets) : { data: { data: [] } });
         }
 
-        it('offers all my departments and each of mine to staff in the department view', async () => {
-            mockAxios.mockImplementation(answerDepartmentView);
+        it('offers all my teams and each of mine to staff in the team view', async () => {
+            mockAxios.mockImplementation(answerTeamView);
 
-            await renderList(agent, 'department');
+            await renderList(agent, 'team');
 
             expect(mockAxios).toHaveBeenCalledWith({
                 method: 'get',
-                url: `${process.env.NEXT_PUBLIC_API_URL}/department/mine`,
+                url: `${process.env.NEXT_PUBLIC_API_URL}/team/mine`,
                 withCredentials: true
             });
 
-            const select = screen.getByLabelText('Department') as HTMLSelectElement;
+            const select = screen.getByLabelText('Team') as HTMLSelectElement;
 
-            expect(select.value).toBe(myDepartmentsFilter);
+            expect(select.value).toBe(myTeamsFilter);
             expect(Array.from(select.options).map((option) => option.value)).toEqual(
-                expect.arrayContaining([myDepartmentsFilter, 'dept-1'])
+                expect.arrayContaining([myTeamsFilter, 'team-1'])
             );
             expect(Array.from(select.options).map((option) => option.value)).not.toContain('any');
 
-            choose('Department', 'dept-1');
+            choose('Team', 'team-1');
             await submit();
 
-            expect(mockAxios).toHaveBeenLastCalledWith(request({ departmentID: 'dept-1', status: activeStatusFilter }));
+            expect(mockAxios).toHaveBeenLastCalledWith(request({ teamID: 'team-1', status: activeStatusFilter }));
 
-            choose('Department', myDepartmentsFilter);
+            choose('Team', myTeamsFilter);
             await submit();
 
-            expect(mockAxios).toHaveBeenLastCalledWith(
-                request({ departmentID: myDepartmentsFilter, status: activeStatusFilter })
-            );
+            expect(mockAxios).toHaveBeenLastCalledWith(request({ teamID: myTeamsFilter, status: activeStatusFilter }));
         });
 
         it('is not offered in the all view', async () => {
-            mockAxios.mockImplementation(answerDepartmentView);
+            mockAxios.mockImplementation(answerTeamView);
 
             await renderList(agent, 'all');
 
-            expect(screen.queryByLabelText('Department')).toBeNull();
+            expect(screen.queryByLabelText('Team')).toBeNull();
             expect(mockAxios).not.toHaveBeenCalledWith(
-                expect.objectContaining({ url: expect.stringContaining('/department') })
+                expect.objectContaining({ url: expect.stringContaining('/team') })
             );
         });
 
-        it('is not offered to customers, who belong to no department', async () => {
-            mockAxios.mockImplementation(answerDepartmentView);
+        it('is not offered to customers, who belong to no team', async () => {
+            mockAxios.mockImplementation(answerTeamView);
 
-            await renderList(customer, 'department');
+            await renderList(customer, 'team');
 
-            expect(screen.queryByLabelText('Department')).toBeNull();
+            expect(screen.queryByLabelText('Team')).toBeNull();
             expect(mockAxios).not.toHaveBeenCalledWith(
-                expect.objectContaining({ url: expect.stringContaining('/department') })
+                expect.objectContaining({ url: expect.stringContaining('/team') })
             );
         });
 
-        it('carries on without the department list when it fails to load', async () => {
+        it('carries on without the team list when it fails to load', async () => {
             mockAxios.mockImplementation(({ url }: { url: string }) =>
-                url.endsWith('/department/mine')
+                url.endsWith('/team/mine')
                     ? Promise.reject(new Error('down'))
                     : Promise.resolve(url.endsWith('/ticket') ? answer(tickets) : { data: { data: [] } })
             );
 
-            await renderList(agent, 'department');
+            await renderList(agent, 'team');
 
-            expect(screen.getByLabelText('Department')).toBeTruthy();
+            expect(screen.getByLabelText('Team')).toBeTruthy();
             expect(screen.getByText('Printer offline')).toBeTruthy();
         });
     });
@@ -482,49 +478,49 @@ describe('TicketList', () => {
     });
 
     describe('empty states', () => {
-        /** Answers the department view's requests, with `departments` as the account's own. */
-        function answerWith(departments: object[], ticketList: object[]) {
+        /** Answers the team view's requests, with `teams` as the account's own. */
+        function answerWith(teams: object[], ticketList: object[]) {
             return ({ url }: { url: string }) =>
                 Promise.resolve(
-                    url.endsWith('/department/mine')
-                        ? { data: { data: departments } }
+                    url.endsWith('/team/mine')
+                        ? { data: { data: teams } }
                         : url.endsWith('/ticket')
                           ? answer(ticketList)
                           : { data: { data: [] } }
                 );
         }
 
-        it('tells a staff member in no department so, in the department view', async () => {
+        it('tells a staff member in no team so, in the team view', async () => {
             mockAxios.mockImplementation(answerWith([], []));
 
-            await renderList(agent, 'department');
+            await renderList(agent, 'team');
 
-            expect(screen.getByText(/You aren't in any department yet/)).toBeTruthy();
+            expect(screen.getByText(/You aren't in any team yet/)).toBeTruthy();
             expect(screen.queryByText('No tickets match that search.')).toBeNull();
         });
 
-        it('says no tickets match, not that they are in no department, when they are in one', async () => {
-            mockAxios.mockImplementation(answerWith([{ code: 'billing', id: 'dept-1', name: 'Billing' }], []));
+        it('says no tickets match, not that they are in no team, when they are in one', async () => {
+            mockAxios.mockImplementation(answerWith([{ code: 'billing', id: 'team-1', name: 'Billing' }], []));
 
-            await renderList(agent, 'department');
+            await renderList(agent, 'team');
 
             expect(screen.getByText('No tickets match that search.')).toBeTruthy();
-            expect(screen.queryByText(/You aren't in any department yet/)).toBeNull();
+            expect(screen.queryByText(/You aren't in any team yet/)).toBeNull();
         });
 
-        it('does not claim they are in no department when the department list fails to load', async () => {
+        it('does not claim they are in no team when the team list fails to load', async () => {
             mockAxios.mockImplementation(({ url }: { url: string }) =>
-                url.endsWith('/department/mine')
+                url.endsWith('/team/mine')
                     ? Promise.reject(new Error('down'))
                     : Promise.resolve(url.endsWith('/ticket') ? answer([]) : { data: { data: [] } })
             );
 
-            await renderList(agent, 'department');
+            await renderList(agent, 'team');
 
             expect(screen.getByText('No tickets match that search.')).toBeTruthy();
         });
 
-        it('never says they are in no department in the all view', async () => {
+        it('never says they are in no team in the all view', async () => {
             mockAxios.mockImplementation(answerWith([], []));
 
             await renderList(agent, 'all');
@@ -532,13 +528,13 @@ describe('TicketList', () => {
             expect(screen.getByText('No tickets match that search.')).toBeTruthy();
         });
 
-        it('shows a customer a notice instead of the department list, and asks for nothing', async () => {
+        it('shows a customer a notice instead of the team list, and asks for nothing', async () => {
             mockAxios.mockImplementation(answerWith([], tickets));
 
-            await renderList(customer, 'department');
+            await renderList(customer, 'team');
 
-            expect(screen.getByRole('heading', { name: 'Department Tickets' })).toBeTruthy();
-            expect(screen.getByText(/Department tickets are for the staff who work them/)).toBeTruthy();
+            expect(screen.getByRole('heading', { name: 'Team Tickets' })).toBeTruthy();
+            expect(screen.getByText(/Team tickets are for the staff who work them/)).toBeTruthy();
             expect(screen.getByRole('link', { name: 'Tickets' }).getAttribute('href')).toBe('/ticket');
             expect(screen.queryByRole('form', { name: 'Find tickets' })).toBeNull();
             expect(mockAxios).not.toHaveBeenCalled();
@@ -577,34 +573,30 @@ describe('TicketList', () => {
             expect((screen.getByLabelText('Priority') as HTMLSelectElement).value).toBe('');
         });
 
-        it('puts the department view back to active tickets of all my departments', async () => {
+        it('puts the team view back to active tickets of all my teams', async () => {
             mockAxios.mockImplementation(({ url }: { url: string }) =>
                 Promise.resolve(
-                    url.endsWith('/department/mine')
-                        ? { data: { data: [{ code: 'billing', id: 'dept-1', name: 'Billing' }] } }
+                    url.endsWith('/team/mine')
+                        ? { data: { data: [{ code: 'billing', id: 'team-1', name: 'Billing' }] } }
                         : url.endsWith('/ticket')
                           ? answer(tickets)
                           : { data: { data: [] } }
                 )
             );
-            await renderList(agent, 'department');
+            await renderList(agent, 'team');
 
-            choose('Department', 'dept-1');
+            choose('Team', 'team-1');
             choose('Status', TicketStatus.Closed);
             await submit();
 
-            expect(mockAxios).toHaveBeenLastCalledWith(
-                request({ departmentID: 'dept-1', status: TicketStatus.Closed })
-            );
+            expect(mockAxios).toHaveBeenLastCalledWith(request({ teamID: 'team-1', status: TicketStatus.Closed }));
 
             await act(async () => {
                 fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
             });
 
-            expect(mockAxios).toHaveBeenLastCalledWith(
-                request({ departmentID: myDepartmentsFilter, status: activeStatusFilter })
-            );
-            expect((screen.getByLabelText('Department') as HTMLSelectElement).value).toBe(myDepartmentsFilter);
+            expect(mockAxios).toHaveBeenLastCalledWith(request({ teamID: myTeamsFilter, status: activeStatusFilter }));
+            expect((screen.getByLabelText('Team') as HTMLSelectElement).value).toBe(myTeamsFilter);
             expect((screen.getByLabelText('Status') as HTMLSelectElement).value).toBe(activeStatusFilter);
         });
     });

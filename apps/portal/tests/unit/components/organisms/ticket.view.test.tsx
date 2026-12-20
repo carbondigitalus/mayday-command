@@ -69,7 +69,7 @@ const sam = { firstName: 'Sam', id: 'a', lastName: 'Staff' };
 
 const ticket = {
     assignedAccount: sam,
-    assignedDepartment: { code: 'it', id: 'd', isActive: true, name: 'IT' },
+    assignedTeam: { code: 'it', id: 'd', isActive: true, name: 'IT' },
     createdOn: new Date('2026-12-01T10:00:00Z'),
     eventList: [
         { actor: sam, createdOn: new Date('2026-12-01T10:00:00Z'), id: 'e1', type: TicketEventType.Created },

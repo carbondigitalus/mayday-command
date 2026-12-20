@@ -118,9 +118,9 @@ const organizations = [
     { id: 'org-1', name: 'Acme' },
     { id: 'org-2', name: 'Globex' }
 ];
-const departments = [
-    { id: 'dep-1', isActive: true, name: 'IT' },
-    { id: 'dep-2', isActive: false, name: 'Old' }
+const teams = [
+    { id: 'team-1', isActive: true, name: 'IT' },
+    { id: 'team-2', isActive: false, name: 'Old' }
 ];
 
 /** Answers the two lists the form loads, and the create request with `createResult`. */
@@ -141,11 +141,11 @@ function stubAPI(
             return Promise.resolve({ data: { data: tags } });
         }
 
-        if (url.includes('/department/')) {
+        if (url.includes('/team/')) {
             return Promise.resolve({ data: { data: { accountList: [members[0]] } } });
         }
 
-        return Promise.resolve({ data: { data: url.endsWith('/department') ? departments : orgList } });
+        return Promise.resolve({ data: { data: url.endsWith('/team') ? teams : orgList } });
     });
 }
 
@@ -197,11 +197,11 @@ describe('TicketCreateForm', () => {
         await waitFor(() => expect((screen.getByLabelText(/Organization/) as HTMLSelectElement).value).toBe('org-1'));
     });
 
-    it('offers only active departments', async () => {
+    it('offers only active teams', async () => {
         await renderForm();
 
-        expect(screen.getByRole('option', { name: 'dep-1' })).toBeTruthy();
-        expect(screen.queryByRole('option', { name: 'dep-2' })).toBeNull();
+        expect(screen.getByRole('option', { name: 'team-1' })).toBeTruthy();
+        expect(screen.queryByRole('option', { name: 'team-2' })).toBeNull();
     });
 
     it('shows messages for missing fields, then clears them as they are edited', async () => {
@@ -232,7 +232,7 @@ describe('TicketCreateForm', () => {
         choose('Organization', 'org-2');
         choose('Type', 'bug');
         choose('Priority', 'urgent');
-        choose('Department', 'dep-1');
+        choose('Team', 'team-1');
         fill();
         attach([new File(['x'], 'a.txt', { type: 'text/plain' })]);
         submit();
@@ -247,11 +247,11 @@ describe('TicketCreateForm', () => {
         expect(sent.get('body')).toBe('It stopped.');
         expect(sent.get('type')).toBe('bug');
         expect(sent.get('priority')).toBe('urgent');
-        expect(sent.get('departmentID')).toBe('dep-1');
+        expect(sent.get('teamID')).toBe('team-1');
         expect(sent.getAll('files')).toHaveLength(1);
     });
 
-    it('leaves the department out when none is chosen', async () => {
+    it('leaves the team out when none is chosen', async () => {
         await renderForm();
         choose('Organization', 'org-1');
         fill();
@@ -261,7 +261,7 @@ describe('TicketCreateForm', () => {
 
         const sent = mockAxios.mock.calls.find(([config]) => config.method === 'post')[0].data as FormData;
 
-        expect(sent.has('departmentID')).toBe(false);
+        expect(sent.has('teamID')).toBe(false);
     });
 
     it('shows the API error and stays on the form', async () => {
@@ -302,12 +302,12 @@ describe('TicketCreateForm', () => {
             expect(mockAxios).not.toHaveBeenCalledWith(expect.objectContaining({ method: 'post' }));
         });
 
-        it('offers only Assign to me without a department, and the department members with one', async () => {
+        it('offers only Assign to me without a team, and the team members with one', async () => {
             await renderForm(staff);
 
             expect(screen.getAllByRole('option', { name: 'staff-1' }).length).toBeGreaterThan(0);
 
-            choose('Department', 'dep-1');
+            choose('Team', 'team-1');
 
             await waitFor(() => expect(screen.getAllByRole('option', { name: 'member-1' }).length).toBeGreaterThan(0));
         });
@@ -318,7 +318,7 @@ describe('TicketCreateForm', () => {
             await waitFor(() => expect(screen.getAllByRole('option', { name: 'member-1' }).length).toBe(1));
             choose('Requester', 'member-1');
             choose('Assignee', 'staff-1');
-            choose('Department', 'dep-1');
+            choose('Team', 'team-1');
 
             expect((screen.getByLabelText(/Assignee/) as HTMLSelectElement).value).toBe('');
 
@@ -327,10 +327,10 @@ describe('TicketCreateForm', () => {
             expect((screen.getByLabelText(/Requester/) as HTMLSelectElement).value).toBe('');
         });
 
-        it('clears the department members when the department is cleared', async () => {
+        it('clears the team members when the team is cleared', async () => {
             await renderForm(staff);
-            choose('Department', 'dep-1');
-            choose('Department', 'every');
+            choose('Team', 'team-1');
+            choose('Team', 'every');
 
             expect((screen.getByLabelText(/Assignee/) as HTMLSelectElement).value).toBe('');
         });

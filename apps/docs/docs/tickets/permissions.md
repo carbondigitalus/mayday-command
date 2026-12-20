@@ -28,7 +28,7 @@ A customer can change the **priority**, and **close** or **reopen** a ticket.
 - **Close** is allowed from any status except locked.
 - **Reopen** moves a closed or resolved ticket back to open.
 - Any other status is refused with "Customers can only close or reopen a ticket."
-- Anything else in the request, such as the type, department, assignee or tags, is ignored without an error.
+- Anything else in the request, such as the type, team, assignee or tags, is ignored without an error.
 - Nothing can be changed on a locked ticket. The answer is "This ticket is locked. Please open a new ticket."
 - Nothing can be changed in a deactivated organization: "This organization is deactivated, so it is read only." Customers can still read the ticket.
 
@@ -36,14 +36,14 @@ In the portal a customer gets a **Close Ticket** or **Reopen Ticket** button, an
 
 ## What staff can change
 
-Platform admins and agents can change the status, priority, type, department, assignee and tags, on any ticket, including locked ones and ones in a deactivated organization. In the portal each choice in the details panel is saved as soon as it is made.
+Platform admins and agents can change the status, priority, type, team, assignee and tags, on any ticket, including locked ones and ones in a deactivated organization. In the portal each choice in the details panel is saved as soon as it is made.
 
-### Department and assignee
+### Team and assignee
 
-- Leaving a field out changes nothing. Sending `null` clears the department or the assignee.
-- The department must exist and be active.
-- The assignee must be a platform admin or agent, and must belong to the ticket's department when it has one. To move a ticket to a department that the assignee isn't in, change or clear the assignee first.
-- In the portal, with a department set, the assignee menu lists that department's members. Without one, it offers only **Assign to me**. **Nobody** clears it.
+- Leaving a field out changes nothing. Sending `null` clears the team or the assignee.
+- The team must exist and be active.
+- The assignee must be a platform admin or agent, and must belong to the ticket's team when it has one. To move a ticket to a team that the assignee isn't in, change or clear the assignee first.
+- In the portal, with a team set, the assignee menu lists that team's members. Without one, it offers only **Assign to me**. **Nobody** clears it.
 
 ### Tags
 
@@ -53,8 +53,8 @@ Platform admins and agents can change the status, priority, type, department, as
 
 When a ticket moves from closed or locked to any active status, whoever does it, its assignment is checked:
 
-- If its department has been retired, the department and the assignee are cleared, with a "department archived" entry in the history.
-- If its assignee is no longer a platform admin or agent, or has left the department, the assignee is cleared.
+- If its team has been retired, the team and the assignee are cleared, with a "team archived" entry in the history.
+- If its assignee is no longer a platform admin or agent, or has left the team, the assignee is cleared.
 
 ## Emails about changes
 
@@ -71,7 +71,7 @@ When a ticket moves from closed or locked to any active status, whoever does it,
 | `status`            | A [status](./lifecycle.md#statuses).     |
 | `priority`          | A [priority](./lifecycle.md#priorities). |
 | `type`              | A [type](./lifecycle.md#types).          |
-| `departmentID`      | A UUID, or `null` to clear.              |
+| `teamID`            | A UUID, or `null` to clear.              |
 | `assignedAccountID` | A UUID, or `null` to unassign.           |
 | `tagIDList`         | The complete list of tag UUIDs.          |
 

@@ -156,7 +156,7 @@ export default class AccountRoleForm extends React.Component<FormProps, FormStat
                 {isConfirming && (
                     <div className='bg-red-50 border border-red-200 mt-8 p-4 rounded-lg'>
                         <p className='mb-4 text-red-700'>
-                            This account will be removed from every department and unassigned from its active tickets.
+                            This account will be removed from every team and unassigned from its active tickets.
                         </p>
                         <div className='flex gap-4'>
                             <Button

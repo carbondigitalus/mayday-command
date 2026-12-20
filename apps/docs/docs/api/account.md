@@ -96,7 +96,7 @@ Deactivates any account. platform:admin only.
 ## `PATCH /account/admin/:accountID/role`
 
 Sets or removes an account's platform role. platform:admin only. The
-last platform admin can't be changed. An account that stops being platform staff leaves its departments and
+last platform admin can't be changed. An account that stops being platform staff leaves its teams and
 active tickets.
 
 - **Who may call it:** Platform admin.

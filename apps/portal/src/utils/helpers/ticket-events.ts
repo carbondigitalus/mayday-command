@@ -30,10 +30,6 @@ export function describeEvent(event: TicketEventDTO): string {
             return `${actor} changed the assignee from ${event.fromLabel ?? 'nobody'} to ${event.toLabel ?? 'nobody'}`;
         case TicketEventType.Created:
             return `${actor} created the ticket`;
-        case TicketEventType.DepartmentArchived:
-            return `The ${event.fromLabel ?? 'assigned'} department was retired, so the ticket has no department`;
-        case TicketEventType.DepartmentChanged:
-            return `${actor} changed the department from ${event.fromLabel ?? 'none'} to ${event.toLabel ?? 'none'}`;
         case TicketEventType.PriorityChanged:
             return `${actor} changed the priority from ${labelOf(priorityDetails, from)} to ${labelOf(priorityDetails, to)}`;
         case TicketEventType.StatusChanged:
@@ -42,6 +38,10 @@ export function describeEvent(event: TicketEventDTO): string {
             return `${actor} added the tag ${to}`;
         case TicketEventType.TagRemoved:
             return `${actor} removed the tag ${from}`;
+        case TicketEventType.TeamArchived:
+            return `The ${event.fromLabel ?? 'assigned'} team was retired, so the ticket has no team`;
+        case TicketEventType.TeamChanged:
+            return `${actor} changed the team from ${event.fromLabel ?? 'none'} to ${event.toLabel ?? 'none'}`;
         case TicketEventType.TypeChanged:
             return `${actor} changed the type from ${labelOf(typeDetails, from)} to ${labelOf(typeDetails, to)}`;
         default:

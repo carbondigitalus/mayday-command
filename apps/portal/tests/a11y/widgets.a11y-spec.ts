@@ -164,11 +164,11 @@ describe('Menus and transient states (accessibility)', () => {
             selector: '[role="tablist"]'
         },
         {
-            label: 'the department tabs',
-            names: ['Department sections'],
+            label: 'the team tabs',
+            names: ['Team sections'],
             open: () =>
                 openPage(driver, {
-                    path: '/admin/departments/department-1',
+                    path: '/admin/teams/team-1',
                     ready: By.css('[role="tab"]'),
                     role: 'platform:admin'
                 }),

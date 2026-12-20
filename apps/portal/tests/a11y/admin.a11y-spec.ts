@@ -42,32 +42,32 @@ describe('Admin area (accessibility)', () => {
         });
     });
 
-    it('D3. the departments list has no violations', async () => {
+    it('D3. the teams list has no violations', async () => {
         await scanPage(driver, {
-            label: 'admin departments',
-            path: '/admin/departments',
-            ready: By.css('table[aria-label="Departments"]'),
+            label: 'admin teams',
+            path: '/admin/teams',
+            ready: By.css('table[aria-label="Teams"]'),
             role
         });
     });
 
-    it('D4. the create department page has no violations', async () => {
+    it('D4. the create team page has no violations', async () => {
         await scanPage(driver, {
-            label: 'admin create department',
-            path: '/admin/departments/create',
+            label: 'admin create team',
+            path: '/admin/teams/create',
             ready: By.name('name'),
             role
         });
     });
 
-    it('D5. a department with its members has no violations', async () => {
-        await openPage(driver, { path: '/admin/departments/department-1', ready: By.name('name'), role });
+    it('D5. a team with its members has no violations', async () => {
+        await openPage(driver, { path: '/admin/teams/team-1', ready: By.name('name'), role });
         await openTab(driver, 'Members');
         await pressButton(driver, 'Search');
         await driver.wait(until.elementLocated(By.css('button[aria-label="Add listed@example.com"]')), 20 * 1000);
         await driver.sleep(700);
 
-        await scan(driver, { label: 'admin department, members' });
+        await scan(driver, { label: 'admin team, members' });
     });
 
     it('D6. the tags list has no violations', async () => {

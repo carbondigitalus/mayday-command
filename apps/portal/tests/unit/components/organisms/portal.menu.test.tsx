@@ -190,8 +190,8 @@ describe('items with an except list', () => {
             icon: <i>ticket</i>,
             isVisible: true,
             items: [
-                { except: ['/ticket/department'], href: '/ticket', key: 'all', label: 'All Tickets' },
-                { href: '/ticket/department', key: 'department', label: 'Department Tickets' }
+                { except: ['/ticket/team'], href: '/ticket', key: 'all', label: 'All Tickets' },
+                { href: '/ticket/team', key: 'team', label: 'Team Tickets' }
             ],
             key: 'ticket',
             label: 'Tickets'
@@ -205,8 +205,8 @@ describe('items with an except list', () => {
     it.each([
         ['/ticket', 'All Tickets'],
         ['/ticket/abc-123', 'All Tickets'],
-        ['/ticket/department', 'Department Tickets'],
-        ['/ticket/department/extra', 'Department Tickets']
+        ['/ticket/team', 'Team Tickets'],
+        ['/ticket/team/extra', 'Team Tickets']
     ])('highlights only the item for %s', (pathname, label) => {
         window.history.pushState({}, '', pathname);
         render(<PortalMenu sections={ticketSections} />);
@@ -220,7 +220,7 @@ describe('items with an except list', () => {
     });
 
     it('still opens the group on an address that only the other item matches', () => {
-        expect(getActiveSectionKeys(ticketSections, '/ticket/department')).toEqual(['ticket']);
+        expect(getActiveSectionKeys(ticketSections, '/ticket/team')).toEqual(['ticket']);
     });
 });
 

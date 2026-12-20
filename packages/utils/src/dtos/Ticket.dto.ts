@@ -1,8 +1,8 @@
 // Custom Modules
 import Account from './Account.dto';
-import Department from './Department.dto';
 import Organization from './Organization.dto';
 import Tag from './Tag.dto';
+import Team from './Team.dto';
 import TicketEvent from './TicketEvent.dto';
 import TicketMessage from './TicketMessage.dto';
 import TicketPriority from '../enums/TicketPriority.enum';
@@ -21,7 +21,7 @@ export default class Ticket {
     organization?: Pick<Organization, 'id' | 'isActive' | 'name'>;
     requester?: Pick<Account, 'email' | 'firstName' | 'id' | 'lastName'>;
     createdBy?: Pick<Account, 'firstName' | 'id' | 'lastName'>;
-    assignedDepartment?: Pick<Department, 'code' | 'id' | 'isActive' | 'name'> | null;
+    assignedTeam?: Pick<Team, 'code' | 'id' | 'isActive' | 'name'> | null;
     assignedAccount?: Pick<Account, 'firstName' | 'id' | 'lastName' | 'role'> | null;
     /** Only sent to platform staff. */
     tagList?: Tag[];

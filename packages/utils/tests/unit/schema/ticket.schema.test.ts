@@ -13,7 +13,7 @@ describe('ticketCreateSchema', () => {
         type: TicketType.General
     };
 
-    it('accepts a complete form, trimming the text and allowing no department', () => {
+    it('accepts a complete form, trimming the text and allowing no team', () => {
         expect(ticketCreateSchema.parse(valid)).toEqual({ ...valid, body: 'It stopped.', subject: 'Printer offline' });
     });
 

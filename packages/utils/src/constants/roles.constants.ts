@@ -28,7 +28,7 @@ export const accountRoleDetails: Record<AccountRole, { description: string; labe
         label: 'Organization Member'
     },
     [AccountRole.PlatformAdmin]: {
-        description: 'As an admin, you manage agents, departments and settings.',
+        description: 'As an admin, you manage agents, teams and settings.',
         label: 'Platform Admin'
     },
     [AccountRole.PlatformAgent]: {

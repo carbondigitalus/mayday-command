@@ -14,7 +14,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { Brackets, In, LessThan, Not } from 'typeorm';
 
 // Shared Modules
-import { activeStatusFilter, myDepartmentsFilter } from '@mayday-command/utils/constants/ticket.constants';
+import { activeStatusFilter, myTeamsFilter } from '@mayday-command/utils/constants/ticket.constants';
 import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
 import TicketEventType from '@mayday-command/utils/enums/TicketEventType.enum';
 import TicketPriority from '@mayday-command/utils/enums/TicketPriority.enum';
@@ -24,10 +24,10 @@ import TicketType from '@mayday-command/utils/enums/TicketType.enum';
 // Custom Modules
 import AssetsService from 'src/assets/assets.service';
 import Account from 'src/database/account.entity';
-import Department from 'src/database/department.entity';
 import Membership from 'src/database/membership.entity';
 import Organization from 'src/database/organization.entity';
 import Tag from 'src/database/tag.entity';
+import Team from 'src/database/team.entity';
 import TicketEvent from 'src/database/ticket-event.entity';
 import TicketMessage from 'src/database/ticket-message.entity';
 import Ticket from 'src/database/ticket.entity';
@@ -40,7 +40,7 @@ describe('TicketService', () => {
     let service: TicketService;
     let accountRepository: { find: jest.Mock; findOne: jest.Mock };
     let membershipRepository: { find: jest.Mock; findOne: jest.Mock };
-    let departmentRepository: { exists: jest.Mock; find: jest.Mock; findOne: jest.Mock };
+    let teamRepository: { exists: jest.Mock; find: jest.Mock; findOne: jest.Mock };
     let organizationRepository: { exists: jest.Mock; find: jest.Mock; findOne: jest.Mock };
     let tagRepository: { find: jest.Mock };
     let ticketRepository: {
@@ -73,13 +73,13 @@ describe('TicketService', () => {
     const customer = Object.assign(new Account(), { id: 'cust-1', role: null });
     const otherCustomer = Object.assign(new Account(), { id: 'cust-2', role: null });
     const organizationAdmin = Object.assign(new Account(), { id: 'oadmin-1', role: null });
-    const buildings = Object.assign(new Department(), { code: 'buildings', id: 'dept-1', isActive: true });
+    const buildings = Object.assign(new Team(), { code: 'buildings', id: 'team-1', isActive: true });
 
     /** A fresh copy of ticket 1, requested by `customer` in org-1, with `overrides` applied. */
     const buildTicket = (overrides: Partial<Ticket> = {}) =>
         Object.assign(new Ticket(), {
             assignedAccount: null,
-            assignedDepartment: null,
+            assignedTeam: null,
             id: 'ticket-1',
             number: 1042,
             organization: Object.assign(new Organization(), { id: 'org-1' }),
@@ -146,7 +146,7 @@ describe('TicketService', () => {
             find: jest.fn(({ where }) => Promise.resolve([membershipOf(where.account.id)])),
             findOne: jest.fn(({ where }) => Promise.resolve(membershipOf(where.account.id)))
         };
-        departmentRepository = {
+        teamRepository = {
             exists: jest.fn().mockResolvedValue(true),
             find: jest.fn(),
             findOne: jest.fn().mockResolvedValue(buildings)
@@ -183,10 +183,10 @@ describe('TicketService', () => {
             providers: [
                 TicketService,
                 { provide: getRepositoryToken(Account), useValue: accountRepository },
-                { provide: getRepositoryToken(Department), useValue: departmentRepository },
                 { provide: getRepositoryToken(Membership), useValue: membershipRepository },
                 { provide: getRepositoryToken(Organization), useValue: organizationRepository },
                 { provide: getRepositoryToken(Tag), useValue: tagRepository },
+                { provide: getRepositoryToken(Team), useValue: teamRepository },
                 { provide: getRepositoryToken(Ticket), useValue: ticketRepository },
                 { provide: getRepositoryToken(TicketEvent), useValue: ticketEventRepository },
                 { provide: getRepositoryToken(TicketMessage), useValue: ticketMessageRepository },
@@ -245,19 +245,16 @@ describe('TicketService', () => {
             );
         });
 
-        it('lets a customer pick an active department', async () => {
-            await service.create({ ...data, departmentID: 'dept-1' }, undefined, customer);
+        it('lets a customer pick an active team', async () => {
+            await service.create({ ...data, teamID: 'team-1' }, undefined, customer);
 
-            expect(manager.create).toHaveBeenCalledWith(
-                Ticket,
-                expect.objectContaining({ assignedDepartment: buildings })
-            );
+            expect(manager.create).toHaveBeenCalledWith(Ticket, expect.objectContaining({ assignedTeam: buildings }));
         });
 
-        it('refuses a retired department (400)', async () => {
-            departmentRepository.findOne.mockResolvedValue({ ...buildings, isActive: false });
+        it('refuses a retired team (400)', async () => {
+            teamRepository.findOne.mockResolvedValue({ ...buildings, isActive: false });
 
-            await expect(service.create({ ...data, departmentID: 'dept-1' }, undefined, customer)).rejects.toThrow(
+            await expect(service.create({ ...data, teamID: 'team-1' }, undefined, customer)).rejects.toThrow(
                 BadRequestException
             );
         });
@@ -316,17 +313,17 @@ describe('TicketService', () => {
             ]);
         });
 
-        it("refuses an assignee outside the ticket's department (400)", async () => {
+        it("refuses an assignee outside the ticket's team (400)", async () => {
             accountRepository.findOne.mockResolvedValueOnce(customer).mockResolvedValueOnce(otherAgent);
-            departmentRepository.exists.mockResolvedValue(false);
+            teamRepository.exists.mockResolvedValue(false);
 
             await expect(
                 service.create(
-                    { ...data, assignedAccountID: 'agent-2', departmentID: 'dept-1', requesterID: 'cust-1' },
+                    { ...data, assignedAccountID: 'agent-2', teamID: 'team-1', requesterID: 'cust-1' },
                     undefined,
                     agent
                 )
-            ).rejects.toThrow(new BadRequestException("The assignee must belong to the ticket's department."));
+            ).rejects.toThrow(new BadRequestException("The assignee must belong to the ticket's team."));
         });
 
         it('stores attachments with the attachment rules and links them to the first message', async () => {
@@ -516,39 +513,39 @@ describe('TicketService', () => {
             await expect(service.readAll({ assignee: 'someone' }, agent)).rejects.toThrow(BadRequestException);
         });
 
-        it('filters by one department', async () => {
-            const departmentID = '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f';
+        it('filters by one team', async () => {
+            const teamID = '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f';
 
-            await service.readAll({ departmentID }, agent);
+            await service.readAll({ teamID }, agent);
 
-            expect(listBuilder.andWhere).toHaveBeenCalledWith('assignedDepartment.id = :departmentID', {
-                departmentID
+            expect(listBuilder.andWhere).toHaveBeenCalledWith('assignedTeam.id = :teamID', {
+                teamID
             });
-            expect(departmentRepository.find).not.toHaveBeenCalled();
+            expect(teamRepository.find).not.toHaveBeenCalled();
         });
 
-        it('refuses a department filter that is neither mine nor a department ID (400)', async () => {
-            await expect(service.readAll({ departmentID: 'dept-1' }, agent)).rejects.toThrow(BadRequestException);
+        it('refuses a team filter that is neither mine nor a team ID (400)', async () => {
+            await expect(service.readAll({ teamID: 'team-1' }, agent)).rejects.toThrow(BadRequestException);
         });
 
-        it("filters by all of the account's active departments for mine", async () => {
-            departmentRepository.find.mockResolvedValue([{ id: 'dept-1' }, { id: 'dept-2' }]);
+        it("filters by all of the account's active teams for mine", async () => {
+            teamRepository.find.mockResolvedValue([{ id: 'team-1' }, { id: 'team-2' }]);
 
-            await service.readAll({ departmentID: myDepartmentsFilter }, agent);
+            await service.readAll({ teamID: myTeamsFilter }, agent);
 
-            expect(departmentRepository.find).toHaveBeenCalledWith({
+            expect(teamRepository.find).toHaveBeenCalledWith({
                 select: { id: true },
                 where: { accountList: { id: agent.id }, isActive: true }
             });
-            expect(listBuilder.andWhere).toHaveBeenCalledWith('assignedDepartment.id IN (:...departmentIDList)', {
-                departmentIDList: ['dept-1', 'dept-2']
+            expect(listBuilder.andWhere).toHaveBeenCalledWith('assignedTeam.id IN (:...teamIDList)', {
+                teamIDList: ['team-1', 'team-2']
             });
         });
 
-        it('returns an empty page, without querying tickets, for mine when the account is in no department', async () => {
-            departmentRepository.find.mockResolvedValue([]);
+        it('returns an empty page, without querying tickets, for mine when the account is in no team', async () => {
+            teamRepository.find.mockResolvedValue([]);
 
-            await expect(service.readAll({ departmentID: myDepartmentsFilter, page: '2' }, agent)).resolves.toEqual({
+            await expect(service.readAll({ teamID: myTeamsFilter, page: '2' }, agent)).resolves.toEqual({
                 data: [],
                 limit: 25,
                 page: 2,
@@ -598,16 +595,16 @@ describe('TicketService', () => {
             expect(ticket.tagList).toEqual([{ id: 'tag-1' }]);
         });
 
-        it('names the people and departments in account and department events, with one query each', async () => {
+        it('names the people and teams in account and team events, with one query each', async () => {
             ticketEventRepository.find.mockResolvedValue([
                 { fromValue: null, toValue: 'agent-1', type: TicketEventType.AccountChanged },
                 { fromValue: 'agent-1', toValue: 'gone', type: TicketEventType.AccountChanged },
-                { fromValue: null, toValue: 'dept-1', type: TicketEventType.DepartmentChanged },
-                { fromValue: 'dept-1', toValue: null, type: TicketEventType.DepartmentArchived },
+                { fromValue: null, toValue: 'team-1', type: TicketEventType.TeamChanged },
+                { fromValue: 'team-1', toValue: null, type: TicketEventType.TeamArchived },
                 { fromValue: 'open', toValue: 'closed', type: TicketEventType.StatusChanged }
             ]);
             accountRepository.find.mockResolvedValue([{ firstName: 'Ada', id: 'agent-1', lastName: 'Agent' }]);
-            departmentRepository.find.mockResolvedValue([{ id: 'dept-1', name: 'Buildings' }]);
+            teamRepository.find.mockResolvedValue([{ id: 'team-1', name: 'Buildings' }]);
 
             const ticket = await service.readOne('ticket-1', agent);
 
@@ -622,9 +619,9 @@ describe('TicketService', () => {
             expect(accountRepository.find).toHaveBeenCalledWith(
                 expect.objectContaining({ where: { id: In(['agent-1', 'gone']) } })
             );
-            expect(departmentRepository.find).toHaveBeenCalledTimes(1);
-            expect(departmentRepository.find).toHaveBeenCalledWith(
-                expect.objectContaining({ where: { id: In(['dept-1']) } })
+            expect(teamRepository.find).toHaveBeenCalledTimes(1);
+            expect(teamRepository.find).toHaveBeenCalledWith(
+                expect.objectContaining({ where: { id: In(['team-1']) } })
             );
         });
 
@@ -632,7 +629,7 @@ describe('TicketService', () => {
             await service.readOne('ticket-1', agent);
 
             expect(accountRepository.find).not.toHaveBeenCalled();
-            expect(departmentRepository.find).not.toHaveBeenCalled();
+            expect(teamRepository.find).not.toHaveBeenCalled();
         });
 
         it("answers another member's ticket with the same 404 as a missing one", async () => {
@@ -872,7 +869,7 @@ describe('TicketService', () => {
                 'ticket-1',
                 {
                     assignedAccountID: 'agent-1',
-                    departmentID: 'dept-1',
+                    teamID: 'team-1',
                     priority: TicketPriority.High,
                     tagIDList: ['tag-1'],
                     type: TicketType.Bug
@@ -881,7 +878,7 @@ describe('TicketService', () => {
             );
 
             expect(manager.update).toHaveBeenCalledWith(Ticket, 'ticket-1', { priority: TicketPriority.High });
-            expect(departmentRepository.findOne).not.toHaveBeenCalled();
+            expect(teamRepository.findOne).not.toHaveBeenCalled();
             expect(tagRepository.find).not.toHaveBeenCalled();
         });
 
@@ -1079,10 +1076,10 @@ describe('TicketService', () => {
             });
         });
 
-        it("refuses staff assigning an agent outside the ticket's department (400)", async () => {
-            ticketRepository.findOne.mockResolvedValueOnce(buildTicket({ assignedDepartment: buildings }));
+        it("refuses staff assigning an agent outside the ticket's team (400)", async () => {
+            ticketRepository.findOne.mockResolvedValueOnce(buildTicket({ assignedTeam: buildings }));
             accountRepository.findOne.mockResolvedValue(otherAgent);
-            departmentRepository.exists.mockResolvedValue(false);
+            teamRepository.exists.mockResolvedValue(false);
 
             await expect(service.update('ticket-1', { assignedAccountID: 'agent-2' }, agent)).rejects.toThrow(
                 BadRequestException
@@ -1122,11 +1119,11 @@ describe('TicketService', () => {
         });
 
         describe('reopening a closed ticket whose assignment is no longer valid', () => {
-            it('clears a retired department and its agent, logging the archive', async () => {
+            it('clears a retired team and its agent, logging the archive', async () => {
                 ticketRepository.findOne.mockResolvedValueOnce(
                     buildTicket({
                         assignedAccount: otherAgent,
-                        assignedDepartment: { ...buildings, isActive: false },
+                        assignedTeam: { ...buildings, isActive: false },
                         status: TicketStatus.Closed
                     })
                 );
@@ -1136,24 +1133,24 @@ describe('TicketService', () => {
                 expect(manager.update).toHaveBeenCalledWith(
                     Ticket,
                     'ticket-1',
-                    expect.objectContaining({ assignedAccount: null, assignedDepartment: null })
+                    expect.objectContaining({ assignedAccount: null, assignedTeam: null })
                 );
                 expect(insertedEventTypes()).toEqual([
                     TicketEventType.StatusChanged,
-                    TicketEventType.DepartmentArchived,
+                    TicketEventType.TeamArchived,
                     TicketEventType.AccountChanged
                 ]);
             });
 
-            it('clears only the agent when they have left the department', async () => {
+            it('clears only the agent when they have left the team', async () => {
                 ticketRepository.findOne.mockResolvedValueOnce(
                     buildTicket({
                         assignedAccount: otherAgent,
-                        assignedDepartment: buildings,
+                        assignedTeam: buildings,
                         status: TicketStatus.Closed
                     })
                 );
-                departmentRepository.exists.mockResolvedValue(false);
+                teamRepository.exists.mockResolvedValue(false);
 
                 await service.update('ticket-1', { status: TicketStatus.Open }, agent);
 
@@ -1164,7 +1161,7 @@ describe('TicketService', () => {
                 ticketRepository.findOne.mockResolvedValueOnce(
                     buildTicket({
                         assignedAccount: otherAgent,
-                        assignedDepartment: buildings,
+                        assignedTeam: buildings,
                         status: TicketStatus.Closed
                     })
                 );
@@ -1176,12 +1173,12 @@ describe('TicketService', () => {
 
             it('does not check the assignment when moving between active statuses', async () => {
                 ticketRepository.findOne.mockResolvedValueOnce(
-                    buildTicket({ assignedAccount: otherAgent, assignedDepartment: buildings })
+                    buildTicket({ assignedAccount: otherAgent, assignedTeam: buildings })
                 );
 
                 await service.update('ticket-1', { status: TicketStatus.Testing }, agent);
 
-                expect(departmentRepository.exists).not.toHaveBeenCalled();
+                expect(teamRepository.exists).not.toHaveBeenCalled();
             });
         });
     });
