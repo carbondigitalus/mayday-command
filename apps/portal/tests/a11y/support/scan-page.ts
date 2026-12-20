@@ -33,6 +33,9 @@ export interface ScanPageOptions {
     account?: AccountOptions;
     /** Names the page and its state in a failure. */
     label: string;
+    /** Where the portal is, `appURL` if none is named. The first-run setup register form is on the fresh-install
+     * portal, since the shared one has seen an admin. */
+    origin?: string;
     /** The route, such as `/login`. */
     path: string;
     /** The role the stub gives the signed-in account. None leaves the account without one. */
@@ -63,11 +66,11 @@ export async function setRole(role?: string): Promise<void> {
  * page has drawn what `ready` names. */
 export async function openPage(
     driver: WebDriver,
-    { account, path, ready, role }: Omit<ScanPageOptions, 'label'>
+    { account, origin = appURL, path, ready, role }: Omit<ScanPageOptions, 'label'>
 ): Promise<void> {
     await setRole(role);
     await setAccount(account);
-    await driver.get(`${appURL}${path}`);
+    await driver.get(`${origin}${path}`);
     await driver.wait(async () => (await driver.findElements(By.id('ssr-splash'))).length === 0, waitMS);
 
     if (ready) {

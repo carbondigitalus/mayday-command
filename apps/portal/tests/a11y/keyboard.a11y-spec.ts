@@ -11,14 +11,13 @@ import { By, Key, until, WebDriver } from 'selenium-webdriver';
 import { describeFocused, pressKey, startBrowser, walkTabOrder } from '@mayday-command/a11y-testing';
 
 // Custom Modules
-import { stubAPIURL } from './support/constants';
+import { freshAppURL, stubAPIURL } from './support/constants';
 import { openPage } from './support/scan-page';
 import {
     pressButton,
     openTab,
     resetTickets,
     seedTicket,
-    setAdminExists,
     setDelay,
     type,
     validPassword,
@@ -75,10 +74,6 @@ describe('Keyboard and focus (accessibility)', () => {
     afterAll(async () => {
         await resetTickets();
         await driver.quit();
-    });
-
-    afterEach(async () => {
-        await setAdminExists(true);
     });
 
     it('K1. the first Tab stop on every layout is a skip link that moves focus to the main content', async () => {
@@ -286,10 +281,7 @@ describe('Keyboard and focus (accessibility)', () => {
             button: 'Submit',
             fields: ['firstName', 'lastName', 'email', 'password', 'passwordConfirm'],
             label: 'the setup register form',
-            open: async () => {
-                await setAdminExists(false);
-                await openPage(driver, { path: '/setup/register', ready: By.name('firstName') });
-            }
+            open: () => openPage(driver, { origin: freshAppURL, path: '/setup/register', ready: By.name('firstName') })
         },
         {
             button: 'Verify',
