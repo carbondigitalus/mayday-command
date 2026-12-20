@@ -107,7 +107,7 @@ const ticket = {
     requester: { email: 'jane@example.com', firstName: 'Jane', id: 'b', lastName: 'Customer' },
     status: TicketStatus.Open,
     subject: 'Printer offline',
-    tagList: [{ id: 't', label: 'Needs parts' }],
+    ticketTagList: [{ id: 't', label: 'Needs parts' }],
     type: TicketType.Incident,
     updatedOn: new Date('2026-12-01T12:00:00Z')
 };

@@ -10,8 +10,8 @@ import {
     openMenu,
     openTab,
     pressButton,
-    seedTag,
     seedTicket,
+    seedTicketTag,
     setDelay,
     type,
     waitForText
@@ -96,12 +96,16 @@ describe('Menus and transient states (accessibility)', () => {
     });
 
     it('E8. the alerts after saving have no violations', async () => {
-        const tagID = await seedTag('Alert tag', 'alert-tag');
+        const ticketTagID = await seedTicketTag('Alert ticket tag', 'alert-tag');
 
-        await openPage(driver, { path: `/admin/tags/${tagID}`, ready: By.name('label'), role: 'platform:admin' });
+        await openPage(driver, {
+            path: `/admin/ticket-tags/${ticketTagID}`,
+            ready: By.name('label'),
+            role: 'platform:admin'
+        });
         await type(driver, 'label', ' edited');
         await pressButton(driver, 'Save Changes');
-        await waitForText(driver, 'Tag saved.');
+        await waitForText(driver, 'Ticket Tag saved.');
         await driver.sleep(700);
         await scan(driver, { label: 'success alert' });
 

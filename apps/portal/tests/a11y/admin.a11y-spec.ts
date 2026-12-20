@@ -6,16 +6,16 @@ import { scan, startBrowser } from '@mayday-command/a11y-testing';
 
 // Custom Modules
 import { openPage, scanPage } from './support/scan-page';
-import { makeListedAccountStaff, openTab, pressButton, seedTag } from './support/page-helpers';
+import { makeListedAccountStaff, openTab, pressButton, seedTicketTag } from './support/page-helpers';
 
 describe('Admin area (accessibility)', () => {
     let driver: WebDriver;
-    let tagID: string;
+    let ticketTagID: string;
 
     const role = 'platform:admin';
 
     beforeAll(async () => {
-        tagID = await seedTag();
+        ticketTagID = await seedTicketTag();
         await makeListedAccountStaff();
         driver = await startBrowser();
     });
@@ -70,25 +70,30 @@ describe('Admin area (accessibility)', () => {
         await scan(driver, { label: 'admin team, members' });
     });
 
-    it('D6. the tags list has no violations', async () => {
+    it('D6. the ticket tags list has no violations', async () => {
         await scanPage(driver, {
-            label: 'admin tags',
-            path: '/admin/tags',
+            label: 'admin ticket tags',
+            path: '/admin/ticket-tags',
             ready: By.xpath('//*[contains(., "Needs parts")]'),
             role
         });
     });
 
-    it('D7. the create tag page has no violations', async () => {
+    it('D7. the create ticket tag page has no violations', async () => {
         await scanPage(driver, {
-            label: 'admin create tag',
-            path: '/admin/tags/create',
+            label: 'admin create ticket tag',
+            path: '/admin/ticket-tags/create',
             ready: By.name('label'),
             role
         });
     });
 
-    it('D8. a tag has no violations', async () => {
-        await scanPage(driver, { label: 'admin tag', path: `/admin/tags/${tagID}`, ready: By.name('label'), role });
+    it('D8. a ticket tag has no violations', async () => {
+        await scanPage(driver, {
+            label: 'admin ticket tag',
+            path: `/admin/ticket-tags/${ticketTagID}`,
+            ready: By.name('label'),
+            role
+        });
     });
 });

@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import * as React from 'react';
 
 // Custom Modules
-import AdminTagPage from '../../../../../src/pages/admin/tags/[id]';
+import AdminTicketTagPage from '../../../../../src/pages/admin/ticket-tags/[id]';
 
 /** Stands in for `axios`, which the page calls as a function with a config object. */
 const mockAxios = jest.fn();
@@ -27,38 +27,38 @@ jest.mock('../../../../../src/components/templates', () => ({
     AdminTemplate: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>
 }));
 
-jest.mock('../../../../../src/components/molecules/forms/tag/details.molecule', () => ({
+jest.mock('../../../../../src/components/molecules/forms/ticket-tag/details.molecule', () => ({
     __esModule: true,
-    default: ({ onSaved }: { onSaved: (tag: { label: string }) => void }) => (
+    default: ({ onSaved }: { onSaved: (ticketTag: { label: string }) => void }) => (
         <button onClick={() => onSaved({ label: 'Parts' })}>save</button>
     )
 }));
 
-const answer = { data: { data: { id: 'tag-1', label: 'Needs parts', slug: 'needs-parts' } } };
+const answer = { data: { data: { id: 'ticket-tag-1', label: 'Needs parts', slug: 'needs-parts' } } };
 
-/** Renders the page for tag-1 and lets its load finish. */
+/** Renders the page for ticket-tag-1 and lets its load finish. */
 async function renderPage() {
-    mockQuery = { id: 'tag-1' };
+    mockQuery = { id: 'ticket-tag-1' };
 
     await act(async () => {
-        render(<AdminTagPage />);
+        render(<AdminTicketTagPage />);
     });
 }
 
-describe('AdminTagPage', () => {
+describe('AdminTicketTagPage', () => {
     beforeEach(() => {
         mockAxios.mockReset();
         mockQuery = {};
     });
 
-    it('loads the tag, and shows its new label once saved', async () => {
+    it('loads the ticket tag, and shows its new label once saved', async () => {
         mockAxios.mockResolvedValueOnce(answer);
 
         await renderPage();
 
         expect(mockAxios).toHaveBeenCalledWith({
             method: 'get',
-            url: `${process.env.NEXT_PUBLIC_API_URL}/tag/tag-1`,
+            url: `${process.env.NEXT_PUBLIC_API_URL}/ticket-tag/ticket-tag-1`,
             withCredentials: true
         });
         expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Needs parts');
@@ -70,14 +70,14 @@ describe('AdminTagPage', () => {
 
     it('waits for the ID, then loads once Next fills it in', async () => {
         mockAxios.mockResolvedValueOnce(answer);
-        const { rerender } = render(<AdminTagPage />);
+        const { rerender } = render(<AdminTicketTagPage />);
 
         expect(mockAxios).not.toHaveBeenCalled();
-        expect(screen.getByText('Loading tag...')).toBeTruthy();
+        expect(screen.getByText('Loading ticket tag...')).toBeTruthy();
 
-        mockQuery = { id: 'tag-1' };
+        mockQuery = { id: 'ticket-tag-1' };
         await act(async () => {
-            rerender(<AdminTagPage />);
+            rerender(<AdminTicketTagPage />);
         });
 
         expect(mockAxios).toHaveBeenCalledTimes(1);
@@ -86,12 +86,12 @@ describe('AdminTagPage', () => {
 
     it('shows an error when the load fails', async () => {
         const log = jest.spyOn(console, 'log').mockImplementation(() => undefined);
-        mockAxios.mockRejectedValueOnce({ response: { data: { message: 'Tag not found.' } } });
+        mockAxios.mockRejectedValueOnce({ response: { data: { message: 'Ticket tag not found.' } } });
 
         await renderPage();
 
-        expect(screen.getByText('Tag not found.')).toBeTruthy();
-        expect(screen.queryByText('Loading tag...')).toBeNull();
+        expect(screen.getByText('Ticket tag not found.')).toBeTruthy();
+        expect(screen.queryByText('Loading ticket tag...')).toBeNull();
         log.mockRestore();
     });
 });

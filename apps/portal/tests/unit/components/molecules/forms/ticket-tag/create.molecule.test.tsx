@@ -4,7 +4,7 @@ import Router from 'next/router';
 import * as React from 'react';
 
 // Custom Modules
-import TagCreateForm from '@/components/molecules/forms/tag/create.molecule';
+import TicketTagCreateForm from '@/components/molecules/forms/ticket-tag/create.molecule';
 
 /** Stands in for `axios`, which the form calls as a function with a config object. */
 const mockAxios = jest.fn();
@@ -29,11 +29,11 @@ function type(label: RegExp, value: string) {
 
 async function submit() {
     await act(async () => {
-        fireEvent.submit(screen.getByRole('form', { name: 'Create tag' }));
+        fireEvent.submit(screen.getByRole('form', { name: 'Create ticket tag' }));
     });
 }
 
-describe('TagCreateForm', () => {
+describe('TicketTagCreateForm', () => {
     let log: jest.SpyInstance;
 
     beforeEach(() => {
@@ -47,7 +47,7 @@ describe('TagCreateForm', () => {
     });
 
     it('fills the slug in from the label until the slug is typed in', () => {
-        render(<TagCreateForm />);
+        render(<TicketTagCreateForm />);
 
         type(/Label/, 'Needs parts');
         expect(field(/Slug/).value).toBe('needs-parts');
@@ -57,8 +57,8 @@ describe('TagCreateForm', () => {
         expect(field(/Slug/).value).toBe('parts');
     });
 
-    it('creates the tag and returns to the list', async () => {
-        render(<TagCreateForm />);
+    it('creates the ticket tag and returns to the list', async () => {
+        render(<TicketTagCreateForm />);
         type(/Label/, 'Needs parts');
 
         await submit();
@@ -66,14 +66,14 @@ describe('TagCreateForm', () => {
         expect(mockAxios).toHaveBeenCalledWith({
             data: { label: 'Needs parts', slug: 'needs-parts' },
             method: 'post',
-            url: `${process.env.NEXT_PUBLIC_API_URL}/tag`,
+            url: `${process.env.NEXT_PUBLIC_API_URL}/ticket-tag`,
             withCredentials: true
         });
-        expect(Router.push).toHaveBeenCalledWith('/admin/tags');
+        expect(Router.push).toHaveBeenCalledWith('/admin/ticket-tags');
     });
 
     it('asks for both fields and sends nothing when they are blank', async () => {
-        render(<TagCreateForm />);
+        render(<TicketTagCreateForm />);
 
         await submit();
 
@@ -88,7 +88,7 @@ describe('TagCreateForm', () => {
 
     it('reports a taken slug on the field, keeping the message until the slug changes', async () => {
         mockAxios.mockRejectedValueOnce({ response: { status: 409 } });
-        render(<TagCreateForm />);
+        render(<TicketTagCreateForm />);
         type(/Label/, 'Urgent');
         type(/Slug/, 'rush');
 
@@ -105,7 +105,7 @@ describe('TagCreateForm', () => {
 
     it("shows the API's message for any other failure", async () => {
         mockAxios.mockRejectedValueOnce({ response: { data: { message: ['slug is not valid.'] }, status: 400 } });
-        render(<TagCreateForm />);
+        render(<TicketTagCreateForm />);
         type(/Label/, 'Urgent');
 
         await submit();

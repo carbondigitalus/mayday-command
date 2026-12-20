@@ -35,10 +35,10 @@ describe('AdminMenu', () => {
         expect(screen.getByRole('link', { name: 'Teams' }).getAttribute('href')).toBe('/admin/teams');
     });
 
-    it('lists Tags under Tickets', () => {
+    it('lists Ticket Tags under Tickets', () => {
         render(<AdminMenu />);
 
         expect(screen.getByText('Tickets')).toBeTruthy();
-        expect(screen.getByRole('link', { name: 'Tags' }).getAttribute('href')).toBe('/admin/tags');
+        expect(screen.getByRole('link', { name: 'Ticket Tags' }).getAttribute('href')).toBe('/admin/ticket-tags');
     });
 });

@@ -93,7 +93,7 @@ const ticket = {
     requester: { email: 'jane@example.com', firstName: 'Jane', id: 'b', lastName: 'Customer' },
     status: TicketStatus.Open,
     subject: 'Printer offline',
-    tagList: [{ id: 'tag-1', label: 'Needs parts' }],
+    ticketTagList: [{ id: 'ticket-tag-1', label: 'Needs parts' }],
     type: TicketType.General,
     updatedOn: new Date('2026-12-01T12:00:00Z')
 };
@@ -134,12 +134,12 @@ describe('TicketDetailsForm', () => {
                 return Promise.resolve({ data: { data: { ...ticket, priority: TicketPriority.Urgent } } });
             }
 
-            if (url.endsWith('/tag')) {
+            if (url.endsWith('/ticket-tag')) {
                 return Promise.resolve({
                     data: {
                         data: [
-                            { id: 'tag-1', label: 'Needs parts' },
-                            { id: 'tag-2', label: 'Other' }
+                            { id: 'ticket-tag-1', label: 'Needs parts' },
+                            { id: 'ticket-tag-2', label: 'Other' }
                         ]
                     }
                 });
@@ -173,7 +173,7 @@ describe('TicketDetailsForm', () => {
             expect(within(panel).getByText('Nobody')).toBeTruthy();
             expect(within(panel).getByText('None')).toBeTruthy();
             expect(screen.queryByLabelText('Status')).toBeNull();
-            expect(screen.queryByLabelText('Tags')).toBeNull();
+            expect(screen.queryByLabelText('Ticket Tags')).toBeNull();
             expect(mockAxios).not.toHaveBeenCalled();
         });
 
@@ -233,13 +233,13 @@ describe('TicketDetailsForm', () => {
     });
 
     describe('as staff', () => {
-        it('loads teams, tags and assignees, and offers active teams only', async () => {
+        it('loads teams, ticket tags and assignees, and offers active teams only', async () => {
             renderPanel(agent, { assignedTeam: { id: 'team-1', name: 'IT' } });
 
             await waitFor(() => expect(screen.getByRole('option', { name: 'team-1' })).toBeTruthy());
             expect(screen.queryByRole('option', { name: 'team-2' })).toBeNull();
             await waitFor(() => expect(screen.getByRole('option', { name: 'staff-2' })).toBeTruthy());
-            expect(screen.getByRole('option', { name: 'tag-2' })).toBeTruthy();
+            expect(screen.getByRole('option', { name: 'ticket-tag-2' })).toBeTruthy();
         });
 
         it.each([
@@ -292,27 +292,27 @@ describe('TicketDetailsForm', () => {
             expect(mockAxios).not.toHaveBeenCalled();
         });
 
-        it('saves the whole set of tags, or none for select-all', async () => {
+        it('saves the whole set of ticket tags, or none for select-all', async () => {
             renderPanel(agent);
-            await waitFor(() => expect(screen.getByRole('option', { name: 'tag-2' })).toBeTruthy());
+            await waitFor(() => expect(screen.getByRole('option', { name: 'ticket-tag-2' })).toBeTruthy());
 
-            const tags = screen.getByLabelText('Tags') as HTMLSelectElement;
+            const ticketTags = screen.getByLabelText('Ticket Tags') as HTMLSelectElement;
 
-            Array.from(tags.options).forEach((option) => {
-                option.selected = ['tag-1', 'tag-2'].includes(option.value);
+            Array.from(ticketTags.options).forEach((option) => {
+                option.selected = ['ticket-tag-1', 'ticket-tag-2'].includes(option.value);
             });
-            fireEvent.change(tags);
+            fireEvent.change(ticketTags);
 
-            expect((await lastPatch()).data).toEqual({ tagIDList: ['tag-1', 'tag-2'] });
+            expect((await lastPatch()).data).toEqual({ ticketTagIDList: ['ticket-tag-1', 'ticket-tag-2'] });
 
             mockAxios.mockClear();
-            Array.from(tags.options).forEach((option) => {
+            Array.from(ticketTags.options).forEach((option) => {
                 option.selected = option.value === 'every';
             });
-            fireEvent.change(tags);
+            fireEvent.change(ticketTags);
 
             await waitFor(() =>
-                expect(mockAxios).toHaveBeenCalledWith(expect.objectContaining({ data: { tagIDList: [] } }))
+                expect(mockAxios).toHaveBeenCalledWith(expect.objectContaining({ data: { ticketTagIDList: [] } }))
             );
         });
 

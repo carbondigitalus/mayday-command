@@ -47,6 +47,6 @@ export const staffRoutes: Route[] = [
     { path: '/admin/teams', ready: heading, role: 'platform:admin' },
     { path: '/admin/teams/create', ready: By.name('name'), role: 'platform:admin' },
     { path: '/admin/teams/team-1', ready: By.name('name'), role: 'platform:admin' },
-    { path: '/admin/tags', ready: heading, role: 'platform:admin' },
-    { path: '/admin/tags/create', ready: By.name('label'), role: 'platform:admin' }
+    { path: '/admin/ticket-tags', ready: heading, role: 'platform:admin' },
+    { path: '/admin/ticket-tags/create', ready: By.name('label'), role: 'platform:admin' }
 ];

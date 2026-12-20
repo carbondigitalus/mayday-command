@@ -4,7 +4,7 @@ import Router from 'next/router';
 import * as React from 'react';
 
 // Custom Modules
-import TagDetailsForm from '@/components/molecules/forms/tag/details.molecule';
+import TicketTagDetailsForm from '@/components/molecules/forms/ticket-tag/details.molecule';
 
 /** Stands in for `axios`, which the form calls as a function with a config object. */
 const mockAxios = jest.fn();
@@ -25,8 +25,8 @@ jest.mock('@heroui/ripple', () => ({
     useRipple: () => ({ onClear: jest.fn(), onPress: jest.fn(), ripples: [] })
 }));
 
-const tag = { id: 'tag-1', label: 'Needs parts', slug: 'needs-parts', ticketCount: 4 };
-const tagURL = `${process.env.NEXT_PUBLIC_API_URL}/tag/tag-1`;
+const ticketTag = { id: 'ticket-tag-1', label: 'Needs parts', slug: 'needs-parts', ticketCount: 4 };
+const ticketTagURL = `${process.env.NEXT_PUBLIC_API_URL}/ticket-tag/ticket-tag-1`;
 const onSaved = jest.fn();
 
 function field(label: RegExp) {
@@ -39,7 +39,7 @@ function type(label: RegExp, value: string) {
 
 async function submit() {
     await act(async () => {
-        fireEvent.submit(screen.getByRole('form', { name: 'Edit tag' }));
+        fireEvent.submit(screen.getByRole('form', { name: 'Edit ticket tag' }));
     });
 }
 
@@ -49,12 +49,12 @@ async function click(name: string) {
     });
 }
 
-describe('TagDetailsForm', () => {
+describe('TicketTagDetailsForm', () => {
     let log: jest.SpyInstance;
 
     beforeEach(() => {
         jest.clearAllMocks();
-        mockAxios.mockResolvedValue({ data: { data: tag } });
+        mockAxios.mockResolvedValue({ data: { data: ticketTag } });
         log = jest.spyOn(console, 'log').mockImplementation(() => undefined);
     });
 
@@ -63,7 +63,7 @@ describe('TagDetailsForm', () => {
     });
 
     it('saves both fields, leaving the slug alone when only the label changes', async () => {
-        render(<TagDetailsForm onSaved={onSaved} tag={tag} />);
+        render(<TicketTagDetailsForm onSaved={onSaved} ticketTag={ticketTag} />);
         type(/Label/, ' Waiting on parts ');
         expect(field(/Slug/).value).toBe('needs-parts');
 
@@ -72,11 +72,11 @@ describe('TagDetailsForm', () => {
         expect(mockAxios).toHaveBeenCalledWith({
             data: { label: 'Waiting on parts', slug: 'needs-parts' },
             method: 'patch',
-            url: tagURL,
+            url: ticketTagURL,
             withCredentials: true
         });
-        expect(onSaved).toHaveBeenCalledWith(tag);
-        expect(screen.getByRole('status').textContent).toBe('Tag saved.');
+        expect(onSaved).toHaveBeenCalledWith(ticketTag);
+        expect(screen.getByRole('status').textContent).toBe('Ticket Tag saved.');
 
         type(/Slug/, 'parts');
 
@@ -84,7 +84,7 @@ describe('TagDetailsForm', () => {
     });
 
     it('sends nothing while a field is blank', async () => {
-        render(<TagDetailsForm onSaved={onSaved} tag={{ id: 'tag-1' }} />);
+        render(<TicketTagDetailsForm onSaved={onSaved} ticketTag={{ id: 'ticket-tag-1' }} />);
 
         await submit();
 
@@ -95,10 +95,10 @@ describe('TagDetailsForm', () => {
 
     it.each([
         [{ status: 409 }, 'That slug is already in use.'],
-        [{ data: { message: 'Tag not found.' }, status: 404 }, 'Tag not found.']
+        [{ data: { message: 'Ticket tag not found.' }, status: 404 }, 'Ticket tag not found.']
     ])('shows why a save failed', async (response, message) => {
         mockAxios.mockRejectedValueOnce({ response });
-        render(<TagDetailsForm onSaved={onSaved} tag={tag} />);
+        render(<TicketTagDetailsForm onSaved={onSaved} ticketTag={ticketTag} />);
 
         await submit();
 
@@ -110,37 +110,37 @@ describe('TagDetailsForm', () => {
         [4, '4 tickets'],
         [1, '1 ticket'],
         [undefined, '0 tickets']
-    ])('says how many tickets lose the tag before deleting (%s)', async (ticketCount, text) => {
-        render(<TagDetailsForm onSaved={onSaved} tag={{ ...tag, ticketCount }} />);
+    ])('says how many tickets lose the ticket tag before deleting (%s)', async (ticketCount, text) => {
+        render(<TicketTagDetailsForm onSaved={onSaved} ticketTag={{ ...ticketTag, ticketCount }} />);
 
-        await click('Delete Tag');
+        await click('Delete Ticket Tag');
 
-        expect(screen.getByText(`This removes the tag from ${text} and can't be undone.`)).toBeTruthy();
+        expect(screen.getByText(`This removes the ticket tag from ${text} and can't be undone.`)).toBeTruthy();
         expect(mockAxios).not.toHaveBeenCalled();
     });
 
     it('deletes only after confirming, then returns to the list', async () => {
-        render(<TagDetailsForm onSaved={onSaved} tag={tag} />);
-        await click('Delete Tag');
+        render(<TicketTagDetailsForm onSaved={onSaved} ticketTag={ticketTag} />);
+        await click('Delete Ticket Tag');
         await click('Cancel');
         expect(mockAxios).not.toHaveBeenCalled();
 
-        await click('Delete Tag');
+        await click('Delete Ticket Tag');
         await click('Yes, Delete');
 
-        expect(mockAxios).toHaveBeenCalledWith({ method: 'delete', url: tagURL, withCredentials: true });
-        expect(Router.push).toHaveBeenCalledWith('/admin/tags');
+        expect(mockAxios).toHaveBeenCalledWith({ method: 'delete', url: ticketTagURL, withCredentials: true });
+        expect(Router.push).toHaveBeenCalledWith('/admin/ticket-tags');
     });
 
     it('stays on the page when the delete fails', async () => {
-        mockAxios.mockRejectedValueOnce({ response: { data: { message: 'Tag not found.' } } });
-        render(<TagDetailsForm onSaved={onSaved} tag={tag} />);
-        await click('Delete Tag');
+        mockAxios.mockRejectedValueOnce({ response: { data: { message: 'Ticket tag not found.' } } });
+        render(<TicketTagDetailsForm onSaved={onSaved} ticketTag={ticketTag} />);
+        await click('Delete Ticket Tag');
 
         await click('Yes, Delete');
 
-        expect(screen.getByText('Tag not found.')).toBeTruthy();
-        expect(screen.getByRole('button', { name: 'Delete Tag' })).toBeTruthy();
+        expect(screen.getByText('Ticket tag not found.')).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Delete Ticket Tag' })).toBeTruthy();
         expect(Router.push).not.toHaveBeenCalled();
     });
 });
