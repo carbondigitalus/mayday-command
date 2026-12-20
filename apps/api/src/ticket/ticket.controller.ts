@@ -130,7 +130,7 @@ export default class TicketController {
     }
 
     /** `GET /ticket/:ticketID`: one ticket with its messages and events. Any role that can see the ticket; customers
-     * don't see internal notes or tags. */
+     * don't see internal notes or ticket tags. */
     @ApiCookieAuth()
     @UseGuards(JWTAccessTokenGuard, RolesGuard)
     @RequiresRole(Object.values(AccountRole))
@@ -139,7 +139,7 @@ export default class TicketController {
         return this.ticketService.readOne(ticketID, account);
     }
 
-    /** `PATCH /ticket/:ticketID`: changes the status, priority, type, team, assignee or tags. Staff change
+    /** `PATCH /ticket/:ticketID`: changes the status, priority, type, team, assignee or ticket tags. Staff change
      * anything; customers can only close or reopen. Any role that can see the ticket. */
     @ApiCookieAuth()
     @UseGuards(JWTAccessTokenGuard, RolesGuard)

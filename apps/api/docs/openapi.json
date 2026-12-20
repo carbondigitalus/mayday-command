@@ -1920,10 +1920,10 @@
                         }
                     },
                     {
-                        "name": "tagID",
+                        "name": "ticketTagID",
                         "required": false,
                         "in": "query",
-                        "description": "Staff only: tickets with this tag. Ignored for customers, who never see tags.",
+                        "description": "Staff only: tickets with this ticket tag. Ignored for customers, who never see ticket tags.",
                         "schema": {
                             "format": "uuid",
                             "type": "string"
@@ -2003,7 +2003,7 @@
         },
         "/ticket/{ticketID}": {
             "get": {
-                "description": "`GET /ticket/:ticketID`: one ticket with its messages and events. Any role that can see the ticket; customers\ndon't see internal notes or tags.",
+                "description": "`GET /ticket/:ticketID`: one ticket with its messages and events. Any role that can see the ticket; customers\ndon't see internal notes or ticket tags.",
                 "operationId": "TicketController_ticketReadOne",
                 "parameters": [
                     {
@@ -2046,7 +2046,7 @@
                 ]
             },
             "patch": {
-                "description": "`PATCH /ticket/:ticketID`: changes the status, priority, type, team, assignee or tags. Staff change\nanything; customers can only close or reopen. Any role that can see the ticket.",
+                "description": "`PATCH /ticket/:ticketID`: changes the status, priority, type, team, assignee or ticket tags. Staff change\nanything; customers can only close or reopen. Any role that can see the ticket.",
                 "operationId": "TicketController_ticketUpdateOne",
                 "parameters": [
                     {
@@ -3314,17 +3314,17 @@
                 ]
             }
         },
-        "/tag": {
+        "/ticket-tag": {
             "post": {
-                "description": "`POST /tag`: creates a tag. Platform admin or agent.",
-                "operationId": "TagController_tagCreateOne",
+                "description": "`POST /ticket-tag`: creates a ticket tag. Platform admin or agent.",
+                "operationId": "TicketTagController_ticketTagCreateOne",
                 "parameters": [],
                 "requestBody": {
                     "required": true,
                     "content": {
                         "application/json": {
                             "schema": {
-                                "$ref": "#/components/schemas/TagCreateDTO"
+                                "$ref": "#/components/schemas/TicketTagCreateDTO"
                             }
                         }
                     }
@@ -3337,7 +3337,7 @@
                                 "schema": {
                                     "properties": {
                                         "data": {
-                                            "$ref": "#/components/schemas/Tag"
+                                            "$ref": "#/components/schemas/TicketTag"
                                         }
                                     },
                                     "required": [
@@ -3356,12 +3356,12 @@
                 ],
                 "summary": "",
                 "tags": [
-                    "Tag"
+                    "TicketTag"
                 ]
             },
             "get": {
-                "description": "`GET /tag`: every tag, ordered by label, each with its `ticketCount`. Platform admin or agent; customers never\nsee tags.",
-                "operationId": "TagController_tagReadAll",
+                "description": "`GET /ticket-tag`: every ticket tag, ordered by label, each with its `ticketCount`. Platform admin or agent;\ncustomers never see ticket tags.",
+                "operationId": "TicketTagController_ticketTagReadAll",
                 "parameters": [],
                 "responses": {
                     "200": {
@@ -3374,7 +3374,7 @@
                                             "items": {
                                                 "allOf": [
                                                     {
-                                                        "$ref": "#/components/schemas/Tag"
+                                                        "$ref": "#/components/schemas/TicketTag"
                                                     }
                                                 ],
                                                 "properties": {
@@ -3405,17 +3405,17 @@
                 ],
                 "summary": "",
                 "tags": [
-                    "Tag"
+                    "TicketTag"
                 ]
             }
         },
-        "/tag/{tagID}": {
+        "/ticket-tag/{ticketTagID}": {
             "delete": {
-                "description": "`DELETE /tag/:tagID`: deletes the tag and removes it from every ticket. Platform admin or agent.",
-                "operationId": "TagController_tagDeleteOne",
+                "description": "`DELETE /ticket-tag/:ticketTagID`: deletes the ticket tag and removes it from every ticket. Platform admin or\nagent.",
+                "operationId": "TicketTagController_ticketTagDeleteOne",
                 "parameters": [
                     {
-                        "name": "tagID",
+                        "name": "ticketTagID",
                         "required": true,
                         "in": "path",
                         "schema": {
@@ -3425,7 +3425,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "The tag is deleted.",
+                        "description": "The ticket tag is deleted.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -3461,15 +3461,15 @@
                 ],
                 "summary": "",
                 "tags": [
-                    "Tag"
+                    "TicketTag"
                 ]
             },
             "get": {
-                "description": "`GET /tag/:tagID`: one tag with its `ticketCount`. Platform admin or agent.",
-                "operationId": "TagController_tagReadOne",
+                "description": "`GET /ticket-tag/:ticketTagID`: one ticket tag with its `ticketCount`. Platform admin or agent.",
+                "operationId": "TicketTagController_ticketTagReadOne",
                 "parameters": [
                     {
-                        "name": "tagID",
+                        "name": "ticketTagID",
                         "required": true,
                         "in": "path",
                         "schema": {
@@ -3487,7 +3487,7 @@
                                         "data": {
                                             "allOf": [
                                                 {
-                                                    "$ref": "#/components/schemas/Tag"
+                                                    "$ref": "#/components/schemas/TicketTag"
                                                 }
                                             ],
                                             "properties": {
@@ -3516,15 +3516,15 @@
                 ],
                 "summary": "",
                 "tags": [
-                    "Tag"
+                    "TicketTag"
                 ]
             },
             "patch": {
-                "description": "`PATCH /tag/:tagID`: updates the tag's slug or label. Platform admin or agent.",
-                "operationId": "TagController_tagUpdateOne",
+                "description": "`PATCH /ticket-tag/:ticketTagID`: updates the ticket tag's slug or label. Platform admin or agent.",
+                "operationId": "TicketTagController_ticketTagUpdateOne",
                 "parameters": [
                     {
-                        "name": "tagID",
+                        "name": "ticketTagID",
                         "required": true,
                         "in": "path",
                         "schema": {
@@ -3537,7 +3537,7 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "$ref": "#/components/schemas/TagUpdateDTO"
+                                "$ref": "#/components/schemas/TicketTagUpdateDTO"
                             }
                         }
                     }
@@ -3550,7 +3550,7 @@
                                 "schema": {
                                     "properties": {
                                         "data": {
-                                            "$ref": "#/components/schemas/Tag"
+                                            "$ref": "#/components/schemas/TicketTag"
                                         }
                                     },
                                     "required": [
@@ -3569,7 +3569,7 @@
                 ],
                 "summary": "",
                 "tags": [
-                    "Tag"
+                    "TicketTag"
                 ]
             }
         },
@@ -4537,7 +4537,7 @@
                     "updatedOn"
                 ]
             },
-            "Tag": {
+            "TicketTag": {
                 "type": "object",
                 "properties": {
                     "id": {
@@ -4546,21 +4546,21 @@
                     },
                     "slug": {
                         "type": "string",
-                        "description": "Short unique identifier, such as `billing`. Saved in ticket history when the tag is added or removed."
+                        "description": "Short unique identifier, such as `billing`. Saved in ticket history when the ticket tag is added or removed."
                     },
                     "label": {
                         "type": "string",
-                        "description": "Display text for the tag."
+                        "description": "Display text for the ticket tag."
                     },
                     "createdOn": {
                         "format": "date-time",
                         "type": "string",
-                        "description": "Timestamp the tag was created."
+                        "description": "Timestamp the ticket tag was created."
                     },
                     "updatedOn": {
                         "format": "date-time",
                         "type": "string",
-                        "description": "Timestamp the tag was last updated."
+                        "description": "Timestamp the ticket tag was last updated."
                     }
                 },
                 "required": [
@@ -4604,8 +4604,8 @@
                             "created",
                             "priority-changed",
                             "status-changed",
-                            "tag-added",
-                            "tag-removed",
+                            "ticket-tag-added",
+                            "ticket-tag-removed",
                             "team-archived",
                             "team-changed",
                             "type-changed"
@@ -4614,12 +4614,12 @@
                     "fromValue": {
                         "type": "string",
                         "nullable": true,
-                        "description": "The value before the change: an enum value, an ID, or a tag's slug. Null when there was none, such as a first\nassignment."
+                        "description": "The value before the change: an enum value, an ID, or a ticket tag's slug. Null when there was none, such as a\nfirst assignment."
                     },
                     "toValue": {
                         "type": "string",
                         "nullable": true,
-                        "description": "The value after the change: an enum value, an ID, or a tag's slug. Null when there is none, such as an\nunassignment."
+                        "description": "The value after the change: an enum value, an ID, or a ticket tag's slug. Null when there is none, such as an\nunassignment."
                     },
                     "createdOn": {
                         "format": "date-time",
@@ -4734,11 +4734,11 @@
                             }
                         ]
                     },
-                    "tagList": {
-                        "description": "Staff-only tags for filtering. Stored in a join table, not a column here. Deleting a {@link Tag} removes its\nrows from the join table, so it drops off every ticket.",
+                    "ticketTagList": {
+                        "description": "Staff-only ticket tags for filtering. Stored in a join table, not a column here. Deleting a {@link TicketTag}\nremoves its rows from the join table, so it drops off every ticket.",
                         "type": "array",
                         "items": {
-                            "$ref": "#/components/schemas/Tag"
+                            "$ref": "#/components/schemas/TicketTag"
                         }
                     },
                     "channel": {
@@ -4856,8 +4856,8 @@
             "TicketCreateDTO": {
                 "type": "object",
                 "properties": {
-                    "tagIDList": {
-                        "description": "Staff only: tags to start the ticket with, as a repeated `tagIDList` form field. Form data sends a single value\nas text and several as a list, so both are accepted.",
+                    "ticketTagIDList": {
+                        "description": "Staff only: ticket tags to start the ticket with, as a repeated `ticketTagIDList` form field. Form data sends a\nsingle value as text and several as a list, so both are accepted.",
                         "format": "uuid",
                         "oneOf": [
                             {
@@ -4980,8 +4980,8 @@
                         "description": "The platform admin or agent to assign, or `null` to unassign. Must belong to the ticket's team when it\nhas one.",
                         "format": "uuid"
                     },
-                    "tagIDList": {
-                        "description": "The ticket's complete set of tags. Tags not listed are removed; an empty list removes them all.",
+                    "ticketTagIDList": {
+                        "description": "The ticket's complete set of ticket tags. Ticket tags not listed are removed; an empty list removes them all.",
                         "type": "array",
                         "items": {
                             "type": "string",
@@ -5136,16 +5136,16 @@
                     }
                 }
             },
-            "TagCreateDTO": {
+            "TicketTagCreateDTO": {
                 "type": "object",
                 "properties": {
                     "slug": {
                         "type": "string",
-                        "description": "The tag's unique short identifier, such as `needs-parts`. Ticket history records it."
+                        "description": "The ticket tag's unique short identifier, such as `needs-parts`. Ticket history records it."
                     },
                     "label": {
                         "type": "string",
-                        "description": "The tag's display text, such as `Needs parts`."
+                        "description": "The ticket tag's display text, such as `Needs parts`."
                     }
                 },
                 "required": [
@@ -5153,16 +5153,16 @@
                     "label"
                 ]
             },
-            "TagUpdateDTO": {
+            "TicketTagUpdateDTO": {
                 "type": "object",
                 "properties": {
                     "slug": {
                         "type": "string",
-                        "description": "Short unique identifier, such as `billing`. Saved in ticket history when the tag is added or removed."
+                        "description": "Short unique identifier, such as `billing`. Saved in ticket history when the ticket tag is added or removed."
                     },
                     "label": {
                         "type": "string",
-                        "description": "Display text for the tag."
+                        "description": "Display text for the ticket tag."
                     }
                 }
             },

@@ -43,8 +43,14 @@ describe('describeEvent', () => {
             { fromValue: 'general', toValue: 'bug', type: TicketEventType.TypeChanged },
             'Sam Staff changed the type from General to Bug'
         ],
-        [{ toValue: 'needs-parts', type: TicketEventType.TagAdded }, 'Sam Staff added the tag needs-parts'],
-        [{ fromValue: 'needs-parts', type: TicketEventType.TagRemoved }, 'Sam Staff removed the tag needs-parts']
+        [
+            { toValue: 'needs-parts', type: TicketEventType.TicketTagAdded },
+            'Sam Staff added the ticket tag needs-parts'
+        ],
+        [
+            { fromValue: 'needs-parts', type: TicketEventType.TicketTagRemoved },
+            'Sam Staff removed the ticket tag needs-parts'
+        ]
     ])('describes %j', (event, text) => {
         expect(describeEvent({ actor: sam, ...event })).toBe(text);
     });

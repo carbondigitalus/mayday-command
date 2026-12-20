@@ -22,8 +22,8 @@ These are the words the docs use, and what each one means in Mayday Command.
 
 **Requester.** The person a ticket is for. A customer who opens a ticket is its requester. When staff open a ticket on someone's behalf, they name the requester, and the ticket records who created it separately.
 
-**Tag.** A staff-only label on a ticket. Customers never see a ticket's tags.
-
 **Team.** A group of platform staff that works tickets, such as a support team. Only platform admins and agents can belong to one. A team can be retired, but is never deleted.
 
 **Ticket.** One customer request, with its messages, attachments, history and current status.
+
+**Ticket tag.** A staff-only label on a ticket. Customers never see a ticket's ticket tags.

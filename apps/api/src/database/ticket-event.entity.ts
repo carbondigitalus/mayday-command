@@ -43,12 +43,12 @@ export default class TicketEvent {
     @IsEnum(TicketEventType)
     type: TicketEventType;
 
-    /** The value before the change: an enum value, an ID, or a tag's slug. Null when there was none, such as a first
-     * assignment. */
+    /** The value before the change: an enum value, an ID, or a ticket tag's slug. Null when there was none, such as a
+     * first assignment. */
     @Column({ type: 'varchar', nullable: true })
     fromValue?: string | null;
 
-    /** The value after the change: an enum value, an ID, or a tag's slug. Null when there is none, such as an
+    /** The value after the change: an enum value, an ID, or a ticket tag's slug. Null when there is none, such as an
      * unassignment. */
     @Column({ type: 'varchar', nullable: true })
     toValue?: string | null;

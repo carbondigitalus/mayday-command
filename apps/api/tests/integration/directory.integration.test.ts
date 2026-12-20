@@ -13,7 +13,7 @@ import { createTicket, readTicket } from './support/tickets';
 /** An ID nothing has. */
 const unknownID = '00000000-0000-4000-8000-000000000000';
 
-describe('teams and tags', () => {
+describe('teams and ticket tags', () => {
     let harness: IntegrationApp;
 
     beforeAll(async () => {
@@ -247,68 +247,75 @@ describe('teams and tags', () => {
         expect((await readTicket(admin, finished)).assignedTeam).toMatchObject({ id: teamID });
     });
 
-    it('H6. creates, lists, reads and edits tags, with ticket counts, and refuses a repeated slug', async () => {
+    it('H6. creates, lists, reads and edits ticket tags, with ticket counts, and refuses a repeated slug', async () => {
         const { admin, adminAccount, organizationID } = await scene();
-        const created = await admin.post('/tag', { label: 'Needs parts', slug: 'needs-parts' });
+        const created = await admin.post('/ticket-tag', { label: 'Needs parts', slug: 'needs-parts' });
 
         expect(created.status).toBe(201);
         expect(created.body.data).toMatchObject({ id: expect.any(String), label: 'Needs parts', slug: 'needs-parts' });
-        expect((await admin.post('/tag', { label: 'Other', slug: 'needs-parts' })).status).toBe(409);
-        expect((await admin.post('/tag', { label: 'Bad', slug: 'Not A Slug' })).status).toBe(400);
+        expect((await admin.post('/ticket-tag', { label: 'Other', slug: 'needs-parts' })).status).toBe(409);
+        expect((await admin.post('/ticket-tag', { label: 'Bad', slug: 'Not A Slug' })).status).toBe(400);
 
-        const tagID = created.body.data.id;
-        const other = await admin.post('/tag', { label: 'Accounting', slug: 'accounting' });
+        const ticketTagID = created.body.data.id;
+        const other = await admin.post('/ticket-tag', { label: 'Accounting', slug: 'accounting' });
 
-        await createTicket(admin, { organizationID, requesterID: adminAccount.id, tagIDList: [tagID] });
+        await createTicket(admin, { organizationID, requesterID: adminAccount.id, ticketTagIDList: [ticketTagID] });
 
-        const list = await admin.get('/tag');
+        const list = await admin.get('/ticket-tag');
 
         expect(list.body.data.map(({ label, ticketCount }: Record<string, unknown>) => [label, ticketCount])).toEqual([
             ['Accounting', 0],
             ['Needs parts', 1]
         ]);
-        expect((await admin.get(`/tag/${tagID}`)).body.data).toMatchObject({ slug: 'needs-parts', ticketCount: 1 });
+        expect((await admin.get(`/ticket-tag/${ticketTagID}`)).body.data).toMatchObject({
+            slug: 'needs-parts',
+            ticketCount: 1
+        });
 
-        const edited = await admin.patch(`/tag/${tagID}`, { id: other.body.data.id, label: 'Parts', slug: 'parts' });
+        const edited = await admin.patch(`/ticket-tag/${ticketTagID}`, {
+            id: other.body.data.id,
+            label: 'Parts',
+            slug: 'parts'
+        });
 
         expect(edited.status).toBe(200);
-        expect(edited.body.data).toMatchObject({ id: tagID, label: 'Parts', slug: 'parts' });
-        expect((await admin.get(`/tag/${unknownID}`)).status).toBe(404);
-        expect((await admin.patch(`/tag/${unknownID}`, { label: 'x' })).status).toBe(404);
+        expect(edited.body.data).toMatchObject({ id: ticketTagID, label: 'Parts', slug: 'parts' });
+        expect((await admin.get(`/ticket-tag/${unknownID}`)).status).toBe(404);
+        expect((await admin.patch(`/ticket-tag/${unknownID}`, { label: 'x' })).status).toBe(404);
     });
 
-    it('H7. deletes a tag from every ticket while history keeps its slug', async () => {
+    it('H7. deletes a ticket tag from every ticket while history keeps its slug', async () => {
         const { admin, adminAccount, organizationID } = await scene();
-        const tag = await admin.post('/tag', { label: 'Urgent parts', slug: 'urgent-parts' });
+        const ticketTag = await admin.post('/ticket-tag', { label: 'Urgent parts', slug: 'urgent-parts' });
         const ticketID = await createTicket(admin, {
             organizationID,
             requesterID: adminAccount.id,
-            tagIDList: [tag.body.data.id]
+            ticketTagIDList: [ticketTag.body.data.id]
         });
 
-        expect((await readTicket(admin, ticketID)).tagList).toHaveLength(1);
+        expect((await readTicket(admin, ticketID)).ticketTagList).toHaveLength(1);
 
-        const deleted = await admin.delete(`/tag/${tag.body.data.id}`);
+        const deleted = await admin.delete(`/ticket-tag/${ticketTag.body.data.id}`);
 
         expect(deleted.status).toBe(200);
         expect(deleted.body.data).toEqual({ status: 'success' });
 
         const after = await readTicket(admin, ticketID);
 
-        expect(after.tagList).toEqual([]);
+        expect(after.ticketTagList).toEqual([]);
         expect(
-            after.eventList.find(({ type }: { type: TicketEventType }) => type === TicketEventType.TagAdded)
+            after.eventList.find(({ type }: { type: TicketEventType }) => type === TicketEventType.TicketTagAdded)
         ).toMatchObject({ toValue: 'urgent-parts' });
-        expect((await admin.delete(`/tag/${tag.body.data.id}`)).status).toBe(404);
+        expect((await admin.delete(`/ticket-tag/${ticketTag.body.data.id}`)).status).toBe(404);
     });
 
-    it('H8. keeps team changes to the admin, tags to staff, and everything here from customers', async () => {
+    it('H8. keeps team changes to the admin, ticket tags to staff, and everything here from customers', async () => {
         const { admin } = await scene();
         const agent = await withRole(admin, 'agent@example.com', AccountRole.PlatformAgent);
         const customer = await asMember(admin, 'customer@example.com');
         const teamID = await createTeam(admin, 'support', 'Support');
-        const tag = await admin.post('/tag', { label: 'Keep', slug: 'keep' });
-        const tagID = tag.body.data.id;
+        const ticketTag = await admin.post('/ticket-tag', { label: 'Keep', slug: 'keep' });
+        const ticketTagID = ticketTag.body.data.id;
 
         for (const client of [agent.client, customer.client]) {
             expect((await client.post('/team', { code: 'x', name: 'X' })).status).toBe(403);
@@ -319,13 +326,13 @@ describe('teams and tags', () => {
 
         expect((await agent.client.get(`/team/${teamID}`)).status).toBe(200);
         expect((await customer.client.get(`/team/${teamID}`)).status).toBe(403);
-        expect((await agent.client.post('/tag', { label: 'By agent', slug: 'by-agent' })).status).toBe(201);
-        expect((await agent.client.get('/tag')).status).toBe(200);
+        expect((await agent.client.post('/ticket-tag', { label: 'By agent', slug: 'by-agent' })).status).toBe(201);
+        expect((await agent.client.get('/ticket-tag')).status).toBe(200);
 
-        expect((await customer.client.post('/tag', { label: 'No', slug: 'no' })).status).toBe(403);
-        expect((await customer.client.get('/tag')).status).toBe(403);
-        expect((await customer.client.get(`/tag/${tagID}`)).status).toBe(403);
-        expect((await customer.client.patch(`/tag/${tagID}`, { label: 'No' })).status).toBe(403);
-        expect((await customer.client.delete(`/tag/${tagID}`)).status).toBe(403);
+        expect((await customer.client.post('/ticket-tag', { label: 'No', slug: 'no' })).status).toBe(403);
+        expect((await customer.client.get('/ticket-tag')).status).toBe(403);
+        expect((await customer.client.get(`/ticket-tag/${ticketTagID}`)).status).toBe(403);
+        expect((await customer.client.patch(`/ticket-tag/${ticketTagID}`, { label: 'No' })).status).toBe(403);
+        expect((await customer.client.delete(`/ticket-tag/${ticketTagID}`)).status).toBe(403);
     });
 });

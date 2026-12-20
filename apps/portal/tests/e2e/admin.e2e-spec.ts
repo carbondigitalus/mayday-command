@@ -136,7 +136,7 @@ describe('Admin area (browser)', () => {
         );
     });
 
-    it('creates a tag with the suggested slug, edits it and deletes it', async () => {
+    it('creates a ticket tag with the suggested slug, edits it and deletes it', async () => {
         await setSignedInRole('platform:admin');
         await driver.get(adminAccountsURL);
 
@@ -157,30 +157,34 @@ describe('Admin area (browser)', () => {
                 throw error;
             }
         }, 20 * 1000);
-        await (await waitFor(By.linkText('Tags'))).click();
-        await waitForText(driver, 'There are no tags yet.');
-        await (await waitFor(By.css('a[href="/admin/tags/create"]'))).click();
-        await waitForURL(driver, '/admin/tags/create');
+        await (await waitFor(By.linkText('Ticket Tags'))).click();
+        await waitForText(driver, 'There are no ticket tags yet.');
+        await (await waitFor(By.css('a[href="/admin/ticket-tags/create"]'))).click();
+        await waitForURL(driver, '/admin/ticket-tags/create');
         await (await waitFor(By.name('label'))).sendKeys('Needs parts');
         expect(await driver.findElement(By.name('slug')).getAttribute('value')).toBe('needs-parts');
-        await (await waitForButton(driver, 'Create Tag')).click();
+        await (await waitForButton(driver, 'Create Ticket Tag')).click();
 
         await (await waitFor(By.linkText('Needs parts'))).click();
-        await waitForURL(driver, '/admin/tags/tag-1');
+        await waitForURL(driver, '/admin/ticket-tags/ticket-tag-1');
         await (await waitFor(By.name('label'))).sendKeys(' today');
         await (await waitForButton(driver, 'Save Changes')).click();
-        await waitForText(driver, 'Tag saved.');
+        await waitForText(driver, 'Ticket Tag saved.');
 
-        await (await waitForButton(driver, 'Delete Tag')).click();
-        await waitFor(By.xpath('//p[contains(., "This removes the tag from 0 tickets")]'));
+        await (await waitForButton(driver, 'Delete Ticket Tag')).click();
+        await waitFor(By.xpath('//p[contains(., "This removes the ticket tag from 0 tickets")]'));
         await (await waitForButton(driver, 'Yes, Delete')).click();
-        await waitForText(driver, 'There are no tags yet.');
+        await waitForText(driver, 'There are no ticket tags yet.');
 
         expect(await recordedRequests()).toEqual(
             expect.arrayContaining([
-                { body: { label: 'Needs parts', slug: 'needs-parts' }, method: 'POST', path: '/tag' },
-                { body: { label: 'Needs parts today', slug: 'needs-parts' }, method: 'PATCH', path: '/tag/tag-1' },
-                { body: {}, method: 'DELETE', path: '/tag/tag-1' }
+                { body: { label: 'Needs parts', slug: 'needs-parts' }, method: 'POST', path: '/ticket-tag' },
+                {
+                    body: { label: 'Needs parts today', slug: 'needs-parts' },
+                    method: 'PATCH',
+                    path: '/ticket-tag/ticket-tag-1'
+                },
+                { body: {}, method: 'DELETE', path: '/ticket-tag/ticket-tag-1' }
             ])
         );
     });

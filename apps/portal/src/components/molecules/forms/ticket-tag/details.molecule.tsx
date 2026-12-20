@@ -5,20 +5,20 @@ import Router from 'next/router';
 import * as React from 'react';
 
 // Shared Modules
-import TagDTO from '@mayday-command/utils/dtos/Tag.dto';
+import TicketTagDTO from '@mayday-command/utils/dtos/TicketTag.dto';
 import { flattenZodError } from '@mayday-command/utils/schema/shared/ZodErrorFormatter';
-import { tagSchema } from '@mayday-command/utils/schema/tag.schema';
+import { ticketTagSchema } from '@mayday-command/utils/schema/ticket-tag.schema';
 
 // Custom Modules
 import { getAPIErrorMessage } from 'utils/helpers/api-error-message';
 import { fieldErrorProps } from 'utils/helpers/field-error';
 import { focusFirstInvalidField } from 'utils/helpers/focus-invalid-field';
 
-/** The tag being edited. */
+/** The ticket tag being edited. */
 interface FormProps {
-    /** Called with the tag once the API has saved it. */
-    onSaved: (tag: TagDTO) => void;
-    tag: TagDTO;
+    /** Called with the ticket tag once the API has saved it. */
+    onSaved: (ticketTag: TicketTagDTO) => void;
+    ticketTag: TicketTagDTO;
 }
 
 /** The field values, the messages to show, and where a save or delete has got to. */
@@ -40,8 +40,8 @@ function ticketText(count: number): string {
     return `${count} ${count === 1 ? 'ticket' : 'tickets'}`;
 }
 
-/** Edits a tag's label and slug, or deletes it after confirming. Changing the label never changes the slug. */
-export default class TagDetailsForm extends React.Component<FormProps, FormState> {
+/** Edits a ticket tag's label and slug, or deletes it after confirming. Changing the label never changes the slug. */
+export default class TicketTagDetailsForm extends React.Component<FormProps, FormState> {
     constructor(props: FormProps) {
         super(props);
 
@@ -52,22 +52,18 @@ export default class TagDetailsForm extends React.Component<FormProps, FormState
             isDeleting: false,
             isSaved: false,
             isSaving: false,
-            label: props.tag.label ?? '',
-            slug: props.tag.slug ?? ''
+            label: props.ticketTag.label ?? '',
+            slug: props.ticketTag.slug ?? ''
         };
         this.handleDeleteClick = this.handleDeleteClick.bind(this);
         this.handleSubmit = this.handleSubmit.bind(this);
     }
 
-    private get tagURL(): string {
-        return `${process.env.NEXT_PUBLIC_API_URL}/tag/${this.props.tag.id}`;
-    }
-
     private async handleDeleteClick() {
         this.setState({ errorMessage: '', isDeleting: true });
 
-        return await axios({ method: 'delete', url: this.tagURL, withCredentials: true })
-            .then(() => Router.push('/admin/tags'))
+        return await axios({ method: 'delete', url: this.ticketTagURL, withCredentials: true })
+            .then(() => Router.push('/admin/ticket-tags'))
             .catch((error) => {
                 this.setState({
                     errorMessage: getAPIErrorMessage(error),
@@ -83,7 +79,7 @@ export default class TagDetailsForm extends React.Component<FormProps, FormState
         event.preventDefault();
 
         const form = event.currentTarget;
-        const result = tagSchema.safeParse({ label: this.state.label, slug: this.state.slug });
+        const result = ticketTagSchema.safeParse({ label: this.state.label, slug: this.state.slug });
 
         if (!result.success) {
             this.setState({ errorMessage: '', fieldErrors: flattenZodError(result.error), isSaved: false }, () =>
@@ -94,7 +90,7 @@ export default class TagDetailsForm extends React.Component<FormProps, FormState
 
         this.setState({ errorMessage: '', fieldErrors: {}, isSaved: false, isSaving: true });
 
-        return await axios({ data: result.data, method: 'patch', url: this.tagURL, withCredentials: true })
+        return await axios({ data: result.data, method: 'patch', url: this.ticketTagURL, withCredentials: true })
             .then((res) => {
                 this.setState({ ...result.data, isSaved: true, isSaving: false });
                 this.props.onSaved(res.data.data);
@@ -109,6 +105,10 @@ export default class TagDetailsForm extends React.Component<FormProps, FormState
                 });
                 console.log('Error Received:\n', error);
             });
+    }
+
+    private get ticketTagURL(): string {
+        return `${process.env.NEXT_PUBLIC_API_URL}/ticket-tag/${this.props.ticketTag.id}`;
     }
 
     render() {
@@ -128,7 +128,7 @@ export default class TagDetailsForm extends React.Component<FormProps, FormState
                         variant='faded'
                     />
                 )}
-                <Form aria-label='Edit tag' className='flex flex-col gap-6 w-full' onSubmit={this.handleSubmit}>
+                <Form aria-label='Edit ticket tag' className='flex flex-col gap-6 w-full' onSubmit={this.handleSubmit}>
                     <Input
                         classNames={inputClassNames}
                         {...fieldErrorProps(fieldErrors, 'label')}
@@ -165,7 +165,7 @@ export default class TagDetailsForm extends React.Component<FormProps, FormState
                     </Button>
                     {isSaved && (
                         <p className='font-bold text-success-700' role='status'>
-                            Tag saved.
+                            Ticket Tag saved.
                         </p>
                     )}
                 </Form>
@@ -174,8 +174,8 @@ export default class TagDetailsForm extends React.Component<FormProps, FormState
                     {isConfirmingDelete ? (
                         <div className='bg-red-50 border border-red-200 p-4 rounded-lg'>
                             <p className='mb-4 text-red-700'>
-                                This removes the tag from {ticketText(this.props.tag.ticketCount ?? 0)} and can&apos;t
-                                be undone.
+                                This removes the ticket tag from {ticketText(this.props.ticketTag.ticketCount ?? 0)} and
+                                can&apos;t be undone.
                             </p>
                             <div className='flex gap-4'>
                                 <Button
@@ -199,7 +199,7 @@ export default class TagDetailsForm extends React.Component<FormProps, FormState
                             className='bg-red-600 font-bold text-white uppercase'
                             onPress={() => this.setState({ isConfirmingDelete: true })}
                         >
-                            Delete Tag
+                            Delete Ticket Tag
                         </Button>
                     )}
                 </div>

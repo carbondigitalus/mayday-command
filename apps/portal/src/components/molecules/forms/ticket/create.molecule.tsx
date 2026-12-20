@@ -8,8 +8,8 @@ import * as React from 'react';
 import { platformRoles } from '@mayday-command/utils/constants/roles.constants';
 import AccountDTO from '@mayday-command/utils/dtos/Account.dto';
 import OrganizationDTO from '@mayday-command/utils/dtos/Organization.dto';
-import TagDTO from '@mayday-command/utils/dtos/Tag.dto';
 import TeamDTO from '@mayday-command/utils/dtos/Team.dto';
+import TicketTagDTO from '@mayday-command/utils/dtos/TicketTag.dto';
 import TicketPriority from '@mayday-command/utils/enums/TicketPriority.enum';
 import TicketType from '@mayday-command/utils/enums/TicketType.enum';
 import { flattenZodError } from '@mayday-command/utils/schema/shared/ZodErrorFormatter';
@@ -40,10 +40,10 @@ interface FormState {
     organizationList: OrganizationDTO[];
     priority: TicketPriority;
     requesterID: string;
-    tagIDList: string[];
-    tagList: TagDTO[];
     teamID: string;
     teamList: TeamDTO[];
+    ticketTagIDList: string[];
+    ticketTagList: TicketTagDTO[];
     type: TicketType;
 }
 
@@ -71,10 +71,10 @@ export default class TicketCreateForm extends React.Component<Record<string, nev
             organizationList: [],
             priority: TicketPriority.Normal,
             requesterID: '',
-            tagIDList: [],
-            tagList: [],
             teamID: '',
             teamList: [],
+            ticketTagIDList: [],
+            ticketTagList: [],
             type: TicketType.General
         };
         this.handleSubmit = this.handleSubmit.bind(this);
@@ -85,7 +85,7 @@ export default class TicketCreateForm extends React.Component<Record<string, nev
         this.onLoadTeams();
 
         if (this.isStaff) {
-            this.onLoadTags();
+            this.onLoadTicketTags();
         }
     }
 
@@ -128,8 +128,8 @@ export default class TicketCreateForm extends React.Component<Record<string, nev
             organizationID,
             priority,
             requesterID,
-            tagIDList,
             teamID,
+            ticketTagIDList,
             type
         } = this.state;
         const result = ticketCreateSchema.safeParse({
@@ -139,8 +139,8 @@ export default class TicketCreateForm extends React.Component<Record<string, nev
             priority,
             requesterID: this.isStaff ? requesterID || undefined : undefined,
             subject: String(formData.get('subject') ?? ''),
-            tagIDList: this.isStaff && tagIDList.length ? tagIDList : undefined,
             teamID: teamID || undefined,
+            ticketTagIDList: this.isStaff && ticketTagIDList.length ? ticketTagIDList : undefined,
             type
         });
         const fieldErrors = result.success ? {} : flattenZodError(result.error);
@@ -167,7 +167,8 @@ export default class TicketCreateForm extends React.Component<Record<string, nev
         this.submitAPICall(body);
     }
 
-    /** Whether the signed-in account is platform staff, who also name the requester and may assign and tag. */
+    /** Whether the signed-in account is platform staff, who also name the requester and may assign and add ticket
+     * tags. */
     private get isStaff(): boolean {
         return hasAnyRole(this.context, platformRoles);
     }
@@ -206,16 +207,6 @@ export default class TicketCreateForm extends React.Component<Record<string, nev
             .catch((error) => console.log('Error Received:\n', error));
     }
 
-    private async onLoadTags() {
-        return await axios({
-            method: 'get',
-            url: `${process.env.NEXT_PUBLIC_API_URL}/tag`,
-            withCredentials: true
-        })
-            .then((res) => this.setState({ tagList: res.data.data }))
-            .catch((error) => console.log('Error Received:\n', error));
-    }
-
     /** The members of the chosen team, who can be assigned. */
     private async onLoadTeamMembers(teamID: string) {
         return await axios({
@@ -234,6 +225,16 @@ export default class TicketCreateForm extends React.Component<Record<string, nev
             withCredentials: true
         })
             .then((res) => this.setState({ teamList: res.data.data }))
+            .catch((error) => console.log('Error Received:\n', error));
+    }
+
+    private async onLoadTicketTags() {
+        return await axios({
+            method: 'get',
+            url: `${process.env.NEXT_PUBLIC_API_URL}/ticket-tag`,
+            withCredentials: true
+        })
+            .then((res) => this.setState({ ticketTagList: res.data.data }))
             .catch((error) => console.log('Error Received:\n', error));
     }
 
@@ -272,9 +273,9 @@ export default class TicketCreateForm extends React.Component<Record<string, nev
         );
     }
 
-    /** The staff-only fields: who the ticket is for, who it is assigned to, and its tags. */
+    /** The staff-only fields: who the ticket is for, who it is assigned to, and its ticket tags. */
     private renderStaffFields() {
-        const { assigneeList, memberList, tagIDList, tagList, teamID } = this.state;
+        const { assigneeList, memberList, teamID, ticketTagIDList, ticketTagList } = this.state;
         const self = this.context as AccountDTO;
         const requesters = [
             { key: self.id, label: 'Myself' },
@@ -292,18 +293,18 @@ export default class TicketCreateForm extends React.Component<Record<string, nev
                 {this.renderSelect('assignedAccountID', 'Assignee (optional)', assignees, false)}
                 <Select
                     classNames={selectClassNames}
-                    label='Tags (optional)'
+                    label='Ticket Tags (optional)'
                     labelPlacement='outside'
-                    popoverProps={{ dialogProps: { 'aria-label': 'Tags' } }}
+                    popoverProps={{ dialogProps: { 'aria-label': 'Ticket Tags' } }}
                     onSelectionChange={(keys) =>
-                        this.setState({ tagIDList: keys === 'all' ? [] : Array.from(keys).map(String) })
+                        this.setState({ ticketTagIDList: keys === 'all' ? [] : Array.from(keys).map(String) })
                     }
                     placeholder='Choose any'
-                    selectedKeys={tagIDList}
+                    selectedKeys={ticketTagIDList}
                     selectionMode='multiple'
                 >
-                    {tagList.map((tag) => (
-                        <SelectItem key={String(tag.id)}>{String(tag.label)}</SelectItem>
+                    {ticketTagList.map((ticketTag) => (
+                        <SelectItem key={String(ticketTag.id)}>{String(ticketTag.label)}</SelectItem>
                     ))}
                 </Select>
             </>

@@ -71,9 +71,9 @@ export async function resetTickets(): Promise<void> {
     await fetch(`${stubAPIURL}/__reset-tickets`, { method: 'POST' });
 }
 
-/** Adds a tag to the stub, and answers its ID. */
-export async function seedTag(label = 'Needs parts', slug = 'needs-parts'): Promise<string> {
-    const response = await fetch(`${stubAPIURL}/tag`, {
+/** Adds a ticket tag to the stub, and answers its ID. */
+export async function seedTicketTag(label = 'Needs parts', slug = 'needs-parts'): Promise<string> {
+    const response = await fetch(`${stubAPIURL}/ticket-tag`, {
         body: JSON.stringify({ label, slug }),
         headers: { 'Content-Type': 'application/json' },
         method: 'POST'

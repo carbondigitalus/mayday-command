@@ -29,10 +29,10 @@ import Account from 'src/database/account.entity';
 import Asset from 'src/database/asset.entity';
 import Membership from 'src/database/membership.entity';
 import Organization from 'src/database/organization.entity';
-import Tag from 'src/database/tag.entity';
 import Team from 'src/database/team.entity';
 import TicketEvent from 'src/database/ticket-event.entity';
 import TicketMessage from 'src/database/ticket-message.entity';
+import TicketTag from 'src/database/ticket-tag.entity';
 import Ticket from 'src/database/ticket.entity';
 import LoggerService from 'src/logger/logger.service';
 import deactivatedOrganizationMessage from 'src/utils/constants/deactivated-organization';
@@ -80,8 +80,8 @@ const reopenOnCustomerReplyStatuses: TicketStatus[] = [
 /** The statuses the requester is emailed about. */
 const announcedTicketStatuses: TicketStatus[] = [TicketStatus.Closed, TicketStatus.Resolved];
 
-/** Events only platform staff see, because tags are staff only. */
-const staffOnlyEventTypes: TicketEventType[] = [TicketEventType.TagAdded, TicketEventType.TagRemoved];
+/** Events only platform staff see, because ticket tags are staff only. */
+const staffOnlyEventTypes: TicketEventType[] = [TicketEventType.TicketTagAdded, TicketEventType.TicketTagRemoved];
 
 /** Events whose values are team IDs. */
 const teamEventTypes: TicketEventType[] = [TicketEventType.TeamArchived, TicketEventType.TeamChanged];
@@ -89,8 +89,8 @@ const teamEventTypes: TicketEventType[] = [TicketEventType.TeamArchived, TicketE
 /** Tickets: creating them, replying, changing them, and reading them within each role's visibility. */
 @Injectable()
 export default class TicketService {
-    /** The account, team, organization, tag, ticket and ticket message repositories, plus the assets service, the
-     * logger and the service that emails people about what happens on a ticket. */
+    /** The account, team, organization, ticket tag, ticket and ticket message repositories, plus the assets service,
+     * the logger and the service that emails people about what happens on a ticket. */
     constructor(
         @InjectRepository(Account)
         private accountRepository: Repository<Account>,
@@ -100,8 +100,8 @@ export default class TicketService {
         private membershipRepository: Repository<Membership>,
         @InjectRepository(Organization)
         private organizationRepository: Repository<Organization>,
-        @InjectRepository(Tag)
-        private tagRepository: Repository<Tag>,
+        @InjectRepository(TicketTag)
+        private ticketTagRepository: Repository<TicketTag>,
         @InjectRepository(Ticket)
         private ticketRepository: Repository<Ticket>,
         @InjectRepository(TicketEvent)
@@ -187,11 +187,11 @@ export default class TicketService {
         return this.readOne(ticketID, author);
     }
 
-    /** Runs the ticket timers (see {@link ticketTimers}): resolved and pending tickets close after 7 days, closed tickets
-     * lock after 30. Each change restarts the ticket's `statusChangedOn` and gets a "status changed" event with a null
-     * actor, meaning the system made it. Everything runs in one transaction holding a Postgres advisory lock; if
-     * another API instance already holds it, this run does nothing. Returns one `from → to: count` line per timer,
-     * or `null` when another instance was running them. Once they're saved, each requester whose ticket was closed is
+    /** Runs the ticket timers (see {@link ticketTimers}): resolved and pending tickets close after 7 days, closed
+     * tickets lock after 30. Each change restarts the ticket's `statusChangedOn` and gets a "status changed" event with
+     * a null actor, meaning the system made it. Everything runs in one transaction holding a Postgres advisory lock; if
+     * another API instance already holds it, this run does nothing. Returns one `from → to: count` line per timer, or
+     * `null` when another instance was running them. Once they're saved, each requester whose ticket was closed is
      * emailed that it closed on its own. */
     async applyTimers() {
         const logContext = 'TicketService-applyTimers';
@@ -262,10 +262,10 @@ export default class TicketService {
 
     /** Creates a ticket with its first message and any attachments in `files`, by `creator`. A customer must belong to
      * the organization and is always the requester; anyone may set the type and priority. Platform staff must name the
-     * requester, either someone in the organization or themselves, and may also set the assignee and tags, each tag
-     * recorded with a "tag added" event. A customer's requester, assignee and tags are dropped rather than refused.
-     * Uploaded attachments are deleted again if saving the ticket fails. Once it's saved, the requester is sent a receipt
-     * and the assignee, if any, an alert.
+     * requester, either someone in the organization or themselves, and may also set the assignee and ticket tags,
+     * each ticket tag recorded with a "ticket tag added" event. A customer's requester, assignee and ticket tags are
+     * dropped rather than refused. Uploaded attachments are deleted again if saving the ticket fails. Once it's saved,
+     * the requester is sent a receipt and the assignee, if any, an alert.
      * @throws NotFoundException when the organization, team or assignee doesn't exist, or a customer doesn't
      * belong to the organization.
      * @throws BadRequestException when the requester, team or assignee isn't allowed. */
@@ -274,12 +274,12 @@ export default class TicketService {
 
         const isStaff = this.isPlatformRole(creator);
 
-        if (!isStaff && (data.requesterID || data.assignedAccountID || data.tagIDList)) {
+        if (!isStaff && (data.requesterID || data.assignedAccountID || data.ticketTagIDList)) {
             this.logger.debug(`Staff-only fields dropped from ${creator.id}'s new ticket`, logContext);
         }
 
         const assignedAccountID = isStaff ? data.assignedAccountID : undefined;
-        const tagIDList = isStaff ? data.tagIDList : undefined;
+        const ticketTagIDList = isStaff ? data.ticketTagIDList : undefined;
 
         const organization = await this.organizationRepository.findOne({
             select: { id: true },
@@ -294,7 +294,7 @@ export default class TicketService {
         const requester = isStaff
             ? await this.findRequester(data.requesterID, organization.id, creator, logContext)
             : creator;
-        const tagList = tagIDList ? await this.findTags([tagIDList].flat(), logContext) : [];
+        const ticketTagList = ticketTagIDList ? await this.findTicketTags([ticketTagIDList].flat(), logContext) : [];
         const assignedTeam = data.teamID ? await this.findActiveTeam(data.teamID, logContext) : null;
         const assignedAccount = assignedAccountID
             ? await this.findAssignableAccount(assignedAccountID, logContext)
@@ -317,7 +317,7 @@ export default class TicketService {
                         priority: data.priority,
                         requester,
                         subject: data.subject,
-                        tagList,
+                        ticketTagList,
                         type: data.type
                     })
                 );
@@ -327,11 +327,11 @@ export default class TicketService {
                 );
                 await manager.insert(TicketEvent, [
                     { actor: creator, ticket: { id: ticket.id }, type: TicketEventType.Created },
-                    ...tagList.map((tag) => ({
+                    ...ticketTagList.map((ticketTag) => ({
                         actor: creator,
                         ticket: { id: ticket.id },
-                        toValue: tag.slug,
-                        type: TicketEventType.TagAdded
+                        toValue: ticketTag.slug,
+                        type: TicketEventType.TicketTagAdded
                     }))
                 ]);
 
@@ -357,7 +357,7 @@ export default class TicketService {
 
     /** One page of the tickets `account` may see, most recently active first, filtered by `query`. Platform admins and
      * agents see every ticket; organization admins see their organizations' tickets; organization members see only
-     * the ones they requested. The tag filter applies only to staff. `teamID=mine` matches the active teams
+     * the ones they requested. The ticket tag filter applies only to staff. `teamID=mine` matches the active teams
      * `account` belongs to, and an account in none gets an empty page. */
     async readAll(query: TicketQueryDTO, account: Account) {
         const logContext = 'TicketService-readAll';
@@ -471,8 +471,10 @@ export default class TicketService {
             builder.andWhere('assignedAccount.id = :assigneeID', { assigneeID: query.assignee });
         }
 
-        if (isStaff && query.tagID) {
-            builder.innerJoin('ticket.tagList', 'filterTag', 'filterTag.id = :tagID', { tagID: query.tagID });
+        if (isStaff && query.ticketTagID) {
+            builder.innerJoin('ticket.ticketTagList', 'filterTicketTag', 'filterTicketTag.id = :ticketTagID', {
+                ticketTagID: query.ticketTagID
+            });
         }
 
         const search = query.search?.trim();
@@ -494,8 +496,8 @@ export default class TicketService {
         return { data, limit, page, total };
     }
 
-    /** The ticket with its messages and events, oldest first. Customers don't see internal notes, tags, or tag events;
-     * staff see everything. Account and team events also name their values (see
+    /** The ticket with its messages and events, oldest first. Customers don't see internal notes, ticket tags, or
+     * ticket tag events; staff see everything. Account and team events also name their values (see
      * {@link TicketService.nameEventValues}).
      * @throws NotFoundException when the ticket doesn't exist or `account` may not see it. */
     async readOne(ticketID: string, account: Account) {
@@ -536,7 +538,7 @@ export default class TicketService {
         ticket.eventList = await this.nameEventValues(eventList);
 
         if (isStaff) {
-            ticket.tagList = await this.loadTags(ticketID);
+            ticket.ticketTagList = await this.loadTicketTags(ticketID);
         }
 
         this.logger.debug(`Ticket ${ticketID} retrieved for ${account.id}`, logContext);
@@ -552,7 +554,7 @@ export default class TicketService {
      * merely unlock it); nothing else about an update sends email.
      * @throws ForbiddenException when a customer asks for a status other than close or reopen.
      * @throws ConflictException when a customer changes a locked ticket.
-     * @throws NotFoundException when the ticket, team, assignee or a tag doesn't exist, or `actor` may not see
+     * @throws NotFoundException when the ticket, team, assignee or a ticket tag doesn't exist, or `actor` may not see
      * the ticket.
      * @throws BadRequestException when the team or assignee isn't allowed. */
     async update(ticketID: string, data: TicketUpdateDTO, actor: Account) {
@@ -596,12 +598,18 @@ export default class TicketService {
             await this.assertAssignment(changes.assignedTeam, changes.assignedAccount, logContext);
         }
 
-        if (request.tagIDList) {
-            const currentTagList = await this.loadTags(ticketID);
-            const nextTagList = await this.findTags(request.tagIDList, logContext);
+        if (request.ticketTagIDList) {
+            const currentTicketTagList = await this.loadTicketTags(ticketID);
+            const nextTicketTagList = await this.findTicketTags(request.ticketTagIDList, logContext);
 
-            changes.addTags(nextTagList.filter((tag) => !currentTagList.some((current) => current.id === tag.id)));
-            changes.removeTags(currentTagList.filter((tag) => !nextTagList.some((next) => next.id === tag.id)));
+            changes.addTicketTags(
+                nextTicketTagList.filter(
+                    (ticketTag) => !currentTicketTagList.some((current) => current.id === ticketTag.id)
+                )
+            );
+            changes.removeTicketTags(
+                currentTicketTagList.filter((ticketTag) => !nextTicketTagList.some((next) => next.id === ticketTag.id))
+            );
         }
 
         await this.ticketRepository.manager.transaction((manager) => changes.save(manager));
@@ -825,23 +833,26 @@ export default class TicketService {
         return requester;
     }
 
-    /** The tags with `tagIDList`, each once.
+    /** The ticket tags with `ticketTagIDList`, each once.
      * @throws NotFoundException when any of them doesn't exist. */
-    private async findTags(tagIDList: string[], logContext: string) {
-        const uniqueIDList = [...new Set(tagIDList)];
+    private async findTicketTags(ticketTagIDList: string[], logContext: string) {
+        const uniqueIDList = [...new Set(ticketTagIDList)];
 
         if (!uniqueIDList.length) {
             return [];
         }
 
-        const tagList = await this.tagRepository.find({ where: { id: In(uniqueIDList) } });
+        const ticketTagList = await this.ticketTagRepository.find({ where: { id: In(uniqueIDList) } });
 
-        if (tagList.length !== uniqueIDList.length) {
-            this.logger.warn(`Tag update failed: ${uniqueIDList.length - tagList.length} tag(s) not found`, logContext);
-            throw new NotFoundException('Tag not found.');
+        if (ticketTagList.length !== uniqueIDList.length) {
+            this.logger.warn(
+                `Ticket tag update failed: ${uniqueIDList.length - ticketTagList.length} ticket tag(s) not found`,
+                logContext
+            );
+            throw new NotFoundException('Ticket tag not found.');
         }
 
-        return tagList;
+        return ticketTagList;
     }
 
     /** The ticket with `ticketID`, as {@link ticketDetailSelect} loads it, if `account` may see it (see
@@ -998,9 +1009,13 @@ export default class TicketService {
         }
     }
 
-    /** The tags currently on the ticket with `ticketID`. */
-    private loadTags(ticketID: string) {
-        return this.ticketRepository.createQueryBuilder().relation(Ticket, 'tagList').of(ticketID).loadMany<Tag>();
+    /** The ticket tags currently on the ticket with `ticketID`. */
+    private loadTicketTags(ticketID: string) {
+        return this.ticketRepository
+            .createQueryBuilder()
+            .relation(Ticket, 'ticketTagList')
+            .of(ticketID)
+            .loadMany<TicketTag>();
     }
 
     /** Stores each file in `files` as a ticket attachment, uploaded by `uploadedBy`. If any one is refused, the ones

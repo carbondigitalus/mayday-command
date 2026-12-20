@@ -8,7 +8,8 @@ export default class TicketEvent {
     /** Who made the change. Null when the system did. */
     actor?: Pick<Account, 'firstName' | 'id' | 'lastName'> | null;
     type?: TicketEventType;
-    /** The value before the change: an enum value, an ID, or a tag's slug, as {@link TicketEventType} describes. */
+    /** The value before the change: an enum value, an ID, or a ticket tag's slug, as {@link TicketEventType}
+     * describes. */
     fromValue?: string | null;
     /** The value after the change, in the same form as {@link TicketEvent.fromValue}. */
     toValue?: string | null;

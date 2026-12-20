@@ -40,9 +40,9 @@ const visits: Visit[] = [
     { page: 'admin/teams/index', path: '/admin/teams' },
     { page: 'admin/teams/create', path: '/admin/teams/create' },
     { page: 'admin/teams/[id]', path: '/admin/teams/team-1' },
-    { page: 'admin/tags/index', path: '/admin/tags' },
-    { page: 'admin/tags/create', path: '/admin/tags/create' },
-    { page: 'admin/tags/[id]', path: '/admin/tags/tag-1' },
+    { page: 'admin/ticket-tags/index', path: '/admin/ticket-tags' },
+    { page: 'admin/ticket-tags/create', path: '/admin/ticket-tags/create' },
+    { page: 'admin/ticket-tags/[id]', path: '/admin/ticket-tags/ticket-tag-1' },
     { page: 'index', path: '/' },
     { page: 'invitation/accept', path: '/invitation/accept?token=invite-token' },
     { page: 'login', path: '/login' },
@@ -129,10 +129,10 @@ describe('Content-Security-Policy (browser, production build)', () => {
             app = runNext(['start', '--port', String(cspAppPort)]);
             await waitForPortal();
 
-            /** A platform admin, who can open every page, with a ticket and a tag to show. */
+            /** A platform admin, who can open every page, with a ticket and a ticket tag to show. */
             await tellStub('/__role', { role: 'platform:admin' });
             await tellStub('/ticket', { body: '**Hello**', subject: 'Printer' });
-            await tellStub('/tag', { label: 'Urgent' });
+            await tellStub('/ticket-tag', { label: 'Urgent' });
 
             driver = await startBrowser();
 

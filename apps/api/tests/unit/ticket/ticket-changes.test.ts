@@ -16,9 +16,9 @@ import TicketType from '@mayday-command/utils/enums/TicketType.enum';
 
 // Custom Modules
 import Account from 'src/database/account.entity';
-import Tag from 'src/database/tag.entity';
 import Team from 'src/database/team.entity';
 import TicketEvent from 'src/database/ticket-event.entity';
+import TicketTag from 'src/database/ticket-tag.entity';
 import Ticket from 'src/database/ticket.entity';
 import TicketChanges from 'src/ticket/ticket-changes';
 
@@ -160,22 +160,22 @@ describe('TicketChanges', () => {
         expect(changes.assignedAccount).toBe(agent);
     });
 
-    it('links and unlinks tags, recording each tag by its slug', async () => {
+    it('links and unlinks ticket tags, recording each ticket tag by its slug', async () => {
         const changes = new TicketChanges(buildTicket(), actor);
 
-        changes.addTags([Object.assign(new Tag(), { id: 'tag-1', slug: 'needs-parts' })]);
-        changes.removeTags([Object.assign(new Tag(), { id: 'tag-2', slug: 'billing' })]);
+        changes.addTicketTags([Object.assign(new TicketTag(), { id: 'ticket-tag-1', slug: 'needs-parts' })]);
+        changes.removeTicketTags([Object.assign(new TicketTag(), { id: 'ticket-tag-2', slug: 'billing' })]);
         await changes.save(manager);
 
         expect(relationOf).toHaveBeenCalledWith('ticket-1');
-        expect(addAndRemove).toHaveBeenCalledWith(['tag-1'], ['tag-2']);
+        expect(addAndRemove).toHaveBeenCalledWith(['ticket-tag-1'], ['ticket-tag-2']);
         expectEvents([
-            { fromValue: null, toValue: 'needs-parts', type: TicketEventType.TagAdded },
-            { fromValue: 'billing', toValue: null, type: TicketEventType.TagRemoved }
+            { fromValue: null, toValue: 'needs-parts', type: TicketEventType.TicketTagAdded },
+            { fromValue: 'billing', toValue: null, type: TicketEventType.TicketTagRemoved }
         ]);
     });
 
-    it('leaves the tag join table alone when no tags changed', async () => {
+    it('leaves the ticket tag join table alone when no ticket tags changed', async () => {
         const changes = new TicketChanges(buildTicket(), actor);
 
         changes.setPriority(TicketPriority.High);

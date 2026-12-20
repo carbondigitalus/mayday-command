@@ -27,7 +27,7 @@ Each list shows 25 tickets per page, newest activity first, with **Previous** an
 | **Organization** | Staff                    | Any organization.                        |
 | **Team**         | Staff, on Team Tickets   | **All my teams**, or one of yours.       |
 | **Assignee**     | Staff, except My Tickets | **Assigned to me** or **Unassigned**.    |
-| **Tag**          | Staff                    | Any tag.                                 |
+| **Ticket Tag**   | Staff                    | Any ticket tag.                          |
 
 Filters combine. **Search** applies them, and **Reset** puts them back to what the page starts with. With no match, the list says "No tickets match that search."
 
@@ -44,7 +44,7 @@ Filters combine. **Search** applies them, and **Reset** puts them back to what t
 | `requesterID`    | Tickets requested by this account.                                                             |
 | `teamID`         | A team's ID, or `mine` for every active team the signed-in account belongs to.                 |
 | `assignee`       | `unassigned`, `mine`, or an account ID.                                                        |
-| `tagID`          | Staff only. Ignored for customers.                                                             |
+| `ticketTagID`    | Staff only. Ignored for customers.                                                             |
 | `search`         | Text anywhere in the subject, ignoring case, or a ticket number with or without a leading `#`. |
 | `page`           | Starts at 1.                                                                                   |
 | `limit`          | 25 by default, 100 at most.                                                                    |

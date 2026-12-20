@@ -1,5 +1,5 @@
-/** A tag as the API returns it: a staff-only label for filtering tickets. */
-export default class Tag {
+/** A ticket tag as the API returns it: a staff-only label for filtering tickets. */
+export default class TicketTag {
     id?: string;
     /** Display text, such as `Needs parts`. */
     label?: string;
@@ -7,6 +7,6 @@ export default class Tag {
     slug?: string;
     createdOn?: Date;
     updatedOn?: Date;
-    /** How many tickets have the tag. */
+    /** How many tickets have the ticket tag. */
     ticketCount?: number;
 }

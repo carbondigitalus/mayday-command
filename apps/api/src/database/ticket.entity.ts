@@ -24,10 +24,10 @@ import TicketType from '@mayday-command/utils/enums/TicketType.enum';
 import TicketChannel from '../utils/enums/TicketChannel.enum';
 import Account from './account.entity';
 import Organization from './organization.entity';
-import Tag from './tag.entity';
 import Team from './team.entity';
 import TicketEvent from './ticket-event.entity';
 import TicketMessage from './ticket-message.entity';
+import TicketTag from './ticket-tag.entity';
 
 /** A support request from a customer {@link Organization}. Replies live in `TicketMessage` and the audit trail of
  * field changes in `TicketEvent`. */
@@ -105,11 +105,11 @@ export default class Ticket {
     @JoinColumn()
     assignedAccount?: Account | null;
 
-    /** Staff-only tags for filtering. Stored in a join table, not a column here. Deleting a {@link Tag} removes its
-     * rows from the join table, so it drops off every ticket. */
-    @ManyToMany(() => Tag)
+    /** Staff-only ticket tags for filtering. Stored in a join table, not a column here. Deleting a {@link TicketTag}
+     * removes its rows from the join table, so it drops off every ticket. */
+    @ManyToMany(() => TicketTag)
     @JoinTable()
-    tagList?: Tag[];
+    ticketTagList?: TicketTag[];
 
     /** How the ticket was created. */
     @Column({

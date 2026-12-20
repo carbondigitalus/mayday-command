@@ -14,12 +14,12 @@ interface StubState {
     memberOf: string[];
     /** IDs of the teams the signed-in account belongs to. */
     myTeams: string[];
-    /** The tags a spec has created. */
-    tags: Record<string, unknown>[];
     /** The teams listed, with any a spec has created. */
     teams: Record<string, unknown>[];
     /** The tickets a spec has created, each with its messages and events. */
     tickets: StubTicket[];
+    /** The ticket tags a spec has created. */
+    ticketTags: Record<string, unknown>[];
     /** How long every answer but a test endpoint's waits, in milliseconds, so a spec can see a page while it loads. */
     delayMS: number;
     /** Whether the signed-in account belongs to an organization. False is an account that still has to make one. */
@@ -48,7 +48,7 @@ interface StubTicket {
     requester: Record<string, unknown>;
     status: string;
     subject: string;
-    tagList: Record<string, unknown>[];
+    ticketTagList: Record<string, unknown>[];
     type: string;
     updatedOn: string;
 }
@@ -143,10 +143,10 @@ export interface RecordedRequest {
  * - `POST` and `DELETE /team/member/:id`  adds the account named by `accountID` to it, or removes it; any but
  *                                 the signed-in one is {@link listedAccount}
  *
- * Tags, which start empty:
+ * Ticket tags, which start empty:
  *
- * - `GET /tag` and `POST /tag`  lists them, or adds one on no tickets
- * - `GET`, `PATCH` and `DELETE /tag/:id`  reads, updates or deletes one
+ * - `GET /ticket-tag` and `POST /ticket-tag`  lists them, or adds one on no tickets
+ * - `GET`, `PATCH` and `DELETE /ticket-tag/:id`  reads, updates or deletes one
  *
  * Tickets, which start empty. The signed-in account is the requester and the actor of every change. Multipart bodies
  * are recorded with their text fields, and the names of their files under `files`:
@@ -161,7 +161,7 @@ export interface RecordedRequest {
  *                                      ignored
  * - `POST /ticket`                     opens a ticket with its first message
  * - `POST /ticket/message/:id`         adds a reply, or an internal note when `isInternal` is `'true'`
- * - `PATCH /ticket/:id`                changes the status, priority, type, team, assignee or tags, recording an
+ * - `PATCH /ticket/:id`                changes the status, priority, type, team, assignee or ticket tags, recording an
  *                                      event for each
  */
 export function startStubAPI(port: number = stubAPIPort, portalURL: string = appURL): Promise<Server> {
@@ -175,9 +175,9 @@ export function startStubAPI(port: number = stubAPIPort, portalURL: string = app
         memberOf: [],
         myTeams: [listedTeam.id],
         organizationRole: 'organization:member',
-        tags: [],
         teams: [{ ...listedTeam }],
-        tickets: []
+        tickets: [],
+        ticketTags: []
     };
 
     const server = createServer((req, res) => {
@@ -341,7 +341,7 @@ function createTicket(state: StubState, body: Record<string, unknown>): StubTick
         requester: { ...signedInPerson, email: signedInAccount.email },
         status: 'open',
         subject: String(body.subject ?? ''),
-        tagList: [],
+        ticketTagList: [],
         type: String(body.type ?? 'general'),
         updatedOn: now
     };
@@ -392,8 +392,10 @@ function changeTicket(ticket: StubTicket, body: Record<string, unknown>, state: 
         ticket.assignedAccount = assignee;
     }
 
-    if (Array.isArray(body.tagIDList)) {
-        ticket.tagList = state.tags.filter((tag) => (body.tagIDList as unknown[]).includes(tag.id));
+    if (Array.isArray(body.ticketTagIDList)) {
+        ticket.ticketTagList = state.ticketTags.filter((ticketTag) =>
+            (body.ticketTagIDList as unknown[]).includes(ticketTag.id)
+        );
     }
 
     ticket.updatedOn = now;
@@ -442,8 +444,8 @@ async function handle(
     /** The ticket at this path, if there is one. */
     const ticket = state.tickets.find((candidate) => `/ticket/${candidate.id}` === path);
 
-    /** The tag at this path, if there is one. */
-    const tag = state.tags.find((candidate) => `/tag/${String(candidate.id)}` === path);
+    /** The ticket tag at this path, if there is one. */
+    const ticketTag = state.ticketTags.find((candidate) => `/ticket-tag/${String(candidate.id)}` === path);
 
     if (req.method === 'GET') {
         /** As the API does, send the browser on to storage, here the same stub by its other host name. */
@@ -459,12 +461,12 @@ async function handle(
             return;
         }
 
-        if (path === '/tag') {
-            return send(res, 200, { data: state.tags });
+        if (path === '/ticket-tag') {
+            return send(res, 200, { data: state.ticketTags });
         }
 
-        if (tag) {
-            return send(res, 200, { data: tag });
+        if (ticketTag) {
+            return send(res, 200, { data: ticketTag });
         }
 
         if (path === '/__requests') {
@@ -670,24 +672,24 @@ async function handle(
         return send(res, 200, { data: ticket });
     }
 
-    if (path === '/tag') {
-        const created = { ...body, id: `tag-${state.tags.length + 1}`, ticketCount: 0 };
+    if (path === '/ticket-tag') {
+        const created = { ...body, id: `ticket-tag-${state.ticketTags.length + 1}`, ticketCount: 0 };
 
-        state.tags.push(created);
+        state.ticketTags.push(created);
 
         return send(res, 201, { data: created });
     }
 
-    if (tag) {
+    if (ticketTag) {
         if (req.method === 'DELETE') {
-            state.tags = state.tags.filter((candidate) => candidate !== tag);
+            state.ticketTags = state.ticketTags.filter((candidate) => candidate !== ticketTag);
 
             return send(res, 200, { data: { status: 'success' } });
         }
 
-        Object.assign(tag, body);
+        Object.assign(ticketTag, body);
 
-        return send(res, 200, { data: tag });
+        return send(res, 200, { data: ticketTag });
     }
 
     if (path === `/account/admin/${listedAccount.id}/role`) {

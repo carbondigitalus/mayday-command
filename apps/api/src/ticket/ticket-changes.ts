@@ -10,9 +10,9 @@ import TicketType from '@mayday-command/utils/enums/TicketType.enum';
 
 // Custom Modules
 import Account from 'src/database/account.entity';
-import Tag from 'src/database/tag.entity';
 import Team from 'src/database/team.entity';
 import TicketEvent from 'src/database/ticket-event.entity';
+import TicketTag from 'src/database/ticket-tag.entity';
 import Ticket from 'src/database/ticket.entity';
 
 /** Collects changes to one {@link Ticket}, with the {@link TicketEvent} that records each one, so they're saved
@@ -25,11 +25,11 @@ export default class TicketChanges {
     /** Column changes for the ticket's row. */
     private readonly values: QueryDeepPartialEntity<Ticket> = {};
 
-    /** Tags to link to the ticket. */
-    private readonly tagsAdded: Tag[] = [];
+    /** Ticket tags to link to the ticket. */
+    private readonly ticketTagsAdded: TicketTag[] = [];
 
-    /** Tags to unlink from the ticket. */
-    private readonly tagsRemoved: Tag[] = [];
+    /** Ticket tags to unlink from the ticket. */
+    private readonly ticketTagsRemoved: TicketTag[] = [];
 
     /** The assignee as of the changes so far. */
     private account: Account | null;
@@ -56,19 +56,20 @@ export default class TicketChanges {
         return this.team;
     }
 
-    /** Links `tagList` to the ticket, each with a "tag added" event holding the tag's slug. */
-    addTags(tagList: Tag[]) {
-        for (const tag of tagList) {
-            this.record(TicketEventType.TagAdded, null, tag.slug);
-            this.tagsAdded.push(tag);
+    /** Links `ticketTagList` to the ticket, each with a "ticket tag added" event holding the ticket tag's slug. */
+    addTicketTags(ticketTagList: TicketTag[]) {
+        for (const ticketTag of ticketTagList) {
+            this.record(TicketEventType.TicketTagAdded, null, ticketTag.slug);
+            this.ticketTagsAdded.push(ticketTag);
         }
     }
 
-    /** Unlinks `tagList` from the ticket, each with a "tag removed" event holding the tag's slug. */
-    removeTags(tagList: Tag[]) {
-        for (const tag of tagList) {
-            this.record(TicketEventType.TagRemoved, tag.slug, null);
-            this.tagsRemoved.push(tag);
+    /** Unlinks `ticketTagList` from the ticket, each with a "ticket tag removed" event holding the ticket tag's
+     * slug. */
+    removeTicketTags(ticketTagList: TicketTag[]) {
+        for (const ticketTag of ticketTagList) {
+            this.record(TicketEventType.TicketTagRemoved, ticketTag.slug, null);
+            this.ticketTagsRemoved.push(ticketTag);
         }
     }
 
@@ -81,14 +82,14 @@ export default class TicketChanges {
             Object.keys(this.values).length ? this.values : { updatedOn: new Date() }
         );
 
-        if (this.tagsAdded.length || this.tagsRemoved.length) {
+        if (this.ticketTagsAdded.length || this.ticketTagsRemoved.length) {
             await manager
                 .createQueryBuilder()
-                .relation(Ticket, 'tagList')
+                .relation(Ticket, 'ticketTagList')
                 .of(this.ticket.id)
                 .addAndRemove(
-                    this.tagsAdded.map((tag) => tag.id),
-                    this.tagsRemoved.map((tag) => tag.id)
+                    this.ticketTagsAdded.map((ticketTag) => ticketTag.id),
+                    this.ticketTagsRemoved.map((ticketTag) => ticketTag.id)
                 );
         }
 

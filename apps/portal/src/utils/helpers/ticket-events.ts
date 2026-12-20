@@ -34,14 +34,14 @@ export function describeEvent(event: TicketEventDTO): string {
             return `${actor} changed the priority from ${labelOf(priorityDetails, from)} to ${labelOf(priorityDetails, to)}`;
         case TicketEventType.StatusChanged:
             return `${actor} changed the status from ${labelOf(statusDetails, from)} to ${labelOf(statusDetails, to)}`;
-        case TicketEventType.TagAdded:
-            return `${actor} added the tag ${to}`;
-        case TicketEventType.TagRemoved:
-            return `${actor} removed the tag ${from}`;
         case TicketEventType.TeamArchived:
             return `The ${event.fromLabel ?? 'assigned'} team was retired, so the ticket has no team`;
         case TicketEventType.TeamChanged:
             return `${actor} changed the team from ${event.fromLabel ?? 'none'} to ${event.toLabel ?? 'none'}`;
+        case TicketEventType.TicketTagAdded:
+            return `${actor} added the ticket tag ${to}`;
+        case TicketEventType.TicketTagRemoved:
+            return `${actor} removed the ticket tag ${from}`;
         case TicketEventType.TypeChanged:
             return `${actor} changed the type from ${labelOf(typeDetails, from)} to ${labelOf(typeDetails, to)}`;
         default:

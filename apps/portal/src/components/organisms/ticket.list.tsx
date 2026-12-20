@@ -22,9 +22,9 @@ import * as React from 'react';
 import { platformRoles } from '@mayday-command/utils/constants/roles.constants';
 import { activeStatusFilter, myTeamsFilter } from '@mayday-command/utils/constants/ticket.constants';
 import OrganizationDTO from '@mayday-command/utils/dtos/Organization.dto';
-import TagDTO from '@mayday-command/utils/dtos/Tag.dto';
 import TeamDTO from '@mayday-command/utils/dtos/Team.dto';
 import TicketDTO from '@mayday-command/utils/dtos/Ticket.dto';
+import TicketTagDTO from '@mayday-command/utils/dtos/TicketTag.dto';
 import TicketPriority from '@mayday-command/utils/enums/TicketPriority.enum';
 import TicketStatus from '@mayday-command/utils/enums/TicketStatus.enum';
 import TicketType from '@mayday-command/utils/enums/TicketType.enum';
@@ -42,8 +42,8 @@ interface Filters {
     priority: string;
     search: string;
     status: string;
-    tagID: string;
     teamID: string;
+    ticketTagID: string;
     type: string;
 }
 
@@ -65,11 +65,11 @@ interface ListState {
     limit: number;
     organizationList: OrganizationDTO[];
     page: number;
-    tagList: TagDTO[];
     teamList: TeamDTO[];
     /** Whether the team list has loaded, so an empty one can be told apart from one not yet answered. */
     teamsLoaded: boolean;
     tickets: TicketDTO[];
+    ticketTagList: TicketTagDTO[];
     total: number;
 }
 
@@ -87,8 +87,8 @@ const emptyFilters: Filters = {
     priority: '',
     search: '',
     status: '',
-    tagID: '',
     teamID: '',
+    ticketTagID: '',
     type: ''
 };
 
@@ -116,7 +116,7 @@ function personName(person?: { firstName?: string; lastName?: string } | null): 
 }
 
 /** The tickets the signed-in account may see, with filters and paging. Platform staff can also filter by
- * organization, assignee and tag. The `team` view starts with the active tickets of the account's
+ * organization, assignee and ticket tag. The `team` view starts with the active tickets of the account's
  * teams, and the `mine` view with the active tickets assigned to the account, without the assignee
  * filter and column. Must render inside the portal template, which provides the account. */
 export default class TicketList extends React.Component<TicketListProps, ListState> {
@@ -136,10 +136,10 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
             limit: pageLimit,
             organizationList: [],
             page: 1,
-            tagList: [],
             teamList: [],
             teamsLoaded: false,
             tickets: [],
+            ticketTagList: [],
             total: 0
         };
         this.handleReset = this.handleReset.bind(this);
@@ -155,7 +155,7 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
 
         if (this.isStaff) {
             this.onLoadOrganizations();
-            this.onLoadTags();
+            this.onLoadTicketTags();
 
             if (this.props.view === 'team') {
                 this.onLoadTeams();
@@ -195,17 +195,6 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
             .catch((error) => console.log('Error Received:\n', error));
     }
 
-    /** Loads the tags staff can filter by. */
-    private async onLoadTags() {
-        return await axios({
-            method: 'get',
-            url: `${process.env.NEXT_PUBLIC_API_URL}/tag`,
-            withCredentials: true
-        })
-            .then((res) => this.setState({ tagList: res.data.data }))
-            .catch((error) => console.log('Error Received:\n', error));
-    }
-
     /** Loads the teams the signed-in account belongs to, for the team filter. */
     private async onLoadTeams() {
         return await axios({
@@ -231,8 +220,8 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
                 priority: filters.priority || undefined,
                 search: filters.search.trim() || undefined,
                 status: filters.status || undefined,
-                tagID: filters.tagID || undefined,
                 teamID: filters.teamID || undefined,
+                ticketTagID: filters.ticketTagID || undefined,
                 type: filters.type || undefined
             },
             url: `${process.env.NEXT_PUBLIC_API_URL}/ticket`,
@@ -250,6 +239,17 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
                 this.setState({ errorMessage: getAPIErrorMessage(error), isLoading: false });
                 console.log('Error Received:\n', error);
             });
+    }
+
+    /** Loads the ticket tags staff can filter by. */
+    private async onLoadTicketTags() {
+        return await axios({
+            method: 'get',
+            url: `${process.env.NEXT_PUBLIC_API_URL}/ticket-tag`,
+            withCredentials: true
+        })
+            .then((res) => this.setState({ ticketTagList: res.data.data }))
+            .catch((error) => console.log('Error Received:\n', error));
     }
 
     /** The cells of one ticket's row, in the order of the table's columns. */
@@ -347,10 +347,10 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
             limit,
             organizationList,
             page,
-            tagList,
             teamList,
             teamsLoaded,
             tickets,
+            ticketTagList,
             total
         } = this.state;
         const lastPage = Math.max(1, Math.ceil(total / limit));
@@ -511,9 +511,12 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
                                 this.renderFilter('assignee', 'Assignee', assigneeOptions)}
                             {this.isStaff &&
                                 this.renderFilter(
-                                    'tagID',
-                                    'Tag',
-                                    tagList.map((tag) => ({ key: String(tag.id), label: String(tag.label) }))
+                                    'ticketTagID',
+                                    'Ticket Tag',
+                                    ticketTagList.map((ticketTag) => ({
+                                        key: String(ticketTag.id),
+                                        label: String(ticketTag.label)
+                                    }))
                                 )}
                             <Button className='bg-safetyYellow font-bold text-black uppercase w-full' type='submit'>
                                 Search

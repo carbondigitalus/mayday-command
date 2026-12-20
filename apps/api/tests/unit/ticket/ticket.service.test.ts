@@ -26,10 +26,10 @@ import AssetsService from 'src/assets/assets.service';
 import Account from 'src/database/account.entity';
 import Membership from 'src/database/membership.entity';
 import Organization from 'src/database/organization.entity';
-import Tag from 'src/database/tag.entity';
 import Team from 'src/database/team.entity';
 import TicketEvent from 'src/database/ticket-event.entity';
 import TicketMessage from 'src/database/ticket-message.entity';
+import TicketTag from 'src/database/ticket-tag.entity';
 import Ticket from 'src/database/ticket.entity';
 import LoggerService from 'src/logger/logger.service';
 import TicketNotificationService from 'src/ticket/ticket-notification.service';
@@ -42,7 +42,7 @@ describe('TicketService', () => {
     let membershipRepository: { find: jest.Mock; findOne: jest.Mock };
     let teamRepository: { exists: jest.Mock; find: jest.Mock; findOne: jest.Mock };
     let organizationRepository: { exists: jest.Mock; find: jest.Mock; findOne: jest.Mock };
-    let tagRepository: { find: jest.Mock };
+    let ticketTagRepository: { find: jest.Mock };
     let ticketRepository: {
         createQueryBuilder: jest.Mock;
         find: jest.Mock;
@@ -63,8 +63,8 @@ describe('TicketService', () => {
         save: jest.Mock;
         update: jest.Mock;
     };
-    /** The tag relation builder, used both to load a ticket's tags and to change them. */
-    let tagRelation: { addAndRemove: jest.Mock; loadMany: jest.Mock; of: jest.Mock };
+    /** The ticket tag relation builder, used both to load a ticket's ticket tags and to change them. */
+    let ticketTagRelation: { addAndRemove: jest.Mock; loadMany: jest.Mock; of: jest.Mock };
     /** The chainable builder behind `GET /ticket`. */
     let listBuilder: Record<string, jest.Mock>;
 
@@ -114,9 +114,9 @@ describe('TicketService', () => {
     });
 
     beforeEach(async () => {
-        tagRelation = { addAndRemove: jest.fn(), loadMany: jest.fn().mockResolvedValue([]), of: jest.fn() };
-        tagRelation.of.mockReturnValue(tagRelation);
-        const relationRoot = { relation: jest.fn().mockReturnValue(tagRelation) };
+        ticketTagRelation = { addAndRemove: jest.fn(), loadMany: jest.fn().mockResolvedValue([]), of: jest.fn() };
+        ticketTagRelation.of.mockReturnValue(ticketTagRelation);
+        const relationRoot = { relation: jest.fn().mockReturnValue(ticketTagRelation) };
 
         listBuilder = {};
         for (const method of ['addSelect', 'andWhere', 'innerJoin', 'leftJoin', 'orderBy', 'skip', 'take']) {
@@ -156,7 +156,7 @@ describe('TicketService', () => {
             find: jest.fn().mockResolvedValue([{ id: 'org-1' }]),
             findOne: jest.fn().mockResolvedValue({ id: 'org-1' })
         };
-        tagRepository = { find: jest.fn().mockResolvedValue([]) };
+        ticketTagRepository = { find: jest.fn().mockResolvedValue([]) };
         ticketRepository = {
             createQueryBuilder: jest.fn((alias?: string) => (alias ? listBuilder : relationRoot)),
             find: jest.fn().mockResolvedValue([]),
@@ -185,7 +185,7 @@ describe('TicketService', () => {
                 { provide: getRepositoryToken(Account), useValue: accountRepository },
                 { provide: getRepositoryToken(Membership), useValue: membershipRepository },
                 { provide: getRepositoryToken(Organization), useValue: organizationRepository },
-                { provide: getRepositoryToken(Tag), useValue: tagRepository },
+                { provide: getRepositoryToken(TicketTag), useValue: ticketTagRepository },
                 { provide: getRepositoryToken(Team), useValue: teamRepository },
                 { provide: getRepositoryToken(Ticket), useValue: ticketRepository },
                 { provide: getRepositoryToken(TicketEvent), useValue: ticketEventRepository },
@@ -230,18 +230,18 @@ describe('TicketService', () => {
             expect(insertedEventTypes()).toEqual([TicketEventType.Created]);
         });
 
-        it("drops a customer's requester, assignee and tags instead of refusing the ticket", async () => {
+        it("drops a customer's requester, assignee and ticket tags instead of refusing the ticket", async () => {
             await service.create(
-                { ...data, assignedAccountID: 'agent-1', requesterID: 'cust-2', tagIDList: ['tag-1'] },
+                { ...data, assignedAccountID: 'agent-1', requesterID: 'cust-2', ticketTagIDList: ['ticket-tag-1'] },
                 undefined,
                 customer
             );
 
             expect(accountRepository.findOne).not.toHaveBeenCalled();
-            expect(tagRepository.find).not.toHaveBeenCalled();
+            expect(ticketTagRepository.find).not.toHaveBeenCalled();
             expect(manager.create).toHaveBeenCalledWith(
                 Ticket,
-                expect.objectContaining({ assignedAccount: null, requester: customer, tagList: [] })
+                expect.objectContaining({ assignedAccount: null, requester: customer, ticketTagList: [] })
             );
         });
 
@@ -289,27 +289,27 @@ describe('TicketService', () => {
             );
         });
 
-        it('lets staff set the assignee and tags, recording a tag-added event per tag', async () => {
+        it('lets staff set the assignee and ticket tags, recording a ticket-tag-added event per ticket tag', async () => {
             accountRepository.findOne.mockResolvedValueOnce(customer).mockResolvedValueOnce(otherAgent);
-            tagRepository.find.mockResolvedValue([{ id: 'tag-1', slug: 'needs-parts' }]);
+            ticketTagRepository.find.mockResolvedValue([{ id: 'ticket-tag-1', slug: 'needs-parts' }]);
 
             await service.create(
-                { ...data, assignedAccountID: 'agent-2', requesterID: 'cust-1', tagIDList: 'tag-1' },
+                { ...data, assignedAccountID: 'agent-2', requesterID: 'cust-1', ticketTagIDList: 'ticket-tag-1' },
                 undefined,
                 agent
             );
 
-            expect(tagRepository.find).toHaveBeenCalledWith({ where: { id: In(['tag-1']) } });
+            expect(ticketTagRepository.find).toHaveBeenCalledWith({ where: { id: In(['ticket-tag-1']) } });
             expect(manager.create).toHaveBeenCalledWith(
                 Ticket,
                 expect.objectContaining({
                     assignedAccount: otherAgent,
-                    tagList: [{ id: 'tag-1', slug: 'needs-parts' }]
+                    ticketTagList: [{ id: 'ticket-tag-1', slug: 'needs-parts' }]
                 })
             );
             expect(manager.insert).toHaveBeenCalledWith(TicketEvent, [
                 expect.objectContaining({ type: TicketEventType.Created }),
-                expect.objectContaining({ toValue: 'needs-parts', type: TicketEventType.TagAdded })
+                expect.objectContaining({ toValue: 'needs-parts', type: TicketEventType.TicketTagAdded })
             ]);
         });
 
@@ -554,19 +554,24 @@ describe('TicketService', () => {
             expect(listBuilder.getManyAndCount).not.toHaveBeenCalled();
         });
 
-        it('filters by tag for staff, and ignores the tag filter for customers', async () => {
-            await service.readAll({ tagID: 'tag-1' }, agent);
-            await service.readAll({ tagID: 'tag-1' }, customer);
+        it('filters by ticket tag for staff, and ignores the ticket tag filter for customers', async () => {
+            await service.readAll({ ticketTagID: 'ticket-tag-1' }, agent);
+            await service.readAll({ ticketTagID: 'ticket-tag-1' }, customer);
 
             expect(listBuilder.innerJoin).toHaveBeenCalledTimes(1);
-            expect(listBuilder.innerJoin).toHaveBeenCalledWith('ticket.tagList', 'filterTag', 'filterTag.id = :tagID', {
-                tagID: 'tag-1'
-            });
+            expect(listBuilder.innerJoin).toHaveBeenCalledWith(
+                'ticket.ticketTagList',
+                'filterTicketTag',
+                'filterTicketTag.id = :ticketTagID',
+                {
+                    ticketTagID: 'ticket-tag-1'
+                }
+            );
         });
     });
 
     describe('readOne', () => {
-        it('hides internal notes, tags and tag events from a customer', async () => {
+        it('hides internal notes, ticket tags and ticket tag events from a customer', async () => {
             const ticket = await service.readOne('ticket-1', customer);
 
             expect(ticketMessageRepository.find).toHaveBeenCalledWith(
@@ -576,23 +581,23 @@ describe('TicketService', () => {
                 expect.objectContaining({
                     where: {
                         ticket: { id: 'ticket-1' },
-                        type: Not(In([TicketEventType.TagAdded, TicketEventType.TagRemoved]))
+                        type: Not(In([TicketEventType.TicketTagAdded, TicketEventType.TicketTagRemoved]))
                     }
                 })
             );
-            expect(tagRelation.loadMany).not.toHaveBeenCalled();
-            expect(ticket.tagList).toBeUndefined();
+            expect(ticketTagRelation.loadMany).not.toHaveBeenCalled();
+            expect(ticket.ticketTagList).toBeUndefined();
         });
 
-        it('shows staff everything, including the tags', async () => {
-            tagRelation.loadMany.mockResolvedValue([{ id: 'tag-1' }]);
+        it('shows staff everything, including the ticket tags', async () => {
+            ticketTagRelation.loadMany.mockResolvedValue([{ id: 'ticket-tag-1' }]);
 
             const ticket = await service.readOne('ticket-1', agent);
 
             expect(ticketMessageRepository.find).toHaveBeenCalledWith(
                 expect.objectContaining({ where: { ticket: { id: 'ticket-1' } } })
             );
-            expect(ticket.tagList).toEqual([{ id: 'tag-1' }]);
+            expect(ticket.ticketTagList).toEqual([{ id: 'ticket-tag-1' }]);
         });
 
         it('names the people and teams in account and team events, with one query each', async () => {
@@ -869,9 +874,9 @@ describe('TicketService', () => {
                 'ticket-1',
                 {
                     assignedAccountID: 'agent-1',
-                    teamID: 'team-1',
                     priority: TicketPriority.High,
-                    tagIDList: ['tag-1'],
+                    teamID: 'team-1',
+                    ticketTagIDList: ['ticket-tag-1'],
                     type: TicketType.Bug
                 },
                 customer
@@ -879,7 +884,7 @@ describe('TicketService', () => {
 
             expect(manager.update).toHaveBeenCalledWith(Ticket, 'ticket-1', { priority: TicketPriority.High });
             expect(teamRepository.findOne).not.toHaveBeenCalled();
-            expect(tagRepository.find).not.toHaveBeenCalled();
+            expect(ticketTagRepository.find).not.toHaveBeenCalled();
         });
 
         it.each([
@@ -1095,27 +1100,27 @@ describe('TicketService', () => {
             );
         });
 
-        it('replaces the tags with the given set, adding and removing the difference', async () => {
-            tagRelation.loadMany.mockResolvedValueOnce([
-                { id: 'tag-1', slug: 'needs-parts' },
-                { id: 'tag-2', slug: 'billing' }
+        it('replaces the ticket tags with the given set, adding and removing the difference', async () => {
+            ticketTagRelation.loadMany.mockResolvedValueOnce([
+                { id: 'ticket-tag-1', slug: 'needs-parts' },
+                { id: 'ticket-tag-2', slug: 'billing' }
             ]);
-            tagRepository.find.mockResolvedValue([
-                { id: 'tag-2', slug: 'billing' },
-                { id: 'tag-3', slug: 'vip' }
+            ticketTagRepository.find.mockResolvedValue([
+                { id: 'ticket-tag-2', slug: 'billing' },
+                { id: 'ticket-tag-3', slug: 'vip' }
             ]);
 
-            await service.update('ticket-1', { tagIDList: ['tag-2', 'tag-3'] }, agent);
+            await service.update('ticket-1', { ticketTagIDList: ['ticket-tag-2', 'ticket-tag-3'] }, agent);
 
-            expect(tagRelation.addAndRemove).toHaveBeenCalledWith(['tag-3'], ['tag-1']);
+            expect(ticketTagRelation.addAndRemove).toHaveBeenCalledWith(['ticket-tag-3'], ['ticket-tag-1']);
         });
 
-        it('returns 404 when a tag does not exist', async () => {
-            tagRepository.find.mockResolvedValue([{ id: 'tag-2', slug: 'billing' }]);
+        it('returns 404 when a ticket tag does not exist', async () => {
+            ticketTagRepository.find.mockResolvedValue([{ id: 'ticket-tag-2', slug: 'billing' }]);
 
-            await expect(service.update('ticket-1', { tagIDList: ['tag-2', 'tag-9'] }, agent)).rejects.toThrow(
-                new NotFoundException('Tag not found.')
-            );
+            await expect(
+                service.update('ticket-1', { ticketTagIDList: ['ticket-tag-2', 'ticket-tag-9'] }, agent)
+            ).rejects.toThrow(new NotFoundException('Ticket tag not found.'));
         });
 
         describe('reopening a closed ticket whose assignment is no longer valid', () => {

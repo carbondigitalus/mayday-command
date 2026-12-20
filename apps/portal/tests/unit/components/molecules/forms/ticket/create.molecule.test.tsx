@@ -110,9 +110,9 @@ const members = [
     { ...staff, email: 'solo@example.com', firstName: undefined, id: 'member-2', lastName: undefined },
     staff
 ];
-const tags = [
-    { id: 'tag-1', label: 'Needs parts' },
-    { id: 'tag-2', label: 'Urgent care' }
+const ticketTags = [
+    { id: 'ticket-tag-1', label: 'Needs parts' },
+    { id: 'ticket-tag-2', label: 'Urgent care' }
 ];
 const organizations = [
     { id: 'org-1', name: 'Acme' },
@@ -137,8 +137,8 @@ function stubAPI(
             return Promise.resolve({ data: { data: members } });
         }
 
-        if (url.endsWith('/tag')) {
-            return Promise.resolve({ data: { data: tags } });
+        if (url.endsWith('/ticket-tag')) {
+            return Promise.resolve({ data: { data: ticketTags } });
         }
 
         if (url.includes('/team/')) {
@@ -172,7 +172,7 @@ function attach(files: File[]) {
 }
 
 /** Selects exactly `values` in the multiple select, as a person would, and reports the change. */
-function pickTags(select: HTMLSelectElement, values: string[]) {
+function pickTicketTags(select: HTMLSelectElement, values: string[]) {
     Array.from(select.options).forEach((option) => {
         option.selected = values.includes(option.value);
     });
@@ -335,7 +335,7 @@ describe('TicketCreateForm', () => {
             expect((screen.getByLabelText(/Assignee/) as HTMLSelectElement).value).toBe('');
         });
 
-        it('sends the requester, assignee and tags', async () => {
+        it('sends the requester, assignee and ticket tags', async () => {
             await renderForm(staff);
             choose('Organization', 'org-1');
             await waitFor(() => expect(screen.getAllByRole('option', { name: 'member-1' }).length).toBe(1));
@@ -343,11 +343,11 @@ describe('TicketCreateForm', () => {
             choose('Assignee', 'staff-1');
             fill();
 
-            const tagSelect = screen.getByLabelText(/Tags/) as HTMLSelectElement;
+            const ticketTagSelect = screen.getByLabelText(/Ticket Tags/) as HTMLSelectElement;
 
-            await waitFor(() => expect(screen.getByRole('option', { name: 'tag-2' })).toBeTruthy());
-            pickTags(tagSelect, ['tag-1']);
-            pickTags(tagSelect, ['tag-1', 'tag-2']);
+            await waitFor(() => expect(screen.getByRole('option', { name: 'ticket-tag-2' })).toBeTruthy());
+            pickTicketTags(ticketTagSelect, ['ticket-tag-1']);
+            pickTicketTags(ticketTagSelect, ['ticket-tag-1', 'ticket-tag-2']);
             submit();
 
             await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/ticket/ticket-9'));
@@ -356,19 +356,19 @@ describe('TicketCreateForm', () => {
 
             expect(sent.get('requesterID')).toBe('member-1');
             expect(sent.get('assignedAccountID')).toBe('staff-1');
-            expect(sent.getAll('tagIDList')).toEqual(['tag-1', 'tag-2']);
+            expect(sent.getAll('ticketTagIDList')).toEqual(['ticket-tag-1', 'ticket-tag-2']);
         });
 
-        it('treats a select-all tag choice as none', async () => {
+        it('treats a select-all ticket tag choice as none', async () => {
             await renderForm(staff);
-            await waitFor(() => expect(screen.getByRole('option', { name: 'tag-1' })).toBeTruthy());
+            await waitFor(() => expect(screen.getByRole('option', { name: 'ticket-tag-1' })).toBeTruthy());
 
-            const tagSelect = screen.getByLabelText(/Tags/) as HTMLSelectElement;
+            const ticketTagSelect = screen.getByLabelText(/Ticket Tags/) as HTMLSelectElement;
 
-            pickTags(tagSelect, ['tag-1']);
-            pickTags(tagSelect, ['every']);
+            pickTicketTags(ticketTagSelect, ['ticket-tag-1']);
+            pickTicketTags(ticketTagSelect, ['every']);
 
-            expect(Array.from(tagSelect.selectedOptions).map((option) => option.value)).toEqual([]);
+            expect(Array.from(ticketTagSelect.selectedOptions).map((option) => option.value)).toEqual([]);
         });
     });
 
@@ -376,6 +376,6 @@ describe('TicketCreateForm', () => {
         await renderForm();
 
         expect(screen.queryByLabelText(/Requester/)).toBeNull();
-        expect(screen.queryByLabelText(/Tags/)).toBeNull();
+        expect(screen.queryByLabelText(/Ticket Tags/)).toBeNull();
     });
 });

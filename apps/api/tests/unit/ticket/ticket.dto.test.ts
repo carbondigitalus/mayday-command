@@ -11,8 +11,8 @@ import TicketUpdateDTO from 'src/ticket/dto/update.dto';
 const pipe = new ValidationPipe({ whitelist: true });
 
 const organizationID = '0f1e2d3c-4b5a-4968-8776-655443322110';
-const tagID = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
-const otherTagID = '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e';
+const ticketTagID = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
+const otherTicketTagID = '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e';
 
 describe('TicketCreateDTO', () => {
     const base = { body: 'Water is coming through the ceiling.', organizationID, subject: 'Leak in unit 4B' };
@@ -27,12 +27,15 @@ describe('TicketCreateDTO', () => {
     });
 
     it.each([
-        ['one tag, sent as text', tagID],
-        ['several tags, sent as a list', [tagID, otherTagID]]
-    ])('accepts %s', async (_name, tagIDList) => {
-        const body: unknown = await pipe.transform({ ...base, tagIDList }, { metatype: TicketCreateDTO, type: 'body' });
+        ['one ticket tag, sent as text', ticketTagID],
+        ['several ticket tags, sent as a list', [ticketTagID, otherTicketTagID]]
+    ])('accepts %s', async (_name, ticketTagIDList) => {
+        const body: unknown = await pipe.transform(
+            { ...base, ticketTagIDList },
+            { metatype: TicketCreateDTO, type: 'body' }
+        );
 
-        expect(body).toEqual({ ...base, tagIDList });
+        expect(body).toEqual({ ...base, ticketTagIDList });
     });
 
     it.each([
@@ -41,7 +44,7 @@ describe('TicketCreateDTO', () => {
         ['an organization ID that is not a UUID', { ...base, organizationID: 'org-1' }],
         ['an unknown type', { ...base, type: 'unspecified' }],
         ['an unknown priority', { ...base, priority: 'critical' }],
-        ['a tag ID that is not a UUID', { ...base, tagIDList: [tagID, 'tag-2'] }]
+        ['a ticket tag ID that is not a UUID', { ...base, ticketTagIDList: [ticketTagID, 'ticket-tag-2'] }]
     ])('refuses %s (400)', async (_name, data) => {
         await expect(pipe.transform(data, { metatype: TicketCreateDTO, type: 'body' })).rejects.toThrow();
     });
@@ -68,8 +71,8 @@ describe('TicketUpdateDTO', () => {
 
     it.each([
         ['an unknown status', { status: 'archived' }],
-        ['tags that are not a list', { tagIDList: tagID }],
-        ['a tag ID that is not a UUID', { tagIDList: ['tag-1'] }]
+        ['ticket tags that are not a list', { ticketTagIDList: ticketTagID }],
+        ['a ticket tag ID that is not a UUID', { ticketTagIDList: ['ticket-tag-1'] }]
     ])('refuses %s (400)', async (_name, data) => {
         await expect(pipe.transform(data, { metatype: TicketUpdateDTO, type: 'body' })).rejects.toThrow();
     });

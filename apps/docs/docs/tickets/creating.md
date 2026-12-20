@@ -18,7 +18,7 @@ Choose **Create Ticket** from a ticket list. The form has these fields:
 | **Team**         | Optional. Only active teams are offered.                                                        |
 | **Requester**    | Staff only, required. Who the ticket is for: **Myself** or a member of the chosen organization. |
 | **Assignee**     | Staff only, optional. With a team, its members. Without one, only **Assign to me**.             |
-| **Tags**         | Staff only, optional. Any number of tags.                                                       |
+| **Ticket Tags**  | Staff only, optional. Any number of ticket tags.                                                |
 | **Attachments**  | Optional. See [Attachments](./attachments.md).                                                  |
 
 The form checks the organization, subject and message before it sends anything, and says what is missing. When the ticket is created, the portal opens it.
@@ -31,13 +31,13 @@ Everyone with an account can create one, but the rules differ.
 
 - They are always the requester.
 - A team is allowed.
-- A requester, assignee or tags in the request are dropped without an error.
+- A requester, assignee or ticket tags in the request are dropped without an error.
 - An organization they don't belong to is refused with "Organization not found."
 
 **Platform staff** create a ticket for any organization, on a customer's behalf.
 
 - They must name the requester: themselves, or an account that belongs to the organization. Without one, the API answers "Staff must name the requester." A requester outside the organization is refused with "The requester must belong to the ticket's organization."
-- They may set the assignee and the tags. Each tag is recorded in the history as added.
+- They may set the assignee and the ticket tags. Each ticket tag is recorded in the history as added.
 - The ticket records who created it separately from who it is for.
 
 For everyone, the organization must be active. A deactivated organization is treated as if it did not exist.
@@ -68,7 +68,7 @@ For everyone, the organization must be active. A deactivated organization is tre
 | `teamID`            | No                   | A UUID.                                                           |
 | `requesterID`       | Staff only, required | A UUID. Dropped for customers.                                    |
 | `assignedAccountID` | Staff only           | A UUID. Dropped for customers.                                    |
-| `tagIDList`         | Staff only           | A UUID, or the field repeated for several. Dropped for customers. |
+| `ticketTagIDList`   | Staff only           | A UUID, or the field repeated for several. Dropped for customers. |
 | `files`             | No                   | Up to 5 files.                                                    |
 
 It answers with the new ticket, as `GET /ticket/{ticketID}` would.

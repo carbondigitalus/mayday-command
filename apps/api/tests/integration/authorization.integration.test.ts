@@ -305,14 +305,14 @@ describe('authorization across organizations', () => {
         const { acme, admin, agent, member, owner, rival, rivalOrganization, ticketID } = await scene();
         const team = await admin.post('/team', { code: 'support', name: 'Support' });
         const teamID = team.body.data.id;
-        const tag = await admin.post('/tag', { label: 'Pay', slug: 'pay' });
+        const ticketTag = await admin.post('/ticket-tag', { label: 'Pay', slug: 'pay' });
 
         await admin.post(`/team/member/${teamID}`, { accountID: agent.account.id });
         await admin.patch(`/ticket/${ticketID}`, {
             assignedAccountID: agent.account.id,
-            teamID,
             priority: TicketPriority.High,
-            tagIDList: [tag.body.data.id],
+            teamID,
+            ticketTagIDList: [ticketTag.body.data.id],
             type: TicketType.Bug
         });
 
@@ -326,7 +326,7 @@ describe('authorization across organizations', () => {
             `assignee=${agent.account.id}`,
             'assignee=mine',
             'assignee=unassigned',
-            `tagID=${tag.body.data.id}`,
+            `ticketTagID=${ticketTag.body.data.id}`,
             'search=Payroll',
             `search=%23${number}`,
             'search=%25',

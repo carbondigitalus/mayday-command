@@ -1,14 +1,17 @@
 // Custom Modules
 import { flattenZodError } from '../../../src/schema/shared/ZodErrorFormatter';
-import { tagSchema } from '../../../src/schema/tag.schema';
+import { ticketTagSchema } from '../../../src/schema/ticket-tag.schema';
 
-describe('tagSchema', () => {
+describe('ticketTagSchema', () => {
     it('accepts a complete form, trimming both fields', () => {
-        expect(tagSchema.parse({ label: ' Urgent ', slug: ' urgent ' })).toEqual({ label: 'Urgent', slug: 'urgent' });
+        expect(ticketTagSchema.parse({ label: ' Urgent ', slug: ' urgent ' })).toEqual({
+            label: 'Urgent',
+            slug: 'urgent'
+        });
     });
 
     it('rejects blank fields', () => {
-        const result = tagSchema.safeParse({ label: ' ', slug: '' });
+        const result = ticketTagSchema.safeParse({ label: ' ', slug: '' });
 
         expect(result.error && flattenZodError(result.error)).toEqual({
             label: 'Please enter a label.',

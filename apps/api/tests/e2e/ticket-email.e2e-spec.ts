@@ -24,10 +24,10 @@ import AssetsService from 'src/assets/assets.service';
 import Account from 'src/database/account.entity';
 import Membership from 'src/database/membership.entity';
 import Organization from 'src/database/organization.entity';
-import Tag from 'src/database/tag.entity';
 import Team from 'src/database/team.entity';
 import TicketEvent from 'src/database/ticket-event.entity';
 import TicketMessage from 'src/database/ticket-message.entity';
+import TicketTag from 'src/database/ticket-tag.entity';
 import Ticket from 'src/database/ticket.entity';
 import { getEmailConnectionOptions } from 'src/email/email.connection';
 import EmailService from 'src/email/email.service';
@@ -173,8 +173,8 @@ describe('Ticket emails (e2e)', () => {
     };
 
     beforeAll(async () => {
-        /** What loading a ticket's tags asks for: a relation builder that finds none. */
-        const tagQueryBuilder = {
+        /** What loading a ticket's ticket tags asks for: a relation builder that finds none. */
+        const ticketTagQueryBuilder = {
             relation: jest
                 .fn()
                 .mockReturnValue({ of: jest.fn().mockReturnValue({ loadMany: jest.fn().mockResolvedValue([]) }) })
@@ -182,7 +182,7 @@ describe('Ticket emails (e2e)', () => {
 
         const manager = {
             create: jest.fn((_entity: unknown, data: object) => data),
-            createQueryBuilder: jest.fn().mockReturnValue(tagQueryBuilder),
+            createQueryBuilder: jest.fn().mockReturnValue(ticketTagQueryBuilder),
             find: jest.fn((_entity: unknown, options: { where: { status: TicketStatus } }) =>
                 Promise.resolve((overdue[options.where.status] ?? []).map((id) => ({ id })))
             ),
@@ -258,11 +258,11 @@ describe('Ticket emails (e2e)', () => {
                         findOne: jest.fn().mockResolvedValue({ id: organizationID })
                     }
                 },
-                { provide: getRepositoryToken(Tag), useValue: { find: jest.fn().mockResolvedValue([]) } },
+                { provide: getRepositoryToken(TicketTag), useValue: { find: jest.fn().mockResolvedValue([]) } },
                 {
                     provide: getRepositoryToken(Ticket),
                     useValue: {
-                        createQueryBuilder: jest.fn().mockReturnValue(tagQueryBuilder),
+                        createQueryBuilder: jest.fn().mockReturnValue(ticketTagQueryBuilder),
                         find: () => Promise.resolve(ticket ? [{ ...ticket }] : []),
                         findOne: () => Promise.resolve(ticket && { ...ticket }),
                         manager: { transaction: (work: (entityManager: typeof manager) => unknown) => work(manager) }

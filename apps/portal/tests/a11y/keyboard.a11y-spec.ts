@@ -365,25 +365,29 @@ describe('Keyboard and focus (accessibility)', () => {
             }
         },
         {
-            button: 'Create Tag',
+            button: 'Create Ticket Tag',
             fields: ['label', 'slug'],
-            label: 'the create tag form',
+            label: 'the create ticket tag form',
             open: () =>
-                openPage(driver, { path: '/admin/tags/create', ready: By.name('label'), role: 'platform:admin' })
+                openPage(driver, { path: '/admin/ticket-tags/create', ready: By.name('label'), role: 'platform:admin' })
         },
         {
             button: 'Save Changes',
             fields: ['label', 'slug'],
-            label: 'the tag details form',
+            label: 'the ticket tag details form',
             open: async () => {
-                const response = await fetch(`${stubAPIURL}/tag`, {
+                const response = await fetch(`${stubAPIURL}/ticket-tag`, {
                     body: JSON.stringify({ label: 'Billing', slug: 'billing' }),
                     headers: { 'Content-Type': 'application/json' },
                     method: 'POST'
                 });
                 const id = ((await response.json()) as { data: { id: string } }).data.id;
 
-                await openPage(driver, { path: `/admin/tags/${id}`, ready: By.name('label'), role: 'platform:admin' });
+                await openPage(driver, {
+                    path: `/admin/ticket-tags/${id}`,
+                    ready: By.name('label'),
+                    role: 'platform:admin'
+                });
                 await emptyField('label');
                 await emptyField('slug');
             }

@@ -19,7 +19,7 @@ interface Feature {
 const features: Feature[] = [
     {
         description:
-            'Statuses, priorities and types, assignment to teams and people, tags, internal notes and attachments. Resolved and pending tickets close on their own, and closed ones lock.',
+            'Statuses, priorities and types, assignment to teams and people, ticket tags, internal notes and attachments. Resolved and pending tickets close on their own, and closed ones lock.',
         title: 'Tickets',
         to: '/docs/tickets/lifecycle'
     },

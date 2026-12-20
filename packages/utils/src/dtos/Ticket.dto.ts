@@ -1,10 +1,10 @@
 // Custom Modules
 import Account from './Account.dto';
 import Organization from './Organization.dto';
-import Tag from './Tag.dto';
 import Team from './Team.dto';
 import TicketEvent from './TicketEvent.dto';
 import TicketMessage from './TicketMessage.dto';
+import TicketTag from './TicketTag.dto';
 import TicketPriority from '../enums/TicketPriority.enum';
 import TicketStatus from '../enums/TicketStatus.enum';
 import TicketType from '../enums/TicketType.enum';
@@ -24,7 +24,7 @@ export default class Ticket {
     assignedTeam?: Pick<Team, 'code' | 'id' | 'isActive' | 'name'> | null;
     assignedAccount?: Pick<Account, 'firstName' | 'id' | 'lastName' | 'role'> | null;
     /** Only sent to platform staff. */
-    tagList?: Tag[];
+    ticketTagList?: TicketTag[];
     createdOn?: Date;
     /** When the ticket last had any activity. */
     updatedOn?: Date;

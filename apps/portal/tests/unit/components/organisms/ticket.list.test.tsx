@@ -109,8 +109,8 @@ function request(params: object) {
             priority: undefined,
             search: undefined,
             status: undefined,
-            tagID: undefined,
             teamID: undefined,
+            ticketTagID: undefined,
             type: undefined,
             ...params
         },
@@ -399,7 +399,7 @@ describe('TicketList', () => {
             expect(screen.getByLabelText('Type')).toBeTruthy();
             expect(screen.queryByLabelText('Organization')).toBeNull();
             expect(screen.queryByLabelText('Assignee')).toBeNull();
-            expect(screen.queryByLabelText('Tag')).toBeNull();
+            expect(screen.queryByLabelText('Ticket Tag')).toBeNull();
             expect(mockAxios).toHaveBeenCalledTimes(1);
         });
 
@@ -408,8 +408,8 @@ describe('TicketList', () => {
                 Promise.resolve(
                     url.endsWith('/organization')
                         ? { data: { data: [{ id: 'org-1', name: 'Acme' }] } }
-                        : url.endsWith('/tag')
-                          ? { data: { data: [{ id: 'tag-1', label: 'Needs parts' }] } }
+                        : url.endsWith('/ticket-tag')
+                          ? { data: { data: [{ id: 'ticket-tag-1', label: 'Needs parts' }] } }
                           : answer(tickets)
                 )
             );
@@ -427,7 +427,7 @@ describe('TicketList', () => {
             choose('Type', TicketType.Bug);
             choose('Organization', 'org-1');
             choose('Assignee', 'mine');
-            choose('Tag', 'tag-1');
+            choose('Ticket Tag', 'ticket-tag-1');
             await submit();
 
             expect(mockAxios).toHaveBeenLastCalledWith(
@@ -437,7 +437,7 @@ describe('TicketList', () => {
                     priority: TicketPriority.High,
                     search: '#1042',
                     status: TicketStatus.Pending,
-                    tagID: 'tag-1',
+                    ticketTagID: 'ticket-tag-1',
                     type: TicketType.Bug
                 })
             );
@@ -446,7 +446,7 @@ describe('TicketList', () => {
             choose('Priority', 'every');
             choose('Type', 'any');
             choose('Organization', '');
-            choose('Tag', '');
+            choose('Ticket Tag', '');
             await submit();
 
             expect(mockAxios).toHaveBeenLastCalledWith(request({ assignee: 'mine', search: '#1042' }));
@@ -462,9 +462,9 @@ describe('TicketList', () => {
             expect(mockAxios).toHaveBeenLastCalledWith(request({ status: activeStatusFilter }));
         });
 
-        it('carries on without the organization and tag filters when their lists fail to load', async () => {
+        it('carries on without the organization and ticket tag filters when their lists fail to load', async () => {
             mockAxios.mockImplementation(({ url }: { url: string }) =>
-                url.endsWith('/organization') || url.endsWith('/tag')
+                url.endsWith('/organization') || url.endsWith('/ticket-tag')
                     ? Promise.reject(new Error('down'))
                     : Promise.resolve(answer(tickets))
             );
@@ -472,7 +472,7 @@ describe('TicketList', () => {
             await renderList(agent);
 
             expect(screen.getByLabelText('Organization')).toBeTruthy();
-            expect(screen.getByLabelText('Tag')).toBeTruthy();
+            expect(screen.getByLabelText('Ticket Tag')).toBeTruthy();
             expect(screen.getByText('Printer offline')).toBeTruthy();
         });
     });
