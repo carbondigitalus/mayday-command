@@ -9,6 +9,8 @@ const config = {
     setupFiles: ['<rootDir>/tests/integration/support/set-environment.ts'],
     testEnvironment: 'node',
     testMatch: ['<rootDir>/tests/integration/**/*.integration-spec.ts'],
+    /** Runs the first-run setup spec first, while the portal has not yet seen an admin. */
+    testSequencer: '<rootDir>/tests/integration/support/sequencer.cjs',
     testTimeout: 120 * 1000,
     transform: {
         '^.+\\.ts$': ['ts-jest', { tsconfig: 'tsconfig.integration.json' }]

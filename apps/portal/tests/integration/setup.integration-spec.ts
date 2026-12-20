@@ -7,6 +7,8 @@ import { resetDatabase } from './support/database';
 import { Mailbox, oneTimePasscodeOf, startMailbox } from '../../../api/tests/integration/support/mailbox';
 import { clickButton, startBrowser, waitForText, waitForURL } from '../e2e/support/browser';
 
+/** Runs first, set in `support/sequencer.cjs`: the portal remembers once it has seen an admin, and this spec needs one
+ * that hasn't, as the run starts on an empty database. */
 describe('First-run setup against the real API (browser)', () => {
     let driver: WebDriver;
     let mailbox: Mailbox;

@@ -1,8 +1,12 @@
+// Core Modules
+import { ChildProcess } from 'child_process';
+import { Server } from 'http';
+
 // NPM Modules
 import { By, WebDriver } from 'selenium-webdriver';
 
 // Custom Modules
-import { dashboardURL, loginURL, setupRegisterURL, validEmailCode } from './support/constants';
+import { setupAppPort, setupAppURL, setupStubAPIPort, setupStubAPIURL, validEmailCode } from './support/constants';
 import {
     recordedRequests,
     setAdminExists,
@@ -11,26 +15,51 @@ import {
     waitForText,
     waitForURL
 } from './support/browser';
+import { startPortal, stopPortal } from './support/servers';
+import { startStubAPI } from './support/stub-api';
+
+const dashboardURL = `${setupAppURL}/`;
+const loginURL = `${setupAppURL}/login`;
+const setupRegisterURL = `${setupAppURL}/setup/register`;
 
 describe('First-run setup (browser)', () => {
+    let app: ChildProcess;
     let driver: WebDriver;
+    let stubAPI: Server;
 
     const validPassword = 'Right-Password-1!';
 
+    /** The spec has its own stub and portal, so nothing it changes reaches another spec. */
+    const portalOptions = { distDir: '.next-setup', port: setupAppPort, stubAPIURL: setupStubAPIURL };
+
     beforeAll(async () => {
+        stubAPI = await startStubAPI(setupStubAPIPort, setupAppURL);
         driver = await startBrowser();
-    });
+    }, 60 * 1000);
 
-    /** Every other spec expects an installed portal, so the stub is put back once this one is done. */
     afterAll(async () => {
-        await setAdminExists(true);
-        await driver.quit();
+        await driver?.quit();
+
+        if (app) {
+            await stopPortal(app);
+        }
+
+        await new Promise((resolve) => stubAPI.close(resolve));
     });
 
-    /** Each test starts from a fresh install with no admin. */
-    beforeEach(async () => {
-        await setAdminExists(false);
-    });
+    /** Each test starts from a fresh install with no admin. The portal remembers once it has seen an admin, so it
+     * starts again, with the stub already saying there is none, for each test. */
+    beforeEach(
+        async () => {
+            if (app) {
+                await stopPortal(app);
+            }
+
+            await setAdminExists(false, setupStubAPIURL);
+            app = await startPortal(portalOptions);
+        },
+        3 * 60 * 1000
+    );
 
     /** Fills every field, with `email` as the admin's email. */
     const fillSetup = async (email: string) => {
@@ -43,7 +72,7 @@ describe('First-run setup (browser)', () => {
 
     /** The last admin setup the stub received for this email. */
     const lastSetup = async (email: string) =>
-        (await recordedRequests())
+        (await recordedRequests(setupStubAPIURL))
             .filter((request) => request.path === '/account/setup-admin' && request.body.email === email)
             .pop();
 
@@ -96,7 +125,7 @@ describe('First-run setup (browser)', () => {
     it('points to login when another admin finished setup first', async () => {
         await openSetup();
         await fillSetup('second@example.com');
-        await setAdminExists(true);
+        await setAdminExists(true, setupStubAPIURL);
         await (await waitForButton(driver, 'Submit')).click();
 
         await waitForText(driver, 'Setup Complete');
@@ -107,7 +136,7 @@ describe('First-run setup (browser)', () => {
     });
 
     it('sends setup to login once the admin exists', async () => {
-        await setAdminExists(true);
+        await setAdminExists(true, setupStubAPIURL);
 
         await driver.get(setupRegisterURL);
 

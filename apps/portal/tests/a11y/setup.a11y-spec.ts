@@ -5,8 +5,8 @@ import { By, WebDriver } from 'selenium-webdriver';
 import { startBrowser } from '@mayday-command/a11y-testing';
 
 // Custom Modules
+import { freshAppURL } from './support/constants';
 import { scanPage } from './support/scan-page';
-import { setAdminExists } from './support/page-helpers';
 
 describe('First-run setup (accessibility)', () => {
     let driver: WebDriver;
@@ -15,21 +15,21 @@ describe('First-run setup (accessibility)', () => {
         driver = await startBrowser();
     });
 
-    /** Every other spec expects an installed portal, so the stub is put back once this one is done. */
     afterAll(async () => {
-        await setAdminExists(true);
         await driver.quit();
     });
 
+    /** The register page is on the fresh-install portal: the shared one has seen an admin and sends it to login. */
     it('A16. the setup register page has no violations', async () => {
-        await setAdminExists(false);
-
-        await scanPage(driver, { label: 'setup register', path: '/setup/register', ready: By.name('firstName') });
+        await scanPage(driver, {
+            label: 'setup register',
+            origin: freshAppURL,
+            path: '/setup/register',
+            ready: By.name('firstName')
+        });
     });
 
     it('A17. the setup verify page has no violations', async () => {
-        await setAdminExists(true);
-
         await scanPage(driver, {
             label: 'setup verify',
             path: '/setup/verify?token=verify-token',

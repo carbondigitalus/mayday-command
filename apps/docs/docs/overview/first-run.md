@@ -15,6 +15,12 @@ A new install has no accounts, so nobody can sign in yet. The portal walks you t
 
 Setup only works while no platform admin exists. After that, `/setup/register` sends you to the login page instead, and the API refuses the setup request with a conflict error.
 
+## When the portal checks
+
+The portal asks the API whether an admin exists once, as it starts. If one does, the portal remembers that, and page requests make no API call for it. If none exists yet, or the API can't be reached at that moment, the portal asks again on each page request until it gets a yes.
+
+A portal that is already running doesn't notice a database being reset. After a reset, restart the portal so it shows setup again.
+
 ## Why setup needs email
 
 The code is sent by the API's email queue, so the API needs a working mail server configuration before this step can finish. Without one, the code never arrives and the account stays unverified.

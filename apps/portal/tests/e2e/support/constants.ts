@@ -8,11 +8,17 @@ export const forgotPasswordURL = `${appURL}/password/forgot`;
 export const loginURL = `${appURL}/login`;
 export const registerURL = `${appURL}/register`;
 export const resetPasswordURL = `${appURL}/password/reset`;
-export const setupRegisterURL = `${appURL}/setup/register`;
-export const setupVerifyURL = `${appURL}/setup/verify`;
 export const verifyEmailURL = `${appURL}/verify/email`;
 export const ticketsURL = `${appURL}/ticket`;
 export const stubAPIURL = `http://localhost:${stubAPIPort}`;
+
+/** The first-run setup spec's own portal, a dev server, and its own stub. Each of its tests needs a portal that starts
+ * with no admin, because the portal remembers once it has seen one, so the spec restarts it and shares nothing. */
+export const setupAppPort = 3175;
+export const setupStubAPIPort = 3176;
+
+export const setupAppURL = `http://localhost:${setupAppPort}`;
+export const setupStubAPIURL = `http://localhost:${setupStubAPIPort}`;
 
 /** The CSP spec's own portal, a production build, and its own stub, so it shares no state with the other specs. */
 export const cspAppPort = 3173;
