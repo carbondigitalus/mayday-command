@@ -43,7 +43,7 @@ One page of the tickets the account may see, most recently active first, with fi
 role; organization members see only their own tickets.
 
 - **Who may call it:** All roles.
-- **Query:** `status`, `assignee`, `teamID`, `limit`, `organizationID`, `page`, `priority`, `requesterID`, `search`, `tagID`, `type`.
+- **Query:** `status`, `assignee`, `teamID`, `limit`, `organizationID`, `page`, `priority`, `requesterID`, `search`, `ticketTagID`, `type`.
 - **Success:** 200.
 
 ## `GET /ticket/:ticketID`
