@@ -8,21 +8,21 @@ title: History and tags
 
 Every change to a ticket is recorded as an event that says who changed what, from which value to which. Events are written by the API and never edited. Replies are not events, and they are listed separately.
 
-| Event                 | What it records                                                            |
-| --------------------- | -------------------------------------------------------------------------- |
-| `created`             | The ticket was created.                                                    |
-| `status-changed`      | The status changed, from one status to another.                            |
-| `priority-changed`    | The priority changed.                                                      |
-| `type-changed`        | The type changed.                                                          |
-| `department-changed`  | The department changed, from one department to another or to none.         |
-| `department-archived` | The department was retired while the ticket was active, so it was cleared. |
-| `account-changed`     | The assignee changed, to someone else or to nobody.                        |
-| `tag-added`           | A tag was added. The event holds the tag's slug.                           |
-| `tag-removed`         | A tag was removed. The event holds the tag's slug.                         |
+| Event              | What it records                                                      |
+| ------------------ | -------------------------------------------------------------------- |
+| `created`          | The ticket was created.                                              |
+| `status-changed`   | The status changed, from one status to another.                      |
+| `priority-changed` | The priority changed.                                                |
+| `type-changed`     | The type changed.                                                    |
+| `team-changed`     | The team changed, from one team to another or to none.               |
+| `team-archived`    | The team was retired while the ticket was active, so it was cleared. |
+| `account-changed`  | The assignee changed, to someone else or to nobody.                  |
+| `tag-added`        | A tag was added. The event holds the tag's slug.                     |
+| `tag-removed`      | A tag was removed. The event holds the tag's slug.                   |
 
 The person behind an event is its actor. When the actor is empty, the system made the change, as when the timers close a ticket.
 
-For account and department events, the API also returns the names of the people and departments, so a client can read the history without further requests.
+For account and team events, the API also returns the names of the people and teams, so a client can read the history without further requests.
 
 ### In the portal
 
@@ -31,9 +31,9 @@ The ticket page shows events between the replies, in time order, as one line eac
 - Sam Staff changed the status from Open to Pending
 - Sam Staff changed the priority from Normal to High
 - Sam Staff changed the type from General to Bug
-- Sam Staff changed the department from none to Support
+- Sam Staff changed the team from none to Support
 - Sam Staff changed the assignee from nobody to Alex Agent
-- The Support department was retired, so the ticket has no department
+- The Support team was retired, so the ticket has no team
 - Sam Staff added the tag billing
 - The system changed the status from Resolved to Closed
 

@@ -36,12 +36,12 @@ There are 11 entities in `apps/api/src/database`:
 | --------------- | ------------------------------------------------------ |
 | `Account`       | People who sign in, with their optional platform role. |
 | `Asset`         | Uploaded files: logos and ticket attachments.          |
-| `Department`    | Teams of platform staff.                               |
 | `Invitation`    | Offers of a role, with status and expiry.              |
 | `Membership`    | An account's role in one organization.                 |
 | `MFAChallenge`  | Pending two-factor sign-in codes.                      |
 | `Organization`  | Customers.                                             |
 | `Tag`           | Staff-only ticket labels.                              |
+| `Team`          | Teams of platform staff.                               |
 | `Ticket`        | Tickets.                                               |
 | `TicketEvent`   | A ticket's history.                                    |
 | `TicketMessage` | Replies and internal notes, with their attachments.    |
@@ -52,8 +52,8 @@ erDiagram
     Organization ||--o{ Membership : has
     Organization ||--o{ Ticket : owns
     Account ||--o{ Ticket : requests
-    Account }o--o{ Department : "belongs to"
-    Department ||--o{ Ticket : "is assigned"
+    Account }o--o{ Team : "belongs to"
+    Team ||--o{ Ticket : "is assigned"
     Ticket }o--o{ Tag : "labelled with"
     Ticket ||--o{ TicketMessage : holds
     Ticket ||--o{ TicketEvent : records

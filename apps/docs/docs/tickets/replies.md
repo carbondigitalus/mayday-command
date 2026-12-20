@@ -36,7 +36,7 @@ If a customer sends one through the API, they are refused with "Only staff can a
 - A reply on a locked ticket is refused: customers are told "This ticket is locked. Please open a new ticket." Staff are told "This ticket is locked. Set it back to closed before replying, then lock it again."
 - Any reply counts as activity, so the ticket moves to the top of lists sorted by last activity.
 
-When a customer's reply reopens a finished ticket, the department and assignee are checked again. See [Who can see and change what](./permissions.md#reopening-a-finished-ticket).
+When a customer's reply reopens a finished ticket, the team and assignee are checked again. See [Who can see and change what](./permissions.md#reopening-a-finished-ticket).
 
 ## Emails
 

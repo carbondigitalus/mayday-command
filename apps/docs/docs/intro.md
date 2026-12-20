@@ -28,7 +28,7 @@ Mayday Command is built around that everyday workflow, and your team can run it 
 - [First-run setup](./overview/first-run.md) walks through creating the first admin account.
 - [Tickets](./tickets/lifecycle.md) explains statuses, replies, attachments and who sees what.
 - [Accounts and security](./accounts/roles.md) covers roles, signing in, passwords and two-factor.
-- [Organizations and admin](./organizations/organizations.md) covers customers, invitations, departments, tags and the admin area.
+- [Organizations and admin](./organizations/organizations.md) covers customers, invitations, teams, tags and the admin area.
 - [Email notifications](./email/notifications.md) lists every email and when it is sent.
 - [Configuration](./operations/configuration.md) lists every environment variable, and the [API reference](./api/overview.md) lists every route.
 - [Every portal page](./overview/portal-pages.md) maps each page to its documentation.
