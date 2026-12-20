@@ -36,13 +36,13 @@ describe('Staff tickets (accessibility)', () => {
         await driver.quit();
     });
 
-    it('C1. the department tickets have no violations', async () => {
+    it('C1. the team tickets have no violations', async () => {
         await resetTickets();
         await seedTicket();
 
         await scanPage(driver, {
-            label: 'department tickets',
-            path: '/ticket/department',
+            label: 'team tickets',
+            path: '/ticket/team',
             ready: By.xpath(`//a[contains(., "${subject}")]`),
             role
         });

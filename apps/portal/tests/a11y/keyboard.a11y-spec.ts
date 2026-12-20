@@ -344,19 +344,19 @@ describe('Keyboard and focus (accessibility)', () => {
             }
         },
         {
-            button: 'Create Department',
+            button: 'Create Team',
             fields: ['name', 'code'],
-            label: 'the create department form',
+            label: 'the create team form',
             open: () =>
-                openPage(driver, { path: '/admin/departments/create', ready: By.name('name'), role: 'platform:admin' })
+                openPage(driver, { path: '/admin/teams/create', ready: By.name('name'), role: 'platform:admin' })
         },
         {
             button: 'Save Changes',
             fields: ['name', 'code'],
-            label: 'the department details form',
+            label: 'the team details form',
             open: async () => {
                 await openPage(driver, {
-                    path: '/admin/departments/department-1',
+                    path: '/admin/teams/team-1',
                     ready: By.name('name'),
                     role: 'platform:admin'
                 });
@@ -506,11 +506,11 @@ describe('Keyboard and focus (accessibility)', () => {
     });
 
     it('K7. a valid submit goes through without any field marked invalid', async () => {
-        await openPage(driver, { path: '/admin/departments/create', ready: By.name('name'), role: 'platform:admin' });
+        await openPage(driver, { path: '/admin/teams/create', ready: By.name('name'), role: 'platform:admin' });
         await type(driver, 'name', 'Facilities');
         await type(driver, 'code', 'facilities');
-        await pressButton(driver, 'Create Department');
-        await driver.wait(until.urlContains('/admin/departments'), 20 * 1000);
+        await pressButton(driver, 'Create Team');
+        await driver.wait(until.urlContains('/admin/teams'), 20 * 1000);
         await driver.wait(async () => !(await driver.getCurrentUrl()).includes('/create'), 20 * 1000);
 
         expect(await driver.findElements(By.css('[aria-invalid="true"]'))).toHaveLength(0);
@@ -668,11 +668,11 @@ describe('Keyboard and focus (accessibility)', () => {
             previous: Key.ARROW_LEFT
         },
         {
-            label: 'a department',
+            label: 'a team',
             next: Key.ARROW_RIGHT,
             open: () =>
                 openPage(driver, {
-                    path: '/admin/departments/department-1',
+                    path: '/admin/teams/team-1',
                     ready: By.css('[role="tab"]'),
                     role: 'platform:admin'
                 }),
@@ -848,11 +848,11 @@ describe('Keyboard and focus (accessibility)', () => {
     const isMainFocused = () => driver.executeScript<boolean>('return document.activeElement.id === "main-content"');
 
     it('K15. after a form sends the visitor to another page, focus is on that page, not on the page behind', async () => {
-        await openPage(driver, { path: '/admin/departments/create', ready: By.name('name'), role: 'platform:admin' });
+        await openPage(driver, { path: '/admin/teams/create', ready: By.name('name'), role: 'platform:admin' });
         await type(driver, 'name', 'Reception');
         await type(driver, 'code', 'reception');
-        await pressButton(driver, 'Create Department');
-        await driver.wait(async () => (await driver.getCurrentUrl()).endsWith('/admin/departments'), 20 * 1000);
+        await pressButton(driver, 'Create Team');
+        await driver.wait(async () => (await driver.getCurrentUrl()).endsWith('/admin/teams'), 20 * 1000);
         await driver.sleep(1000);
 
         expect(await isMainFocused()).toBe(true);

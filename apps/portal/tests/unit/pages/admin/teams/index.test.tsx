@@ -3,7 +3,7 @@ import { act, render, screen } from '@testing-library/react';
 import * as React from 'react';
 
 // Custom Modules
-import AdminDepartmentsPage from '../../../../../src/pages/admin/departments';
+import AdminTeamsPage from '../../../../../src/pages/admin/teams';
 
 /** Stands in for `axios`, which the page calls as a function with a config object. */
 const mockAxios = jest.fn();
@@ -18,22 +18,22 @@ jest.mock('../../../../../src/components/templates', () => ({
 }));
 
 /** Midday, so the date shown is the same in every time zone the tests run in. */
-const departments = [
+const teams = [
     {
         code: 'buildings',
-        id: 'dept-1',
+        id: 'team-1',
         isActive: true,
         memberCount: 3,
         name: 'Buildings',
         updatedOn: '2026-12-03T12:00:00.000Z'
     },
-    { code: 'it-support', id: 'dept-2', isActive: false, memberCount: 0, name: 'IT Support' }
+    { code: 'it-support', id: 'team-2', isActive: false, memberCount: 0, name: 'IT Support' }
 ];
 
 /** Renders the page and lets its load finish. */
 async function renderPage() {
     await act(async () => {
-        render(<AdminDepartmentsPage />);
+        render(<AdminTeamsPage />);
     });
 }
 
@@ -45,19 +45,19 @@ function rows() {
         .map((row) => Array.from(row.children).map((cell) => cell.textContent));
 }
 
-describe('AdminDepartmentsPage', () => {
+describe('AdminTeamsPage', () => {
     beforeEach(() => {
         mockAxios.mockReset();
     });
 
-    it('requests the departments and shows each in a table row', async () => {
-        mockAxios.mockResolvedValueOnce({ data: { data: departments } });
+    it('requests the teams and shows each in a table row', async () => {
+        mockAxios.mockResolvedValueOnce({ data: { data: teams } });
 
         await renderPage();
 
         expect(mockAxios).toHaveBeenCalledWith({
             method: 'get',
-            url: `${process.env.NEXT_PUBLIC_API_URL}/department`,
+            url: `${process.env.NEXT_PUBLIC_API_URL}/team`,
             withCredentials: true
         });
         expect(screen.getAllByRole('columnheader').map((column) => column.textContent)).toEqual([
@@ -71,39 +71,37 @@ describe('AdminDepartmentsPage', () => {
             ['Buildings', 'buildings', '3', 'Active', '12/3/2026'],
             ['IT Support', 'it-support', '0', 'Inactive', '']
         ]);
-        expect(screen.getByRole('link', { name: 'Buildings' }).getAttribute('href')).toBe('/admin/departments/dept-1');
+        expect(screen.getByRole('link', { name: 'Buildings' }).getAttribute('href')).toBe('/admin/teams/team-1');
     });
 
-    it('links to the create form, even before the departments arrive', () => {
+    it('links to the create form, even before the teams arrive', () => {
         mockAxios.mockReturnValueOnce(new Promise(() => undefined));
 
-        render(<AdminDepartmentsPage />);
+        render(<AdminTeamsPage />);
 
-        expect(screen.getByRole('link', { name: 'Create Department' }).getAttribute('href')).toBe(
-            '/admin/departments/create'
-        );
+        expect(screen.getByRole('link', { name: 'Create Team' }).getAttribute('href')).toBe('/admin/teams/create');
     });
 
     it('says it is loading until the answer arrives', () => {
         mockAxios.mockReturnValueOnce(new Promise(() => undefined));
 
-        render(<AdminDepartmentsPage />);
+        render(<AdminTeamsPage />);
 
-        expect(screen.getByText('Loading departments...')).toBeTruthy();
+        expect(screen.getByText('Loading teams...')).toBeTruthy();
     });
 
-    it('says when there are no departments', async () => {
+    it('says when there are no teams', async () => {
         mockAxios.mockResolvedValueOnce({ data: { data: [] } });
 
         await renderPage();
 
-        expect(screen.getByText('There are no departments yet.')).toBeTruthy();
+        expect(screen.getByText('There are no teams yet.')).toBeTruthy();
         expect(screen.queryByRole('grid')).toBeNull();
     });
 
     it.each([
         [{ response: { data: { message: 'Forbidden resource' } } }, 'Forbidden resource'],
-        [{}, 'Unable to load departments.']
+        [{}, 'Unable to load teams.']
     ])('shows an error, and no empty message, when the load fails', async (error, message) => {
         const log = jest.spyOn(console, 'log').mockImplementation(() => undefined);
         mockAxios.mockRejectedValueOnce(error);
@@ -111,7 +109,7 @@ describe('AdminDepartmentsPage', () => {
         await renderPage();
 
         expect(screen.getByText(message)).toBeTruthy();
-        expect(screen.queryByText('There are no departments yet.')).toBeNull();
+        expect(screen.queryByText('There are no teams yet.')).toBeNull();
         expect(log).toHaveBeenCalledWith('Error Received:\n', error);
         log.mockRestore();
     });

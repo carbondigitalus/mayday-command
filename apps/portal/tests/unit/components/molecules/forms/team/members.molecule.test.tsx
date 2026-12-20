@@ -6,7 +6,7 @@ import * as React from 'react';
 import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
 
 // Custom Modules
-import DepartmentMembersForm from '@/components/molecules/forms/department/members.molecule';
+import TeamMembersForm from '@/components/molecules/forms/team/members.molecule';
 
 /** Stands in for `axios`, which the form calls as a function with a config object. */
 const mockAxios = jest.fn();
@@ -40,7 +40,7 @@ const john = {
     password: ''
 };
 
-const memberURL = `${process.env.NEXT_PUBLIC_API_URL}/department/member/dept-1`;
+const memberURL = `${process.env.NEXT_PUBLIC_API_URL}/team/member/team-1`;
 
 /** The search's answer holding `data`. */
 function found(data: object[]) {
@@ -67,7 +67,7 @@ function emailsIn(name: string) {
         .map((element) => element.textContent);
 }
 
-describe('DepartmentMembersForm', () => {
+describe('TeamMembersForm', () => {
     let log: jest.SpyInstance;
 
     beforeEach(() => {
@@ -80,21 +80,21 @@ describe('DepartmentMembersForm', () => {
     });
 
     it('lists the members, or says there are none', () => {
-        const { unmount } = render(<DepartmentMembersForm departmentID='dept-1' memberList={[jane]} />);
+        const { unmount } = render(<TeamMembersForm memberList={[jane]} teamID='team-1' />);
 
         expect(emailsIn('Members')).toEqual(['jane@example.com']);
         expect(screen.getByText('Platform Admin')).toBeTruthy();
         unmount();
 
-        render(<DepartmentMembersForm departmentID='dept-1' memberList={[]} />);
+        render(<TeamMembersForm memberList={[]} teamID='team-1' />);
 
-        expect(screen.getByText('This department has no members yet.')).toBeTruthy();
+        expect(screen.getByText('This team has no members yet.')).toBeTruthy();
     });
 
     it('searches active platform staff, leaving out members, and adds one', async () => {
         mockAxios.mockResolvedValueOnce(found([jane, john]));
         mockAxios.mockResolvedValueOnce({});
-        render(<DepartmentMembersForm departmentID='dept-1' memberList={[jane]} />);
+        render(<TeamMembersForm memberList={[jane]} teamID='team-1' />);
 
         await search(' jo ');
 
@@ -121,7 +121,7 @@ describe('DepartmentMembersForm', () => {
 
     it('says when a search finds nobody', async () => {
         mockAxios.mockResolvedValueOnce(found([]));
-        render(<DepartmentMembersForm departmentID='dept-1' memberList={[]} />);
+        render(<TeamMembersForm memberList={[]} teamID='team-1' />);
 
         await search('');
 
@@ -131,7 +131,7 @@ describe('DepartmentMembersForm', () => {
 
     it('removes a member only after confirming', async () => {
         mockAxios.mockResolvedValueOnce({});
-        render(<DepartmentMembersForm departmentID='dept-1' memberList={[jane, john]} />);
+        render(<TeamMembersForm memberList={[jane, john]} teamID='team-1' />);
 
         await click('Remove jane@example.com');
         await click('Cancel');
@@ -154,20 +154,20 @@ describe('DepartmentMembersForm', () => {
         const refusal = (message: string) => ({ response: { data: { message } } });
         mockAxios.mockRejectedValueOnce(refusal('Search failed.'));
         mockAxios.mockResolvedValueOnce(found([john]));
-        mockAxios.mockRejectedValueOnce(refusal('That account is already in this department.'));
-        mockAxios.mockRejectedValueOnce(refusal('That account is not in this department.'));
-        render(<DepartmentMembersForm departmentID='dept-1' memberList={[jane]} />);
+        mockAxios.mockRejectedValueOnce(refusal('That account is already in this team.'));
+        mockAxios.mockRejectedValueOnce(refusal('That account is not in this team.'));
+        render(<TeamMembersForm memberList={[jane]} teamID='team-1' />);
 
         await search('john');
         expect(screen.getByText('Search failed.')).toBeTruthy();
 
         await search('john');
         await click('Add john@example.com');
-        expect(screen.getByText('That account is already in this department.')).toBeTruthy();
+        expect(screen.getByText('That account is already in this team.')).toBeTruthy();
 
         await click('Remove jane@example.com');
         await click('Yes, Remove');
-        expect(screen.getByText('That account is not in this department.')).toBeTruthy();
+        expect(screen.getByText('That account is not in this team.')).toBeTruthy();
         expect(emailsIn('Members')).toEqual(['jane@example.com']);
     });
 });

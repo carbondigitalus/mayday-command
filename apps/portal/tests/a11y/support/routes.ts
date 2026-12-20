@@ -40,13 +40,13 @@ export const customerRoutes: Route[] = [
 
 /** The staff and admin routes. */
 export const staffRoutes: Route[] = [
-    { path: '/ticket/department', ready: heading, role: 'platform:agent' },
+    { path: '/ticket/team', ready: heading, role: 'platform:agent' },
     { path: '/ticket/mine', ready: heading, role: 'platform:agent' },
     { path: '/admin/accounts', ready: heading, role: 'platform:admin' },
     { path: '/admin/accounts/account-9', ready: heading, role: 'platform:admin' },
-    { path: '/admin/departments', ready: heading, role: 'platform:admin' },
-    { path: '/admin/departments/create', ready: By.name('name'), role: 'platform:admin' },
-    { path: '/admin/departments/department-1', ready: By.name('name'), role: 'platform:admin' },
+    { path: '/admin/teams', ready: heading, role: 'platform:admin' },
+    { path: '/admin/teams/create', ready: By.name('name'), role: 'platform:admin' },
+    { path: '/admin/teams/team-1', ready: By.name('name'), role: 'platform:admin' },
     { path: '/admin/tags', ready: heading, role: 'platform:admin' },
     { path: '/admin/tags/create', ready: By.name('label'), role: 'platform:admin' }
 ];

@@ -27,12 +27,12 @@ describe('AdminMenu', () => {
         expect(links[0].getAttribute('href')).toBe('/');
     });
 
-    it('lists Accounts and Departments under People', () => {
+    it('lists Accounts and Teams under People', () => {
         render(<AdminMenu />);
 
         expect(screen.getByText('People')).toBeTruthy();
         expect(screen.getByRole('link', { name: 'Accounts' }).getAttribute('href')).toBe('/admin/accounts');
-        expect(screen.getByRole('link', { name: 'Departments' }).getAttribute('href')).toBe('/admin/departments');
+        expect(screen.getByRole('link', { name: 'Teams' }).getAttribute('href')).toBe('/admin/teams');
     });
 
     it('lists Tags under Tickets', () => {

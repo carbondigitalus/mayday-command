@@ -4,7 +4,7 @@ import Router from 'next/router';
 import * as React from 'react';
 
 // Custom Modules
-import DepartmentCreateForm from '@/components/molecules/forms/department/create.molecule';
+import TeamCreateForm from '@/components/molecules/forms/team/create.molecule';
 
 /** Stands in for `axios`, which the form calls as a function with a config object. */
 const mockAxios = jest.fn();
@@ -25,19 +25,19 @@ function type(label: RegExp, value: string) {
 
 async function submit() {
     await act(async () => {
-        fireEvent.submit(screen.getByRole('form', { name: 'Create department' }));
+        fireEvent.submit(screen.getByRole('form', { name: 'Create team' }));
     });
 }
 
 /** Renders the form, fills in both fields and submits it. */
 async function fillAndSubmit(name: string, code: string) {
-    render(<DepartmentCreateForm />);
+    render(<TeamCreateForm />);
     type(/Name/, name);
     type(/Code/, code);
     await submit();
 }
 
-describe('DepartmentCreateForm', () => {
+describe('TeamCreateForm', () => {
     let log: jest.SpyInstance;
 
     beforeEach(() => {
@@ -49,7 +49,7 @@ describe('DepartmentCreateForm', () => {
         log.mockRestore();
     });
 
-    it('creates the department and returns to the list', async () => {
+    it('creates the team and returns to the list', async () => {
         mockAxios.mockResolvedValueOnce({});
 
         await fillAndSubmit('IT Support', 'it-support');
@@ -57,17 +57,17 @@ describe('DepartmentCreateForm', () => {
         expect(mockAxios).toHaveBeenCalledWith({
             data: { code: 'it-support', name: 'IT Support' },
             method: 'post',
-            url: `${process.env.NEXT_PUBLIC_API_URL}/department`,
+            url: `${process.env.NEXT_PUBLIC_API_URL}/team`,
             withCredentials: true
         });
-        expect(Router.push).toHaveBeenCalledWith('/admin/departments');
+        expect(Router.push).toHaveBeenCalledWith('/admin/teams');
     });
 
     it('asks for both fields and sends nothing when they are blank', async () => {
         await fillAndSubmit(' ', '');
 
-        expect(screen.getByText('Please enter a department name.')).toBeTruthy();
-        expect(screen.getByText('Please enter a department code.')).toBeTruthy();
+        expect(screen.getByText('Please enter a team name.')).toBeTruthy();
+        expect(screen.getByText('Please enter a team code.')).toBeTruthy();
         expect(mockAxios).not.toHaveBeenCalled();
     });
 
@@ -86,7 +86,7 @@ describe('DepartmentCreateForm', () => {
 
         await submit();
 
-        expect(Router.push).toHaveBeenCalledWith('/admin/departments');
+        expect(Router.push).toHaveBeenCalledWith('/admin/teams');
     });
 
     it("shows the API's message for any other failure", async () => {

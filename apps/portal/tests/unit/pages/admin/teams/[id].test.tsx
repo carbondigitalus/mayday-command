@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import * as React from 'react';
 
 // Custom Modules
-import AdminDepartmentPage from '../../../../../src/pages/admin/departments/[id]';
+import AdminTeamPage from '../../../../../src/pages/admin/teams/[id]';
 
 /** Stands in for `axios`, which the page calls as a function with a config object. */
 const mockAxios = jest.fn();
@@ -27,18 +27,18 @@ jest.mock('../../../../../src/components/templates', () => ({
     AdminTemplate: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>
 }));
 
-jest.mock('../../../../../src/components/molecules/forms/department/details.molecule', () => ({
+jest.mock('../../../../../src/components/molecules/forms/team/details.molecule', () => ({
     __esModule: true,
-    default: ({ onSaved }: { onSaved: (department: { name: string }) => void }) => (
+    default: ({ onSaved }: { onSaved: (team: { name: string }) => void }) => (
         <button onClick={() => onSaved({ name: 'Facilities' })}>save</button>
     )
 }));
 
-jest.mock('../../../../../src/components/molecules/forms/department/members.molecule', () => ({
+jest.mock('../../../../../src/components/molecules/forms/team/members.molecule', () => ({
     __esModule: true,
-    default: ({ departmentID, memberList }: { departmentID: string; memberList: { id: string }[] }) => (
+    default: ({ memberList, teamID }: { memberList: { id: string }[]; teamID: string }) => (
         <p>
-            members of {departmentID}: {memberList.length}
+            members of {teamID}: {memberList.length}
         </p>
     )
 }));
@@ -56,36 +56,36 @@ jest.mock('@heroui/react', () => ({
     )
 }));
 
-const answer = { data: { data: { code: 'buildings', id: 'dept-1', isActive: true, name: 'Buildings' } } };
+const answer = { data: { data: { code: 'buildings', id: 'team-1', isActive: true, name: 'Buildings' } } };
 
-/** Renders the page for dept-1 and lets its load finish. */
+/** Renders the page for team-1 and lets its load finish. */
 async function renderPage() {
-    mockQuery = { id: 'dept-1' };
+    mockQuery = { id: 'team-1' };
 
     await act(async () => {
-        render(<AdminDepartmentPage />);
+        render(<AdminTeamPage />);
     });
 }
 
-describe('AdminDepartmentPage', () => {
+describe('AdminTeamPage', () => {
     beforeEach(() => {
         mockAxios.mockReset();
         mockQuery = {};
     });
 
-    it('loads the department, and shows its new name once saved', async () => {
+    it('loads the team, and shows its new name once saved', async () => {
         mockAxios.mockResolvedValueOnce(answer);
 
         await renderPage();
 
         expect(mockAxios).toHaveBeenCalledWith({
             method: 'get',
-            url: `${process.env.NEXT_PUBLIC_API_URL}/department/dept-1`,
+            url: `${process.env.NEXT_PUBLIC_API_URL}/team/team-1`,
             withCredentials: true
         });
         expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Buildings');
         expect(screen.getByRole('region', { name: 'Details' }).textContent).toBe('save');
-        expect(screen.getByRole('region', { name: 'Members' }).textContent).toBe('members of dept-1: 0');
+        expect(screen.getByRole('region', { name: 'Members' }).textContent).toBe('members of team-1: 0');
 
         fireEvent.click(screen.getByRole('button', { name: 'save' }));
 
@@ -94,14 +94,14 @@ describe('AdminDepartmentPage', () => {
 
     it('waits for the ID, then loads once Next fills it in', async () => {
         mockAxios.mockResolvedValueOnce(answer);
-        const { rerender } = render(<AdminDepartmentPage />);
+        const { rerender } = render(<AdminTeamPage />);
 
         expect(mockAxios).not.toHaveBeenCalled();
-        expect(screen.getByText('Loading department...')).toBeTruthy();
+        expect(screen.getByText('Loading team...')).toBeTruthy();
 
-        mockQuery = { id: 'dept-1' };
+        mockQuery = { id: 'team-1' };
         await act(async () => {
-            rerender(<AdminDepartmentPage />);
+            rerender(<AdminTeamPage />);
         });
 
         expect(mockAxios).toHaveBeenCalledTimes(1);
@@ -110,12 +110,12 @@ describe('AdminDepartmentPage', () => {
 
     it('shows an error when the load fails', async () => {
         const log = jest.spyOn(console, 'log').mockImplementation(() => undefined);
-        mockAxios.mockRejectedValueOnce({ response: { data: { message: 'Department not found.' } } });
+        mockAxios.mockRejectedValueOnce({ response: { data: { message: 'Team not found.' } } });
 
         await renderPage();
 
-        expect(screen.getByText('Department not found.')).toBeTruthy();
-        expect(screen.queryByText('Loading department...')).toBeNull();
+        expect(screen.getByText('Team not found.')).toBeTruthy();
+        expect(screen.queryByText('Loading team...')).toBeNull();
         log.mockRestore();
     });
 });

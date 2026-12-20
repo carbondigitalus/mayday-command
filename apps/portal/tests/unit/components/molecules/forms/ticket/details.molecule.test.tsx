@@ -85,7 +85,7 @@ const ann = { firstName: 'Ann', id: 'staff-2', lastName: 'Agent' };
 
 const ticket = {
     assignedAccount: null,
-    assignedDepartment: null,
+    assignedTeam: null,
     createdOn: new Date('2026-12-01T10:00:00Z'),
     id: 'ticket-1',
     organization: { id: 'o', name: 'Acme' },
@@ -145,7 +145,7 @@ describe('TicketDetailsForm', () => {
                 });
             }
 
-            if (url.includes('/department/')) {
+            if (url.includes('/team/')) {
                 return Promise.resolve({ data: { data: { accountList: [ann] } } });
             }
 
@@ -177,8 +177,8 @@ describe('TicketDetailsForm', () => {
             expect(mockAxios).not.toHaveBeenCalled();
         });
 
-        it('shows the department and assignee by name', () => {
-            renderPanel(customer, { assignedAccount: ann, assignedDepartment: { id: 'dep-1', name: 'IT' } });
+        it('shows the team and assignee by name', () => {
+            renderPanel(customer, { assignedAccount: ann, assignedTeam: { id: 'dep-1', name: 'IT' } });
 
             expect(screen.getByText('IT')).toBeTruthy();
             expect(screen.getByText('Ann Agent')).toBeTruthy();
@@ -233,8 +233,8 @@ describe('TicketDetailsForm', () => {
     });
 
     describe('as staff', () => {
-        it('loads departments, tags and assignees, and offers active departments only', async () => {
-            renderPanel(agent, { assignedDepartment: { id: 'dep-1', name: 'IT' } });
+        it('loads teams, tags and assignees, and offers active teams only', async () => {
+            renderPanel(agent, { assignedTeam: { id: 'dep-1', name: 'IT' } });
 
             await waitFor(() => expect(screen.getByRole('option', { name: 'dep-1' })).toBeTruthy());
             expect(screen.queryByRole('option', { name: 'dep-2' })).toBeNull();
@@ -253,15 +253,15 @@ describe('TicketDetailsForm', () => {
             expect((await lastPatch()).data).toEqual(body);
         });
 
-        it('saves a department, and clears it with None', async () => {
-            renderPanel(agent, { assignedDepartment: { id: 'dep-1', name: 'IT' } });
+        it('saves a team, and clears it with None', async () => {
+            renderPanel(agent, { assignedTeam: { id: 'dep-1', name: 'IT' } });
             await waitFor(() => expect(screen.getByRole('option', { name: 'dep-1' })).toBeTruthy());
-            choose('Department', 'none');
+            choose('Team', 'none');
 
-            expect((await lastPatch()).data).toEqual({ departmentID: null });
+            expect((await lastPatch()).data).toEqual({ teamID: null });
         });
 
-        it('offers Assign to me without a department, and saves the assignee', async () => {
+        it('offers Assign to me without a team, and saves the assignee', async () => {
             renderPanel(agent);
 
             expect(within(screen.getByLabelText('Assignee')).getByRole('option', { name: 'staff-1' })).toBeTruthy();
@@ -277,8 +277,8 @@ describe('TicketDetailsForm', () => {
             expect(within(screen.getByLabelText('Assignee')).getByRole('option', { name: 'staff-2' })).toBeTruthy();
         });
 
-        it('does not add an assignee twice, and reloads assignees when the department changes', async () => {
-            const { rerender } = renderPanel(agent, { assignedAccount: ann, assignedDepartment: { id: 'dep-1' } });
+        it('does not add an assignee twice, and reloads assignees when the team changes', async () => {
+            const { rerender } = renderPanel(agent, { assignedAccount: ann, assignedTeam: { id: 'dep-1' } });
 
             await waitFor(() =>
                 expect(
@@ -287,7 +287,7 @@ describe('TicketDetailsForm', () => {
             );
 
             mockAxios.mockClear();
-            rerender({ assignedAccount: null, assignedDepartment: null });
+            rerender({ assignedAccount: null, assignedTeam: null });
             await waitFor(() => expect(screen.queryByRole('option', { name: 'staff-2' })).toBeNull());
             expect(mockAxios).not.toHaveBeenCalled();
         });
@@ -318,7 +318,7 @@ describe('TicketDetailsForm', () => {
 
         it('keeps going when the lists fail to load', async () => {
             mockAxios.mockRejectedValue(new Error('down'));
-            renderPanel(agent, { assignedDepartment: { id: 'dep-1' } });
+            renderPanel(agent, { assignedTeam: { id: 'dep-1' } });
 
             await waitFor(() => expect(console.log).toHaveBeenCalledTimes(3));
             expect(screen.getByLabelText('Status')).toBeTruthy();

@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import * as React from 'react';
 
 // Custom Modules
-import DepartmentDetailsForm from '@/components/molecules/forms/department/details.molecule';
+import TeamDetailsForm from '@/components/molecules/forms/team/details.molecule';
 
 /** Stands in for `axios`, which the form calls as a function with a config object. */
 const mockAxios = jest.fn();
@@ -19,7 +19,7 @@ jest.mock('@heroui/ripple', () => ({
     useRipple: () => ({ onClear: jest.fn(), onPress: jest.fn(), ripples: [] })
 }));
 
-const department = { code: 'buildings', id: 'dept-1', isActive: true, name: 'Buildings' };
+const team = { code: 'buildings', id: 'team-1', isActive: true, name: 'Buildings' };
 const onSaved = jest.fn();
 
 function type(label: RegExp, value: string) {
@@ -32,7 +32,7 @@ function toggleActive() {
 
 async function submit() {
     await act(async () => {
-        fireEvent.submit(screen.getByRole('form', { name: 'Edit department' }));
+        fireEvent.submit(screen.getByRole('form', { name: 'Edit team' }));
     });
 }
 
@@ -47,17 +47,17 @@ function request(data: object) {
     return {
         data,
         method: 'patch',
-        url: `${process.env.NEXT_PUBLIC_API_URL}/department/dept-1`,
+        url: `${process.env.NEXT_PUBLIC_API_URL}/team/team-1`,
         withCredentials: true
     };
 }
 
-describe('DepartmentDetailsForm', () => {
+describe('TeamDetailsForm', () => {
     let log: jest.SpyInstance;
 
     beforeEach(() => {
         jest.clearAllMocks();
-        mockAxios.mockResolvedValue({ data: { data: department } });
+        mockAxios.mockResolvedValue({ data: { data: team } });
         log = jest.spyOn(console, 'log').mockImplementation(() => undefined);
     });
 
@@ -66,15 +66,15 @@ describe('DepartmentDetailsForm', () => {
     });
 
     it('saves the changed fields and says so, until something changes again', async () => {
-        render(<DepartmentDetailsForm department={department} onSaved={onSaved} />);
+        render(<TeamDetailsForm onSaved={onSaved} team={team} />);
         type(/Name/, ' Facilities ');
         type(/Code/, 'facilities');
 
         await submit();
 
         expect(mockAxios).toHaveBeenCalledWith(request({ code: 'facilities', isActive: true, name: 'Facilities' }));
-        expect(onSaved).toHaveBeenCalledWith(department);
-        expect(screen.getByRole('status').textContent).toBe('Department saved.');
+        expect(onSaved).toHaveBeenCalledWith(team);
+        expect(screen.getByRole('status').textContent).toBe('Team saved.');
 
         type(/Name/, 'Facility');
 
@@ -82,11 +82,11 @@ describe('DepartmentDetailsForm', () => {
     });
 
     it('sends nothing while a field is blank, even after confirming a deactivation', async () => {
-        render(<DepartmentDetailsForm department={department} onSaved={onSaved} />);
+        render(<TeamDetailsForm onSaved={onSaved} team={team} />);
         type(/Name/, ' ');
         await submit();
 
-        expect(screen.getByText('Please enter a department name.')).toBeTruthy();
+        expect(screen.getByText('Please enter a team name.')).toBeTruthy();
 
         type(/Name/, 'Buildings');
         toggleActive();
@@ -94,12 +94,12 @@ describe('DepartmentDetailsForm', () => {
         type(/Code/, '');
         await click('Yes, Deactivate');
 
-        expect(screen.getByText('Please enter a department code.')).toBeTruthy();
+        expect(screen.getByText('Please enter a team code.')).toBeTruthy();
         expect(mockAxios).not.toHaveBeenCalled();
     });
 
     it('asks before deactivating', async () => {
-        render(<DepartmentDetailsForm department={department} onSaved={onSaved} />);
+        render(<TeamDetailsForm onSaved={onSaved} team={team} />);
         toggleActive();
         await submit();
 
@@ -113,7 +113,7 @@ describe('DepartmentDetailsForm', () => {
     });
 
     it('stays active when the deactivation is cancelled', async () => {
-        render(<DepartmentDetailsForm department={department} onSaved={onSaved} />);
+        render(<TeamDetailsForm onSaved={onSaved} team={team} />);
         toggleActive();
         await submit();
 
@@ -124,7 +124,7 @@ describe('DepartmentDetailsForm', () => {
     });
 
     it('reactivates without asking', async () => {
-        render(<DepartmentDetailsForm department={{ id: 'dept-1', isActive: false }} onSaved={onSaved} />);
+        render(<TeamDetailsForm onSaved={onSaved} team={{ id: 'team-1', isActive: false }} />);
         type(/Name/, 'Buildings');
         type(/Code/, 'buildings');
         toggleActive();
@@ -136,7 +136,7 @@ describe('DepartmentDetailsForm', () => {
 
     it('reports a taken code on the field', async () => {
         mockAxios.mockRejectedValueOnce({ response: { status: 409 } });
-        render(<DepartmentDetailsForm department={department} onSaved={onSaved} />);
+        render(<TeamDetailsForm onSaved={onSaved} team={team} />);
 
         await submit();
 
@@ -145,11 +145,11 @@ describe('DepartmentDetailsForm', () => {
     });
 
     it("shows the API's message for any other failure", async () => {
-        mockAxios.mockRejectedValueOnce({ response: { data: { message: 'Department not found.' }, status: 404 } });
-        render(<DepartmentDetailsForm department={department} onSaved={onSaved} />);
+        mockAxios.mockRejectedValueOnce({ response: { data: { message: 'Team not found.' }, status: 404 } });
+        render(<TeamDetailsForm onSaved={onSaved} team={team} />);
 
         await submit();
 
-        expect(screen.getByText('Department not found.')).toBeTruthy();
+        expect(screen.getByText('Team not found.')).toBeTruthy();
     });
 });

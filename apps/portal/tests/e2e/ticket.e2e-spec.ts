@@ -10,7 +10,7 @@ import { By, Key, until, WebDriver, WebElement } from 'selenium-webdriver';
 import { stubAPIURL, ticketsURL } from './support/constants';
 import {
     recordedRequests,
-    resetDepartments,
+    resetTeams,
     setSignedInRole,
     startBrowser,
     waitForButton,
@@ -25,11 +25,11 @@ describe('Tickets (browser)', () => {
         driver = await startBrowser();
     });
 
-    /** Every other spec expects an account with no role and the one department, so the stub is put back once this
+    /** Every other spec expects an account with no role and the one team, so the stub is put back once this
      * one is done. */
     afterAll(async () => {
         await setSignedInRole();
-        await resetDepartments();
+        await resetTeams();
         await driver.quit();
     });
 
@@ -206,20 +206,20 @@ describe('Tickets (browser)', () => {
         return ((await response.json()) as { data: { id: string } }).data;
     };
 
-    /** Gives the stub a department the signed-in account belongs to and one it doesn't, a ticket in each, and a closed
-     * one in the first, plus one with no department. */
-    const seedDepartmentTickets = async () => {
-        const mine = await seed('POST', '/department', { code: 'harbor-desk', name: 'Harbor Desk' });
-        const other = await seed('POST', '/department', { code: 'dock-crew', name: 'Dock Crew' });
+    /** Gives the stub a team the signed-in account belongs to and one it doesn't, a ticket in each, and a closed
+     * one in the first, plus one with no team. */
+    const seedTeamTickets = async () => {
+        const mine = await seed('POST', '/team', { code: 'harbor-desk', name: 'Harbor Desk' });
+        const other = await seed('POST', '/team', { code: 'dock-crew', name: 'Dock Crew' });
 
-        await seed('POST', `/department/member/${mine.id}`, { accountID: 'account-1' });
+        await seed('POST', `/team/member/${mine.id}`, { accountID: 'account-1' });
 
-        await seed('POST', '/ticket', { body: 'x', departmentID: mine.id, subject: 'Harbor open' });
-        const finished = await seed('POST', '/ticket', { body: 'x', departmentID: mine.id, subject: 'Harbor closed' });
+        await seed('POST', '/ticket', { body: 'x', subject: 'Harbor open', teamID: mine.id });
+        const finished = await seed('POST', '/ticket', { body: 'x', subject: 'Harbor closed', teamID: mine.id });
 
         await seed('PATCH', `/ticket/${finished.id}`, { status: 'closed' });
-        await seed('POST', '/ticket', { body: 'x', departmentID: other.id, subject: 'Dock open' });
-        await seed('POST', '/ticket', { body: 'x', subject: 'No department' });
+        await seed('POST', '/ticket', { body: 'x', subject: 'Dock open', teamID: other.id });
+        await seed('POST', '/ticket', { body: 'x', subject: 'No team' });
     };
 
     /** The subject links in the ticket list. */
@@ -230,18 +230,18 @@ describe('Tickets (browser)', () => {
             )
         );
 
-    it('shows staff only the active tickets of their departments, reached from the sidebar', async () => {
-        await seedDepartmentTickets();
+    it('shows staff only the active tickets of their teams, reached from the sidebar', async () => {
+        await seedTeamTickets();
         await setSignedInRole('platform:agent');
         await driver.get(ticketsURL);
 
         await waitFor(By.xpath('//a[normalize-space(.)="Printer offline"]'));
         await (
-            await waitFor(By.xpath('//nav[@aria-label="Portal menu"]//a[normalize-space(.)="Department Tickets"]'))
+            await waitFor(By.xpath('//nav[@aria-label="Portal menu"]//a[normalize-space(.)="Team Tickets"]'))
         ).click();
-        await waitForURL(driver, '/ticket/department');
+        await waitForURL(driver, '/ticket/team');
 
-        await waitFor(By.xpath('//h1[normalize-space(.)="Department Tickets"]'));
+        await waitFor(By.xpath('//h1[normalize-space(.)="Team Tickets"]'));
         await waitFor(By.xpath('//a[normalize-space(.)="Harbor open"]'));
         await waitForText(driver, 'Harbor Desk');
 
@@ -259,21 +259,21 @@ describe('Tickets (browser)', () => {
         }, 20 * 1000);
     };
 
-    it('narrows department tickets to one department, and widens the status to include closed ones', async () => {
-        const pier = await seed('POST', '/department', { code: 'pier-team', name: 'Pier Team' });
+    it('narrows team tickets to one team, and widens the status to include closed ones', async () => {
+        const pier = await seed('POST', '/team', { code: 'pier-team', name: 'Pier Team' });
 
-        await seed('POST', `/department/member/${pier.id}`, { accountID: 'account-1' });
-        await seed('POST', '/ticket', { body: 'x', departmentID: pier.id, subject: 'Pier open' });
+        await seed('POST', `/team/member/${pier.id}`, { accountID: 'account-1' });
+        await seed('POST', '/ticket', { body: 'x', subject: 'Pier open', teamID: pier.id });
         await setSignedInRole('platform:agent');
-        await driver.get(`${ticketsURL}/department`);
+        await driver.get(`${ticketsURL}/team`);
 
         await waitForSubjects(['Harbor open', 'Pier open']);
 
-        await choose('Department', 'Pier Team');
+        await choose('Team', 'Pier Team');
         await (await waitForButton(driver, 'Search')).click();
         await waitForSubjects(['Pier open']);
 
-        await choose('Department', 'Harbor Desk');
+        await choose('Team', 'Harbor Desk');
         await (await waitForButton(driver, 'Search')).click();
         await waitForSubjects(['Harbor open']);
 

@@ -57,9 +57,9 @@ describe('Admin area (browser)', () => {
         expect(await driver.getCurrentUrl()).toBe(dashboardURL);
     });
 
-    /** The text of each row of the departments table, once it holds `count` of them. */
-    const departmentRows = async (count: number) => {
-        const rows = By.css('table[aria-label="Departments"] tbody tr');
+    /** The text of each row of the teams table, once it holds `count` of them. */
+    const teamRows = async (count: number) => {
+        const rows = By.css('table[aria-label="Teams"] tbody tr');
 
         await driver.wait(async () => (await driver.findElements(rows)).length === count, 20 * 1000);
 
@@ -72,32 +72,32 @@ describe('Admin area (browser)', () => {
         );
     };
 
-    it('lists the departments, and adds the one a platform admin creates', async () => {
+    it('lists the teams, and adds the one a platform admin creates', async () => {
         await setSignedInRole('platform:admin');
         await driver.get(adminAccountsURL);
 
-        await (await waitFor(By.linkText('Departments'))).click();
-        await waitForURL(driver, '/admin/departments');
-        expect(await departmentRows(1)).toEqual([['Buildings', 'buildings', '3', 'Active', '']]);
+        await (await waitFor(By.linkText('Teams'))).click();
+        await waitForURL(driver, '/admin/teams');
+        expect(await teamRows(1)).toEqual([['Buildings', 'buildings', '3', 'Active', '']]);
 
-        await (await waitFor(By.css('a[href="/admin/departments/create"]'))).click();
-        await waitForURL(driver, '/admin/departments/create');
+        await (await waitFor(By.css('a[href="/admin/teams/create"]'))).click();
+        await waitForURL(driver, '/admin/teams/create');
         await (await waitFor(By.name('name'))).sendKeys('IT Support');
         await driver.findElement(By.name('code')).sendKeys('it-support');
-        await (await waitForButton(driver, 'Create Department')).click();
+        await (await waitForButton(driver, 'Create Team')).click();
 
-        expect(await departmentRows(2)).toEqual([
+        expect(await teamRows(2)).toEqual([
             ['Buildings', 'buildings', '3', 'Active', ''],
             ['IT Support', 'it-support', '0', 'Active', '']
         ]);
         expect(await recordedRequests()).toContainEqual({
             body: { code: 'it-support', name: 'IT Support' },
             method: 'POST',
-            path: '/department'
+            path: '/team'
         });
     });
 
-    it('makes someone an agent, edits a department, and adds and removes them', async () => {
+    it('makes someone an agent, edits a team, and adds and removes them', async () => {
         await setSignedInRole('platform:admin');
         await driver.get(`${adminAccountsURL}/account-9`);
 
@@ -106,12 +106,12 @@ describe('Admin area (browser)', () => {
         await (await waitForButton(driver, 'Save Role')).click();
         await driver.wait(until.elementLocated(By.xpath('//p[text()="Platform Agent"]')), 20 * 1000);
 
-        await (await waitFor(By.linkText('Departments'))).click();
+        await (await waitFor(By.linkText('Teams'))).click();
         await (await waitFor(By.linkText('Buildings'))).click();
-        await waitForURL(driver, '/admin/departments/department-1');
+        await waitForURL(driver, '/admin/teams/team-1');
         await (await waitFor(By.name('name'))).sendKeys(' Team');
         await (await waitForButton(driver, 'Save Changes')).click();
-        await waitForText(driver, 'Department saved.');
+        await waitForText(driver, 'Team saved.');
         await driver.wait(until.elementLocated(By.xpath('//h1[text()="Buildings Team"]')), 20 * 1000);
 
         await (await waitFor(By.css('[role="tab"][data-key="members"]'))).click();
@@ -120,7 +120,7 @@ describe('Admin area (browser)', () => {
         await (await waitFor(By.css('button[aria-label="Add listed@example.com"]'))).click();
         await (await waitFor(By.css('button[aria-label="Remove listed@example.com"]'))).click();
         await (await waitForButton(driver, 'Yes, Remove')).click();
-        await waitForText(driver, 'This department has no members yet.');
+        await waitForText(driver, 'This team has no members yet.');
 
         expect(await recordedRequests()).toEqual(
             expect.arrayContaining([
@@ -128,10 +128,10 @@ describe('Admin area (browser)', () => {
                 {
                     body: { code: 'buildings', isActive: true, name: 'Buildings Team' },
                     method: 'PATCH',
-                    path: '/department/department-1'
+                    path: '/team/team-1'
                 },
-                { body: { accountID: 'account-9' }, method: 'POST', path: '/department/member/department-1' },
-                { body: { accountID: 'account-9' }, method: 'DELETE', path: '/department/member/department-1' }
+                { body: { accountID: 'account-9' }, method: 'POST', path: '/team/member/team-1' },
+                { body: { accountID: 'account-9' }, method: 'DELETE', path: '/team/member/team-1' }
             ])
         );
     });

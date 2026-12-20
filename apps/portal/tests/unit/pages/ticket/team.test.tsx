@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import * as React from 'react';
 
 // Custom Modules
-import TicketDepartmentPage from '../../../../src/pages/ticket/department';
+import TicketTeamPage from '../../../../src/pages/ticket/team';
 
 jest.mock('../../../../src/components/templates', () => ({
     PortalTemplate: ({ children, pageTitle }: { children?: React.ReactNode; pageTitle?: string }) => (
@@ -18,11 +18,11 @@ jest.mock('../../../../src/components/organisms/ticket.list', () => ({
     default: ({ view }: { view?: string }) => <p>ticket list: {view}</p>
 }));
 
-describe('TicketDepartmentPage', () => {
-    it('shows the department view of the ticket list in the portal, titled Department Tickets', () => {
-        render(<TicketDepartmentPage />);
+describe('TicketTeamPage', () => {
+    it('shows the team view of the ticket list in the portal, titled Team Tickets', () => {
+        render(<TicketTeamPage />);
 
-        expect(screen.getByText('ticket list: department')).toBeTruthy();
-        expect(screen.getByTestId('template').getAttribute('data-title')).toBe('Department Tickets');
+        expect(screen.getByText('ticket list: team')).toBeTruthy();
+        expect(screen.getByTestId('template').getAttribute('data-title')).toBe('Team Tickets');
     });
 });

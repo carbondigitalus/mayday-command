@@ -148,14 +148,14 @@ describe('AccountRoleForm', () => {
 
         await click('Save Role');
 
-        expect(screen.getByText(/removed from every department/)).toBeTruthy();
+        expect(screen.getByText(/removed from every team/)).toBeTruthy();
         expect(mockAxios).not.toHaveBeenCalled();
 
         await click('Yes, Change Role');
 
         expect(mockAxios).toHaveBeenCalledWith(expect.objectContaining({ data: { role: null } }));
         expect(onRoleChange).toHaveBeenCalledWith(null);
-        expect(screen.queryByText(/removed from every department/)).toBeNull();
+        expect(screen.queryByText(/removed from every team/)).toBeNull();
     });
 
     it('puts the role back when the change is cancelled', async () => {
