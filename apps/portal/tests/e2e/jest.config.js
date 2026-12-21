@@ -4,12 +4,11 @@ const config = {
     globalTeardown: '<rootDir>/tests/e2e/support/global-teardown.ts',
     /** The servers start once and the browser tests share them, so the files run one after another. */
     maxWorkers: 1,
-    rootDir: '.',
-    testEnvironment: 'node',
+    rootDir: '../..',
     testMatch: ['<rootDir>/tests/e2e/**/*.e2e-spec.ts'],
     testTimeout: 60 * 1000,
     transform: {
-        '^.+\\.ts$': ['ts-jest', { tsconfig: 'tsconfig.e2e.json' }]
+        '^.+\\.ts$': ['ts-jest', { tsconfig: 'tests/tsconfig.browser.json' }]
     }
 };
 

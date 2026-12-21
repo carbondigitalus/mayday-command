@@ -1,5 +1,6 @@
 // Core Modules
 import { ChildProcess, spawn } from 'child_process';
+import { rm } from 'fs/promises';
 import { join } from 'path';
 
 // Custom Modules
@@ -9,6 +10,9 @@ const siteDir = join(__dirname, '..', '..', '..');
 const nextBin = require.resolve('next/dist/bin/next');
 const startupTimeoutMS = 60 * 1000;
 
+/** The build directory the run keeps to itself, removed when the run ends. */
+const distDir = '.next-a11y';
+
 /** Runs a Next command against the run's own build directory. The site needs `NEXT_PUBLIC_SITE_URL` for its page
  * addresses, so it is set here and the run never depends on a `.env*` file. */
 function runNext(args: string[]): ChildProcess {
@@ -16,7 +20,7 @@ function runNext(args: string[]): ChildProcess {
         cwd: siteDir,
         env: {
             ...process.env,
-            NEXT_DIST_DIR: '.next-a11y',
+            NEXT_DIST_DIR: distDir,
             NEXT_PUBLIC_SITE_URL: siteURL,
             NEXT_TELEMETRY_DISABLED: '1',
             NODE_ENV: 'production'
@@ -80,7 +84,14 @@ export async function startSite(): Promise<ChildProcess> {
     return site;
 }
 
-/** Stops the website. */
-export function stopSite(site: ChildProcess): void {
-    site.kill();
+/** Stops the website, waits until it has gone, then removes the build directory it served. */
+export async function stopSite(site: ChildProcess): Promise<void> {
+    if (site.exitCode === null && site.signalCode === null) {
+        await new Promise((resolve) => {
+            site.once('exit', resolve);
+            site.kill();
+        });
+    }
+
+    await rm(join(siteDir, distDir), { force: true, maxRetries: 5, recursive: true, retryDelay: 200 });
 }

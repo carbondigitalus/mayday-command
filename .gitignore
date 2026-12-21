@@ -2,11 +2,11 @@
 dist
 build
 .next
-.next-csp
-.next-e2e
-.next-integration
-.next-setup
-.next-a11y
+.next-csp*
+.next-e2e*
+.next-integration*
+.next-setup*
+.next-a11y*
 .docusaurus
 node_modules
 *.tsbuildinfo

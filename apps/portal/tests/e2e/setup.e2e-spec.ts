@@ -15,6 +15,7 @@ import {
     waitForText,
     waitForURL
 } from './support/browser';
+import { removeBuildDirectory } from './support/build-directory';
 import { startPortal, stopPortal } from './support/servers';
 import { startStubAPI } from './support/stub-api';
 
@@ -45,6 +46,7 @@ describe('First-run setup (browser)', () => {
         }
 
         await new Promise((resolve) => stubAPI.close(resolve));
+        await removeBuildDirectory(portalOptions.distDir);
     });
 
     /** Each test starts from a fresh install with no admin. The portal remembers once it has seen an admin, so it

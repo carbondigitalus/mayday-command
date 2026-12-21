@@ -5,6 +5,7 @@ import { join } from 'path';
 import { promisify } from 'util';
 
 // Custom Modules
+import { removeBuildDirectory } from '../../e2e/support/build-directory';
 import { apiPort, apiURL, loginURL, portalPort, portalURL } from './constants';
 
 const execFileAsync = promisify(execFile);
@@ -141,7 +142,8 @@ export async function startServers(): Promise<RunningServers> {
     return { api, portal };
 }
 
-/** Stops the portal and the API. */
+/** Stops the portal and the API, then removes the portal's build directory. */
 export async function stopServers({ api, portal }: RunningServers): Promise<void> {
     await Promise.all([stop(portal), stop(api)]);
+    await removeBuildDirectory('.next-integration');
 }

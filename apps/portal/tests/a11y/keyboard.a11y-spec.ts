@@ -14,14 +14,15 @@ import { describeFocused, pressKey, startBrowser, walkTabOrder } from '@mayday-c
 import { freshAppURL, stubAPIURL } from './support/constants';
 import { openPage } from './support/scan-page';
 import {
-    pressButton,
     openTab,
+    pressButton,
     resetTickets,
     seedTicket,
     setDelay,
     type,
     validPassword,
-    waitForText
+    waitForText,
+    waitUntilSettled
 } from './support/page-helpers';
 
 describe('Keyboard and focus (accessibility)', () => {
@@ -405,7 +406,7 @@ describe('Keyboard and focus (accessibility)', () => {
         async ({ button, fields, open }) => {
             await open();
             await pressButton(driver, button);
-            await driver.sleep(500);
+            await waitUntilSettled(driver);
 
             const required = await driver.executeScript<{ described: boolean; marked: boolean; name: string }[]>(
                 `return Array.from(document.querySelectorAll('input[aria-required="true"]:not([readonly]):not([disabled])')).map((input) => {
@@ -444,7 +445,7 @@ describe('Keyboard and focus (accessibility)', () => {
 
         await openPage(driver, { path: `/ticket/${id}`, ready: By.css('#reply-body') });
         await pressButton(driver, 'Send Reply');
-        await driver.sleep(500);
+        await waitUntilSettled(driver);
 
         const state = await driver.executeScript<{ announced: boolean; focused: string; marked: boolean }>(
             `const editor = document.getElementById('reply-body');
@@ -468,7 +469,7 @@ describe('Keyboard and focus (accessibility)', () => {
         await type(driver, 'password', 'abc');
         await type(driver, 'passwordConfirm', 'abc');
         await pressButton(driver, 'Submit');
-        await driver.sleep(500);
+        await waitUntilSettled(driver);
 
         const state = await driver.executeScript<{ announced: boolean; focused: string; marked: string[] }>(
             `const marked = Array.from(document.querySelectorAll('input[aria-invalid="true"]'));
@@ -493,7 +494,7 @@ describe('Keyboard and focus (accessibility)', () => {
         await openTab(driver, 'Members');
         await type(driver, 'invitedEmail', 'new.member@example.com');
         await pressButton(driver, 'Send Invite');
-        await driver.sleep(500);
+        await waitUntilSettled(driver);
 
         const state = await driver.executeScript<{ announced: boolean; focusedInRole: boolean }>(
             `const select = document.querySelector('select[name="role"]');
@@ -532,7 +533,7 @@ describe('Keyboard and focus (accessibility)', () => {
         }
 
         await pressKey(driver, Key.ESCAPE);
-        await driver.sleep(700);
+        await waitUntilSettled(driver);
 
         expect(await driver.findElements(By.css('[role="dialog"]'))).toHaveLength(0);
         expect(await focusedTag()).not.toBe('BODY');
@@ -552,7 +553,7 @@ describe('Keyboard and focus (accessibility)', () => {
         expect(results.incomplete).toEqual([]);
 
         await pressKey(driver, Key.ESCAPE);
-        await driver.sleep(700);
+        await waitUntilSettled(driver);
 
         expect(await driver.executeScript<boolean>(`return document.getElementById('__next').inert`)).toBe(false);
     });
@@ -562,7 +563,7 @@ describe('Keyboard and focus (accessibility)', () => {
         await pressButton(driver, 'Add Organization');
         await driver.wait(until.elementLocated(By.css('[role="dialog"]')), 20 * 1000);
         await pressKey(driver, Key.ESCAPE);
-        await driver.sleep(1000);
+        await waitUntilSettled(driver);
 
         expect(await driver.findElements(By.css('[role="dialog"]'))).toHaveLength(0);
         expect(await focusedName()).toBe('Add Organization');
@@ -572,7 +573,7 @@ describe('Keyboard and focus (accessibility)', () => {
         await openPage(driver, { account: { hasOrganization: false }, path: '/', ready: By.css('[role="dialog"]') });
         await pressButton(driver, 'Create an Organization');
         await driver.wait(until.elementLocated(By.name('name')), 20 * 1000);
-        await driver.sleep(500);
+        await waitUntilSettled(driver);
 
         expect(await isFocusInside('[role="dialog"]')).toBe(true);
     });
@@ -580,7 +581,7 @@ describe('Keyboard and focus (accessibility)', () => {
     it('K8. Escape does not close the onboarding modal while the email is unverified', async () => {
         await openPage(driver, { account: { isEmailVerified: false }, path: '/', ready: By.css('[role="dialog"]') });
         await pressKey(driver, Key.ESCAPE);
-        await driver.sleep(700);
+        await waitUntilSettled(driver);
 
         expect(await driver.findElements(By.css('[role="dialog"]'))).toHaveLength(1);
         expect(await isFocusInside('[role="dialog"]')).toBe(true);
@@ -590,7 +591,7 @@ describe('Keyboard and focus (accessibility)', () => {
         await openPage(driver, { path: '/', ready: dashboard });
         await focus(profileMenu);
         await pressKey(driver, Key.ENTER);
-        await driver.sleep(700);
+        await waitUntilSettled(driver);
 
         const first = await describeFocused(driver);
 
@@ -604,13 +605,13 @@ describe('Keyboard and focus (accessibility)', () => {
         expect(second).not.toBe(first);
 
         await pressKey(driver, Key.ESCAPE);
-        await driver.sleep(700);
+        await waitUntilSettled(driver);
 
         expect(await driver.findElements(By.css('[role="menu"]'))).toHaveLength(0);
         expect(await describeFocused(driver)).toContain('Profile menu');
 
         await pressKey(driver, Key.ARROW_DOWN);
-        await driver.sleep(700);
+        await waitUntilSettled(driver);
 
         expect(await driver.findElements(By.css('[role="menu"]'))).toHaveLength(1);
     });
@@ -625,7 +626,7 @@ describe('Keyboard and focus (accessibility)', () => {
         const before = await select.getText();
 
         await pressKey(driver, Key.ENTER);
-        await driver.sleep(700);
+        await waitUntilSettled(driver);
 
         expect(await driver.findElements(By.css('[role="listbox"]'))).toHaveLength(1);
 
@@ -640,7 +641,7 @@ describe('Keyboard and focus (accessibility)', () => {
         expect(second).not.toBe(first);
 
         await pressKey(driver, Key.ENTER);
-        await driver.sleep(700);
+        await waitUntilSettled(driver);
 
         expect(await driver.findElements(By.css('[role="listbox"]'))).toHaveLength(0);
         expect(await select.getText()).not.toBe(before);
@@ -712,7 +713,7 @@ describe('Keyboard and focus (accessibility)', () => {
             expect(first.visible).toBe(1);
 
             await pressKey(driver, next);
-            await driver.sleep(500);
+            await waitUntilSettled(driver);
 
             const second = await readTabPanel();
 
@@ -723,7 +724,7 @@ describe('Keyboard and focus (accessibility)', () => {
             expect(second.visible).toBe(1);
 
             await pressKey(driver, previous);
-            await driver.sleep(500);
+            await waitUntilSettled(driver);
 
             expect(await driver.findElement(selectedTab).getText()).toBe(firstTab);
             expect((await readTabPanel()).selected).toBe(first.selected);
@@ -825,7 +826,7 @@ describe('Keyboard and focus (accessibility)', () => {
         expect(style.outlineStyle !== 'none' || style.boxShadow !== 'none').toBe(true);
 
         await pressKey(driver, Key.ENTER);
-        await driver.sleep(300);
+        await waitUntilSettled(driver);
 
         expect(await driver.findElements(remove)).toHaveLength(0);
     });

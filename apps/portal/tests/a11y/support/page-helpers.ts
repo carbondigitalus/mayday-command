@@ -7,8 +7,65 @@ import { stubAPIURL } from './constants';
 /** How long to wait for the page, in milliseconds. */
 const waitMS = 20 * 1000;
 
-/** How long a tab takes to finish switching, in milliseconds, so a scan doesn't read the old panel. */
-const tabAnimationMS = 500;
+/** How long the page must look the same, in milliseconds, before it counts as settled. */
+const settleWindowMS = 200;
+
+/** The longest to wait for the page to settle, in milliseconds. A page that never holds still, such as one with a
+ * spinner the script can't tell from an animation, is scanned as it is after this long. */
+const settleMaxMS = 1000;
+
+/** Runs in the page: answers once every element's opacity, transform and colors have held still for the window, or the
+ * longest wait is up. Elements that run an endless animation, such as a spinner, and what they hold are left out, so
+ * they don't keep the page from settling. */
+const settleScript = `
+    const [windowMS, maxMS, done] = [arguments[0], arguments[1], arguments[arguments.length - 1]];
+    const endless = document
+        .getAnimations()
+        .filter((animation) => animation.effect && animation.effect.getComputedTiming().iterations === Infinity)
+        .map((animation) => animation.effect.target)
+        .filter(Boolean);
+    const appearance = () => {
+        const parts = [];
+
+        document.querySelectorAll('*').forEach((element) => {
+            if (endless.some((target) => target.contains(element))) {
+                return;
+            }
+
+            const style = getComputedStyle(element);
+
+            parts.push(style.opacity + style.transform + style.color + style.backgroundColor);
+        });
+
+        return document.getAnimations().length + '|' + parts.length + '|' + parts.join();
+    };
+    const start = performance.now();
+    let last = appearance();
+    let since = start;
+    const poll = () => {
+        const now = performance.now();
+        const current = appearance();
+
+        if (current !== last) {
+            last = current;
+            since = now;
+        }
+
+        if (now - since >= windowMS || now - start >= maxMS) {
+            done();
+        } else {
+            setTimeout(poll, 50);
+        }
+    };
+
+    poll();
+`;
+
+/** Waits until the page has stopped changing, so a scan doesn't read a menu, tab or message that is still fading in
+ * or out as low contrast. It returns as soon as nothing has moved for a moment, instead of waiting a fixed time. */
+export async function waitUntilSettled(driver: WebDriver): Promise<void> {
+    await driver.executeAsyncScript(settleScript, settleWindowMS, settleMaxMS);
+}
 
 /** The password the stub accepts. */
 export const validPassword = 'Right-Password-1!';
@@ -52,7 +109,7 @@ export async function openTab(driver: WebDriver, name: string): Promise<void> {
     );
 
     await tab.click();
-    await driver.sleep(tabAnimationMS);
+    await waitUntilSettled(driver);
 }
 
 /** Adds a ticket to the stub, in this status and assigned to the signed-in account or not, and answers its ID. */
@@ -100,12 +157,9 @@ export async function setDelay(delayMS = 0): Promise<void> {
     });
 }
 
-/** How long a menu or list takes to finish opening, in milliseconds. */
-const menuAnimationMS = 700;
-
 /** Clicks this element, then waits for a menu or list it opens to finish drawing. */
 export async function openMenu(driver: WebDriver, trigger: By, opened: By): Promise<void> {
     await (await driver.wait(until.elementLocated(trigger), waitMS)).click();
     await driver.wait(until.elementLocated(opened), waitMS);
-    await driver.sleep(menuAnimationMS);
+    await waitUntilSettled(driver);
 }

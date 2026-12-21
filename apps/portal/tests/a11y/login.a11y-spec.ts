@@ -6,7 +6,7 @@ import { scan, startBrowser } from '@mayday-command/a11y-testing';
 
 // Custom Modules
 import { openPage, scanPage } from './support/scan-page';
-import { pressButton, type, waitForText } from './support/page-helpers';
+import { pressButton, type, waitForText, waitUntilSettled } from './support/page-helpers';
 
 describe('Login (accessibility)', () => {
     let driver: WebDriver;
@@ -26,7 +26,7 @@ describe('Login (accessibility)', () => {
     it('A2. the login page with field errors has no violations', async () => {
         await openPage(driver, { path: '/login', ready: By.css('form') });
         await pressButton(driver, 'Submit');
-        await driver.sleep(500);
+        await waitUntilSettled(driver);
 
         await scan(driver, { label: 'login, empty submit' });
     });

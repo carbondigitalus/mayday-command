@@ -11,7 +11,7 @@
         "lint": "eslint src --fix",
         "start:dev": "NODE_ENV=development next dev --port 3010",
         "start:prod": "NODE_ENV=production next start",
-        "test:a11y": "jest --config jest.a11y.config.cjs",
+        "test:a11y": "jest --config tests/a11y/jest.config.cjs",
         "typecheck": "tsc --noEmit"
     },
     "devDependencies": {

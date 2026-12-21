@@ -4,28 +4,26 @@ import { Server } from 'http';
 import { join } from 'path';
 
 // Custom Modules
+import { removeBuildDirectory } from '../../e2e/support/build-directory';
+import { stopPortal } from '../../e2e/support/servers';
 import { startStubAPI } from '../../e2e/support/stub-api';
-import {
-    appPort,
-    appURL,
-    freshAppPort,
-    freshAppURL,
-    freshStubAPIPort,
-    freshStubAPIURL,
-    stubAPIPort,
-    stubAPIURL
-} from './constants';
+import { endpointsFor } from './constants';
 
 const appDir = join(__dirname, '..', '..', '..');
 const startupTimeoutMS = 180 * 1000;
 
-/** What a run started, kept for the teardown that ends it. */
-export interface RunningServers {
+/** What one worker's set of servers started, kept for the teardown that ends it. */
+export interface WorkerServers {
     app: ChildProcess;
+    appDistDir: string;
     freshApp: ChildProcess;
+    freshAppDistDir: string;
     freshStubAPI: Server;
     stubAPI: Server;
 }
+
+/** What a run started: one set of servers for each worker. */
+export type RunningServers = WorkerServers[];
 
 /** A portal dev server: where it listens, the build directory it keeps to itself, and the stub it talks to. */
 interface PortalOptions {
@@ -87,10 +85,22 @@ async function startPortal({ apiURL, distDir, port }: PortalOptions): Promise<Ch
     return app;
 }
 
-/** Starts the stub API the e2e run uses, on this run's own port, then the real portal pointed at it. Then starts a
- * second stub, which says the install has no admin, and a second portal pointed at that, for the pages a fresh
- * install shows. */
-export async function startServers(): Promise<RunningServers> {
+/** Starts one worker's servers: the stub API the e2e run uses, on this worker's own port, then the real portal
+ * pointed at it. Then starts a second stub, which says the install has no admin, and a second portal pointed at that,
+ * for the pages a fresh install shows. */
+async function startWorkerServers(worker: number): Promise<WorkerServers> {
+    const {
+        appDistDir,
+        appPort,
+        appURL,
+        freshAppDistDir,
+        freshAppPort,
+        freshAppURL,
+        freshStubAPIPort,
+        freshStubAPIURL,
+        stubAPIPort,
+        stubAPIURL
+    } = endpointsFor(worker);
     const stubAPI = await startStubAPI(stubAPIPort, appURL);
     const freshStubAPI = await startStubAPI(freshStubAPIPort, freshAppURL);
     const started: ChildProcess[] = [];
@@ -102,12 +112,12 @@ export async function startServers(): Promise<RunningServers> {
             method: 'POST'
         });
 
-        const app = await startPortal({ apiURL: stubAPIURL, distDir: '.next-a11y', port: appPort });
+        const app = await startPortal({ apiURL: stubAPIURL, distDir: appDistDir, port: appPort });
         started.push(app);
 
-        const freshApp = await startPortal({ apiURL: freshStubAPIURL, distDir: '.next-setup', port: freshAppPort });
+        const freshApp = await startPortal({ apiURL: freshStubAPIURL, distDir: freshAppDistDir, port: freshAppPort });
 
-        return { app, freshApp, freshStubAPI, stubAPI };
+        return { app, appDistDir, freshApp, freshAppDistDir, freshStubAPI, stubAPI };
     } catch (error) {
         started.forEach((app) => app.kill());
         stubAPI.close();
@@ -116,8 +126,30 @@ export async function startServers(): Promise<RunningServers> {
     }
 }
 
-export async function stopServers({ app, freshApp, freshStubAPI, stubAPI }: RunningServers): Promise<void> {
-    app.kill();
-    freshApp.kill();
-    await Promise.all([stubAPI, freshStubAPI].map((server) => new Promise((resolve) => server.close(resolve))));
+/** Starts the servers of every worker together, `workerCount` sets in all. If one set fails, the sets that did start
+ * are stopped. */
+export async function startServers(workerCount: number): Promise<RunningServers> {
+    const results = await Promise.allSettled(
+        Array.from({ length: workerCount }, (_, index) => startWorkerServers(index + 1))
+    );
+    const started = results.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));
+    const failed = results.find((result) => result.status === 'rejected');
+
+    if (failed) {
+        await stopServers(started);
+        throw failed.reason;
+    }
+
+    return started;
+}
+
+/** Stops every worker's servers, then removes the build directories their portals used. */
+export async function stopServers(servers: RunningServers): Promise<void> {
+    await Promise.all(
+        servers.map(async ({ app, appDistDir, freshApp, freshAppDistDir, freshStubAPI, stubAPI }) => {
+            await Promise.all([stopPortal(app), stopPortal(freshApp)]);
+            await Promise.all([stubAPI, freshStubAPI].map((server) => new Promise((resolve) => server.close(resolve))));
+            await Promise.all([appDistDir, freshAppDistDir].map(removeBuildDirectory));
+        })
+    );
 }

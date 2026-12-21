@@ -11,9 +11,9 @@
         "lint": "eslint --fix",
         "start:dev": "NODE_ENV=development next dev --port 3000",
         "start:prod": "NODE_ENV=production next start",
-        "test:a11y": "jest --config jest.a11y.config.js",
-        "test:e2e": "jest --config jest.e2e.config.js",
-        "test:integration": "jest --config jest.integration.config.js",
+        "test:a11y": "jest --config tests/a11y/jest.config.js",
+        "test:e2e": "jest --config tests/e2e/jest.config.js",
+        "test:integration": "jest --config tests/integration/jest.config.js",
         "test:unit": "jest --coverage --config jest.config.ts",
         "test:watch": "jest --coverage --watch --config jest.config.ts",
         "typecheck": "tsc --noEmit"

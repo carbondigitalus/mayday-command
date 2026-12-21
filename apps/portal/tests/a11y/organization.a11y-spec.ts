@@ -11,7 +11,7 @@ import { scan, startBrowser } from '@mayday-command/a11y-testing';
 
 // Custom Modules
 import { openPage, scanPage } from './support/scan-page';
-import { openTab, pressButton, waitForText } from './support/page-helpers';
+import { openTab, pressButton, waitForText, waitUntilSettled } from './support/page-helpers';
 
 describe('Organization (accessibility)', () => {
     let driver: WebDriver;
@@ -65,7 +65,7 @@ describe('Organization (accessibility)', () => {
         await openPage(driver, { account: organizationAdmin, path: organizationPath, ready });
         await openTab(driver, 'Delete');
         await pressButton(driver, 'Delete Organization');
-        await driver.sleep(500);
+        await waitUntilSettled(driver);
 
         await scan(driver, { label: 'organization, delete confirmation' });
     });

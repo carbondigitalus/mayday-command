@@ -14,7 +14,8 @@ import {
     seedTicketTag,
     setDelay,
     type,
-    waitForText
+    waitForText,
+    waitUntilSettled
 } from './support/page-helpers';
 import { appURL } from './support/constants';
 
@@ -65,12 +66,12 @@ describe('Menus and transient states (accessibility)', () => {
         await scan(driver, { label: 'create ticket, first select open' });
 
         await driver.actions().sendKeys('').perform();
-        await driver.sleep(300);
+        await waitUntilSettled(driver);
 
         const selects = await driver.findElements(selectButton);
 
         await selects[1].click();
-        await driver.sleep(700);
+        await waitUntilSettled(driver);
         await scan(driver, { label: 'create ticket, second select open' });
     });
 
@@ -106,7 +107,7 @@ describe('Menus and transient states (accessibility)', () => {
         await type(driver, 'label', ' edited');
         await pressButton(driver, 'Save Changes');
         await waitForText(driver, 'Ticket Tag saved.');
-        await driver.sleep(700);
+        await waitUntilSettled(driver);
         await scan(driver, { label: 'success alert' });
 
         await openPage(driver, {
@@ -117,7 +118,7 @@ describe('Menus and transient states (accessibility)', () => {
         await openTab(driver, 'Details');
         await pressButton(driver, 'Update Organization');
         await waitForText(driver, 'Error Received');
-        await driver.sleep(700);
+        await waitUntilSettled(driver);
         await scan(driver, { label: 'error alert' });
     });
 
@@ -253,7 +254,7 @@ describe('Menus and transient states (accessibility)', () => {
             open: async () => {
                 await openPage(driver, { path: '/ticket/create', ready: By.name('subject') });
                 await (await driver.findElements(selectButton))[1].click();
-                await driver.sleep(700);
+                await waitUntilSettled(driver);
             }
         },
         {
