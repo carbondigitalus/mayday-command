@@ -632,8 +632,8 @@ gulp.task('scan:sonar', async () => {
  * and reports what passive rules notice, such as missing security headers. It never attacks the site.
  *
  * It builds the site, serves it on a local port, runs ZAP in Docker, prints every alert with the pages it was seen
- * on, and stops the site. Any alert fails the scan. A finding that has been looked at and accepted goes in
- * `apps/web/tests/security/zap-baseline.conf` as `IGNORE`. */
+ * on, and stops the site. Any alert fails the scan, except one for a rule that
+ * `apps/web/tests/security/zap-baseline.conf` lists as `IGNORE`. */
 gulp.task('scan:zap', async () => {
     requireDocker();
 
@@ -711,7 +711,17 @@ gulp.task('scan:zap', async () => {
             throw new Error(`The ZAP baseline scan did not finish (exit code ${scan.status}).`);
         }
 
-        const alerts = JSON.parse(readFileSync(reportPath, 'utf8')).site.flatMap((entry) => entry.alerts);
+        const ignoredRules = new Set(
+            readFileSync(join(reportDirectory, 'zap-baseline.conf'), 'utf8')
+                .split('\n')
+                .filter((line) => !line.startsWith('#'))
+                .map((line) => line.split('\t'))
+                .filter(([, level]) => level === 'IGNORE')
+                .map(([rule]) => rule)
+        );
+        const alerts = JSON.parse(readFileSync(reportPath, 'utf8'))
+            .site.flatMap((entry) => entry.alerts)
+            .filter(({ pluginid }) => !ignoredRules.has(pluginid));
 
         if (alerts.length > 0) {
             const lines = alerts.flatMap(({ alert, instances, pluginid, riskdesc }) => [
