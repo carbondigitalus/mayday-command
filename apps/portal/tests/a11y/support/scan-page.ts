@@ -6,6 +6,7 @@ import { scan } from '@mayday-command/a11y-testing';
 
 // Custom Modules
 import { appURL, stubAPIURL } from './constants';
+import { waitUntilSettled } from './page-helpers';
 
 /** How long to wait for the page, in milliseconds. */
 const waitMS = 20 * 1000;
@@ -22,10 +23,6 @@ export interface AccountOptions {
     /** The role the account holds in its organization, `organization:member` if none is named. */
     organizationRole?: string;
 }
-
-/** How long the menus and panels take to finish animating, in milliseconds, so a scan doesn't read a half-faded one
- * as low contrast. */
-const settleMS = 700;
 
 /** What to scan, and as whom. */
 export interface ScanPageOptions {
@@ -77,7 +74,7 @@ export async function openPage(
         await driver.wait(until.elementLocated(ready), waitMS);
     }
 
-    await driver.sleep(settleMS);
+    await waitUntilSettled(driver);
 }
 
 /** Opens a route with {@link openPage}, then scans it. A violation fails the test. */

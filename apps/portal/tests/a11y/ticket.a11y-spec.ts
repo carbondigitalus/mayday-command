@@ -11,7 +11,7 @@ import { scan, startBrowser } from '@mayday-command/a11y-testing';
 
 // Custom Modules
 import { openPage, scanPage } from './support/scan-page';
-import { openTab, pressButton, resetTickets, seedTicket, waitForText } from './support/page-helpers';
+import { openTab, pressButton, resetTickets, seedTicket, waitForText, waitUntilSettled } from './support/page-helpers';
 
 describe('Tickets (accessibility)', () => {
     let driver: WebDriver;
@@ -69,7 +69,7 @@ describe('Tickets (accessibility)', () => {
     it('B11. the create ticket page with field errors has no violations', async () => {
         await openPage(driver, { path: '/ticket/create', ready: By.name('subject') });
         await pressButton(driver, 'Create Ticket');
-        await driver.sleep(500);
+        await waitUntilSettled(driver);
 
         await scan(driver, { label: 'create ticket, empty submit' });
     });
@@ -77,7 +77,7 @@ describe('Tickets (accessibility)', () => {
     it('B12. the create ticket page with a refused attachment has no violations', async () => {
         await openPage(driver, { path: '/ticket/create', ready: By.name('subject') });
         await driver.findElement(By.css('input[type="file"]')).sendKeys(refusedFile);
-        await driver.sleep(500);
+        await waitUntilSettled(driver);
 
         await scan(driver, { label: 'create ticket, refused attachment' });
     });
