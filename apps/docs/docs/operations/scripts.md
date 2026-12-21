@@ -22,6 +22,7 @@ Run these from the repository root unless noted. Turborepo runs a script in ever
 | `npm run test:integration`                                                         | Integration tests, one workspace at a time (the website is excluded).                        |
 | `npm run test:a11y`                                                                | Accessibility tests.                                                                         |
 | `npm run env:check`                                                                | Compares each app's code, its typed variables and its `.env.example`.                        |
+| `npx gulp upgrade-version`                                                         | A dry run; `--prod-run` upgrades. See [Upgrades](../deployment/upgrades.md).                 |
 | `npm run preflight`                                                                | The full set of checks, below.                                                               |
 
 See [Testing](../development/testing.md) for what each test kind covers.

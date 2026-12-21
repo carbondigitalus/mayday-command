@@ -11,7 +11,7 @@ A customer sends a Mayday. Your team picks it up, sees the full conversation, an
 
 Built by Carbon Digital.
 
-> **Project status:** Early development. Tickets, teams, accounts, and email notifications work today. Incoming email, a public intake form, installation instructions, and the upgrade workflow are still planned.
+> **Project status:** Early development. Tickets, teams, accounts, and email notifications work today. Incoming email, a public intake form, and installation instructions are still planned. An upgrade command exists.
 
 ## Why Mayday Command?
 
@@ -53,9 +53,7 @@ The planned setup starts from a tagged source checkout. Deploy the API and porta
 
 ## Upgrades
 
-The planned upgrade CLI will use Git release tags and record the exact commit installed. Before applying an upgrade, it will compare the installed files with that release and report any local changes, whether they were committed or left in the working tree.
-
-If someone has edited, added, or removed files in the application source, the updater will list the affected paths and stop before replacing the release or running database migrations. Operators can then review their changes and decide how to carry them forward. Instance configuration, ticket data, and attachments will live outside the replaceable source checkout.
+`npx gulp upgrade-version` upgrades a checkout from Git release tags. By default it is a dry run: it finds the release you're on and the newest one, and checks for changes of your own. If you have edited, added, or removed files in the application source, whether committed or not, it lists them and stops before touching anything. `npx gulp upgrade-version --prod-run` applies the update: it moves the checkout to the new release, runs `npm ci`, and prints the next steps, which are to run `npm run preflight` and restart the API and portal. `--release 0.3.0` chooses a release other than the newest. Your `.env` files, ticket data, and attachments are never part of the checkout it replaces, and it runs no database migrations. See [Upgrades](apps/docs/docs/deployment/upgrades.md).
 
 ## Contributing
 
