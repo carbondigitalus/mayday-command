@@ -6,7 +6,7 @@ import { scan, startBrowser } from '@mayday-command/a11y-testing';
 
 // Custom Modules
 import { openPage, scanPage } from './support/scan-page';
-import { pressButton, resetTickets, seedTicket, waitForText } from './support/page-helpers';
+import { pressButton, resetTickets, seedTicket, waitForText, waitUntilSettled } from './support/page-helpers';
 
 describe('Staff tickets (accessibility)', () => {
     let driver: WebDriver;
@@ -60,7 +60,7 @@ describe('Staff tickets (accessibility)', () => {
         await driver.findElement(By.css('[contenteditable="true"]')).sendKeys('Checked the fuse.');
         await pressButton(driver, 'Add Note');
         await waitForText(driver, 'Internal note');
-        await driver.sleep(700);
+        await waitUntilSettled(driver);
 
         await scan(driver, { label: 'staff ticket, internal note' });
     });
@@ -70,7 +70,7 @@ describe('Staff tickets (accessibility)', () => {
         await seedTicket();
         await openPage(driver, { path: '/ticket', ready: By.xpath(`//a[contains(., "${subject}")]`), role });
         await driver.findElement(By.css('aside[aria-label="Search tickets"] button[aria-haspopup="listbox"]')).click();
-        await driver.sleep(700);
+        await waitUntilSettled(driver);
 
         await scan(driver, { label: 'ticket list, filter open' });
     });

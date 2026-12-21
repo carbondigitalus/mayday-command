@@ -6,7 +6,7 @@ import { scan, startBrowser } from '@mayday-command/a11y-testing';
 
 // Custom Modules
 import { openPage, scanPage } from './support/scan-page';
-import { makeListedAccountStaff, openTab, pressButton, seedTicketTag } from './support/page-helpers';
+import { makeListedAccountStaff, openTab, pressButton, seedTicketTag, waitUntilSettled } from './support/page-helpers';
 
 describe('Admin area (accessibility)', () => {
     let driver: WebDriver;
@@ -65,7 +65,7 @@ describe('Admin area (accessibility)', () => {
         await openTab(driver, 'Members');
         await pressButton(driver, 'Search');
         await driver.wait(until.elementLocated(By.css('button[aria-label="Add listed@example.com"]')), 20 * 1000);
-        await driver.sleep(700);
+        await waitUntilSettled(driver);
 
         await scan(driver, { label: 'admin team, members' });
     });

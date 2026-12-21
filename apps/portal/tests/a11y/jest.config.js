@@ -3,14 +3,14 @@
 const config = {
     globalSetup: '<rootDir>/tests/a11y/support/global-setup.ts',
     globalTeardown: '<rootDir>/tests/a11y/support/global-teardown.ts',
-    /** The servers start once and the files share them, so the files run one after another. */
-    maxWorkers: 1,
-    rootDir: '.',
-    testEnvironment: 'node',
+    /** Files run in this many workers at once. The global setup starts a stub API and a portal for each, on ports of its
+     * own, so files in different workers share no state. */
+    maxWorkers: 2,
+    rootDir: '../..',
     testMatch: ['<rootDir>/tests/a11y/**/*.a11y-spec.ts'],
     testTimeout: 60 * 1000,
     transform: {
-        '^.+\\.ts$': ['ts-jest', { tsconfig: 'tsconfig.a11y.json' }]
+        '^.+\\.ts$': ['ts-jest', { tsconfig: 'tests/tsconfig.browser.json' }]
     }
 };
 

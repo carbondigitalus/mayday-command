@@ -6,7 +6,7 @@ import { scan, startBrowser } from '@mayday-command/a11y-testing';
 
 // Custom Modules
 import { openPage, scanPage } from './support/scan-page';
-import { pressButton } from './support/page-helpers';
+import { pressButton, waitUntilSettled } from './support/page-helpers';
 
 describe('Register (accessibility)', () => {
     let driver: WebDriver;
@@ -26,7 +26,7 @@ describe('Register (accessibility)', () => {
     it('A6. the register page with field errors has no violations', async () => {
         await openPage(driver, { path: '/register', ready: By.name('firstName') });
         await pressButton(driver, 'Submit');
-        await driver.sleep(500);
+        await waitUntilSettled(driver);
 
         await scan(driver, { label: 'register, empty submit' });
     });

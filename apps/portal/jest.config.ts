@@ -54,7 +54,7 @@ const config: Promise<Config.InitialOptions> = createNextJestConfig({
             '^.+\\.(ts|tsx|js|jsx)$': [
                 'ts-jest',
                 {
-                    tsconfig: 'tsconfig.test.json'
+                    tsconfig: 'tests/tsconfig.unit.json'
                 }
             ]
         }

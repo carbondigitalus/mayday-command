@@ -4,6 +4,7 @@ import { Server } from 'http';
 import { join } from 'path';
 
 // Custom Modules
+import { removeBuildDirectory } from './build-directory';
 import { appPort, stubAPIURL } from './constants';
 import { startStubAPI } from './stub-api';
 
@@ -79,7 +80,7 @@ export async function startPortal({ distDir, port, stubAPIURL: apiURL }: PortalO
 
 /** Stops a portal and waits until it has gone, so the next one can take its port. */
 export async function stopPortal(app: ChildProcess): Promise<void> {
-    if (app.exitCode !== null) {
+    if (app.exitCode !== null || app.signalCode !== null) {
         return;
     }
 
@@ -103,7 +104,9 @@ export async function startServers(): Promise<RunningServers> {
     }
 }
 
+/** Stops the portal and the stub, then removes the portal's build directory. */
 export async function stopServers({ app, stubAPI }: RunningServers) {
-    app.kill();
+    await stopPortal(app);
     await new Promise((resolve) => stubAPI.close(resolve));
+    await removeBuildDirectory('.next-e2e');
 }

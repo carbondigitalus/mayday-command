@@ -430,7 +430,7 @@ gulp.task('upgrade-version', async () => {
 
 /** Runs one workspace's script through Turborepo, which first builds the packages it depends on. */
 const runCheck = (name, script) => () =>
-    spawn('npx', ['turbo', 'run', script, `--filter=@mayday-command/${name}`], { stdio: 'inherit' });
+    spawn('npx', ['turbo', 'run', script, '--only', `--filter=@mayday-command/${name}`], { stdio: 'inherit' });
 
 /** Registers a task for each check, such as `api:lint`, and one for each workspace, such as `pre-flight:api`. */
 const workspaceTasks = workspaces.map(({ checks, name }) => {

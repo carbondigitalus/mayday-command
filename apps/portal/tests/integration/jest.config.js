@@ -5,15 +5,14 @@ const config = {
     globalTeardown: '<rootDir>/tests/integration/support/global-teardown.ts',
     /** The servers start once and the files share them and one database, so they run one after another. */
     maxWorkers: 1,
-    rootDir: '.',
+    rootDir: '../..',
     setupFiles: ['<rootDir>/tests/integration/support/set-environment.ts'],
-    testEnvironment: 'node',
     testMatch: ['<rootDir>/tests/integration/**/*.integration-spec.ts'],
     /** Runs the first-run setup spec first, while the portal has not yet seen an admin. */
     testSequencer: '<rootDir>/tests/integration/support/sequencer.cjs',
     testTimeout: 120 * 1000,
     transform: {
-        '^.+\\.ts$': ['ts-jest', { tsconfig: 'tsconfig.integration.json' }]
+        '^.+\\.ts$': ['ts-jest', { tsconfig: 'tests/tsconfig.browser.json' }]
     }
 };
 
