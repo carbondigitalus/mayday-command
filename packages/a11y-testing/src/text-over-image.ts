@@ -50,7 +50,8 @@ export interface TextContrast {
 /** Finds the container and each element inside it that has text of its own and takes up room on the page (text for
  * screen readers only, and text clipped away by a parent that is a pixel or two wide, is skipped), notes its colour
  * and size, marks it so it can be found again, and makes the fill of all text on the page see-through so a screenshot
- * shows only what is behind it. The blinking caret of a focused field is hidden too. A text field counts as text: its
+ * shows only what is behind it. It does that with a constructed style sheet, not a `<style>` tag, so a page whose
+ * policy forbids inline styles can be measured too. The blinking caret of a focused field is hidden too. A text field counts as text: its
  * typed text, and its placeholder when it is empty. Only the fill is hidden, so anything drawn in the text colour,
  * such as a border, stays. The scroll position is kept so it can be put back. Answers `null` when the container is
  * not on the page. */
@@ -116,11 +117,11 @@ const collectScript = `
         }
     });
 
-    const hide = document.createElement('style');
+    const hide = new CSSStyleSheet();
 
-    hide.id = 'contrast-hide-text';
-    hide.textContent = '* { caret-color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important; } *::placeholder { -webkit-text-fill-color: transparent !important; }';
-    document.head.appendChild(hide);
+    hide.replaceSync('* { caret-color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important; } *::placeholder { -webkit-text-fill-color: transparent !important; }');
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, hide];
+    window.__contrastHide = hide;
 
     return found;
 `;
@@ -219,10 +220,9 @@ const sampleScript = `
 
 /** Puts the page back as it was: text visible, marks removed, scrolled where it was. */
 const restoreScript = `
-    const hide = document.getElementById('contrast-hide-text');
-
-    if (hide) {
-        hide.remove();
+    if (window.__contrastHide) {
+        document.adoptedStyleSheets = document.adoptedStyleSheets.filter((sheet) => sheet !== window.__contrastHide);
+        delete window.__contrastHide;
     }
 
     document.querySelectorAll('[data-contrast-index]').forEach((element) => element.removeAttribute('data-contrast-index'));

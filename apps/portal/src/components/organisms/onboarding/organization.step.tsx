@@ -54,7 +54,7 @@ export default class OrganizationStep extends React.Component<OnboardingStepProp
 
     private handleJoinClick() {
         this.props.onClose();
-        Router.push('/account/invites');
+        void Router.push('/account/invites');
     }
 
     render() {

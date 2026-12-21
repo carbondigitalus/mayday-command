@@ -26,7 +26,7 @@ export default class AdminTicketTagsPage extends React.Component<Record<string, 
     }
 
     componentDidMount(): void {
-        this.onLoadTicketTags();
+        void this.onLoadTicketTags();
     }
 
     private async onLoadTicketTags() {

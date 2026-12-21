@@ -18,8 +18,9 @@ title: Testing
 | 6     | `portal`          | `audit`, `format`, `lint`, `typecheck`, `test:unit`, `test:e2e`, `test:integration`, `test:a11y`, `build` |
 | 7     | `web`             | `audit`, `lint`, `typecheck`, `test:a11y`, `build`                                                        |
 | 8     | `docs`            | `audit`, `format`, `typecheck`, `build`                                                                   |
+| 9     | root              | `scan:sonar`, `scan:zap` (both need Docker)                                                               |
 
-It stops at the first failure, and the task name in the output shows where, such as `api:lint`. Formatting rewrites files, so commit anything it changes. The list lives in [`gulpfile.cjs`](https://github.com/carbondigitalus/mayday-command/blob/main/gulpfile.cjs).
+It stops at the first failure, and the task name in the output shows where, such as `api:lint`. Formatting rewrites files, so commit anything it changes. The last stage starts SonarQube and the ZAP baseline scan in Docker, which adds about four minutes. The list lives in [`gulpfile.cjs`](https://github.com/carbondigitalus/mayday-command/blob/main/gulpfile.cjs).
 
 ## Kinds of tests
 

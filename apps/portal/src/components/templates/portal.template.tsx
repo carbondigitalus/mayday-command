@@ -99,7 +99,7 @@ export default class PortalTemplate extends React.Component<PageProps, PageState
 
     componentDidMount(): void {
         document.addEventListener('keydown', this.handleKeyDown);
-        this.onLoadAccountRetrieve();
+        void this.onLoadAccountRetrieve();
     }
 
     componentWillUnmount(): void {
@@ -190,7 +190,7 @@ export default class PortalTemplate extends React.Component<PageProps, PageState
                 });
 
                 if (!this.isAllowed(account)) {
-                    Router.replace('/');
+                    void Router.replace('/');
                 }
             })
             .catch((error) => {
@@ -232,7 +232,7 @@ export default class PortalTemplate extends React.Component<PageProps, PageState
 
     /** Sends the user to the portal's login page. */
     private redirectToLogin() {
-        Router.push('/login');
+        void Router.push('/login');
     }
 
     render() {

@@ -118,7 +118,7 @@ export default class OrganizationLogoForm extends React.Component<PageProps, Pag
                     className='w-full flex flex-col gap-0'
                     onSubmit={(event) => {
                         event.preventDefault();
-                        this.submitForm();
+                        void this.submitForm();
                     }}
                 >
                     <div className='relative'>

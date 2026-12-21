@@ -55,13 +55,13 @@ export default class TicketView extends React.Component<ViewProps, ViewState> {
     }
 
     componentDidMount(): void {
-        this.onLoadTicket();
+        void this.onLoadTicket();
     }
 
     /** On a hard load Next fills in the address only after hydration, so the ID can arrive after mounting. */
     componentDidUpdate(previousProps: ViewProps): void {
         if (previousProps.ticketID !== this.props.ticketID) {
-            this.onLoadTicket();
+            void this.onLoadTicket();
         }
     }
 

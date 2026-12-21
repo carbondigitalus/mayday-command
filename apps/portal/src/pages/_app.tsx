@@ -90,7 +90,7 @@ export default class App extends React.Component<AppProps, State> {
     };
     /** Follows a HeroUI link through Next's router, so the page changes without a full load and the route events fire. */
     handleNavigate = (href: string) => {
-        Router.push(href);
+        void Router.push(href);
     };
     handleStart = () => {
         this.cancelFocus();

@@ -50,7 +50,7 @@ export default class OrganizationCreateForm extends React.Component<PageProps, P
                     if (this.props.onSuccess) {
                         this.props.onSuccess();
                     } else {
-                        Router.push('/organization');
+                        void Router.push('/organization');
                     }
                 }, 1000);
             })
@@ -97,7 +97,7 @@ export default class OrganizationCreateForm extends React.Component<PageProps, P
                         }
 
                         this.setState({ fieldErrors: {} });
-                        this.submitForm(result.data);
+                        void this.submitForm(result.data);
                     }}
                 >
                     <Input

@@ -115,6 +115,27 @@ export default class LoggerService extends Logger {
         );
     }
 
+    /** `url` with the query values in {@link sensitiveQueryParams} replaced by `[Redacted]`. A URL that cannot be
+     * parsed is returned as it is. */
+    private redactURL(url: string): string {
+        try {
+            const isAbsolute = /^https?:\/\//.test(url);
+            const parsedURL = new URL(url, 'https://relative.invalid');
+
+            this.sensitiveQueryParams.forEach((key) => {
+                if (parsedURL.searchParams.has(key)) {
+                    parsedURL.searchParams.set(key, '[Redacted]');
+                }
+            });
+
+            const query = parsedURL.searchParams.toString();
+
+            return `${isAbsolute ? parsedURL.origin : ''}${parsedURL.pathname}${query ? `?${query}` : ''}`;
+        } catch {
+            return url;
+        }
+    }
+
     /** Redacts `data`, first parsing it when it's a JSON string, as the request logger sends request bodies. A string
      * that isn't JSON is returned as it is. */
     private sanitizeData(data: unknown): unknown {
@@ -136,29 +157,32 @@ export default class LoggerService extends Logger {
     }
 
     /** Replaces the query values in {@link sensitiveQueryParams} with `[Redacted]` in every URL in `message`: full
-     * `http(s)://` addresses, and bare paths with a query string, such as the request line `HTTP GET /path?token=…`. */
+     * `http(s)://` addresses, and bare paths with a query string, such as the request line `HTTP GET /path?token=…`. A
+     * URL runs to the end of the word it starts in. */
     private sanitizeURL(message: string): string {
-        return message.replace(/https?:\/\/\S+|\/\S*\?\S+/g, (match) => {
-            try {
-                const isAbsolute = /^https?:\/\//.test(match);
-                const parsedURL = new URL(match, 'http://relative.invalid');
+        return message.replace(/\S+/g, (word) => {
+            const start = this.urlStart(word);
 
-                this.sensitiveQueryParams.forEach((key) => {
-                    if (parsedURL.searchParams.has(key)) {
-                        parsedURL.searchParams.set(key, '[Redacted]');
-                    }
-                });
-
-                const query = parsedURL.searchParams.toString();
-
-                return `${isAbsolute ? parsedURL.origin : ''}${parsedURL.pathname}${query ? `?${query}` : ''}`;
-            } catch {
-                return match;
-            }
+            return start === -1 ? word : `${word.slice(0, start)}${this.redactURL(word.slice(start))}`;
         });
     }
 
-    /** Logs the finest detail. Left out in production. */
+    /** Where a URL starts in `word`, or -1 when none does. A URL is `http://` or `https://` followed by anything, or
+     * a `/` followed by a path and then a `?` with something after it. The word is read a few times front to back,
+     * so a long word cannot make it slow. */
+    private urlStart(word: string): number {
+        const absoluteStart = word.search(/https?:\/\/(?=\S)/);
+        const slash = word.indexOf('/');
+        const query = slash === -1 ? -1 : word.indexOf('?', slash);
+        const relativeStart = query !== -1 && query < word.length - 1 ? slash : -1;
+
+        if (absoluteStart === -1 || relativeStart === -1) {
+            return Math.max(absoluteStart, relativeStart);
+        }
+
+        return Math.min(absoluteStart, relativeStart);
+    }
+
     verbose(message: unknown, context?: string, data?: unknown): void {
         super.verbose(this.formatMessage('verbose', message, context, data));
     }

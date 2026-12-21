@@ -26,7 +26,7 @@ export default class AdminTeamsPage extends React.Component<Record<string, never
     }
 
     componentDidMount(): void {
-        this.onLoadTeams();
+        void this.onLoadTeams();
     }
 
     private async onLoadTeams() {

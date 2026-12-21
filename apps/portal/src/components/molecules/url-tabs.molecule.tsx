@@ -76,7 +76,7 @@ class URLTabs extends React.Component<ComponentProps> {
     /** Called by HeroUI when a tab link is clicked, in place of the browser following the link with a full page load.
      * Ctrl/Cmd/Shift/Alt and middle clicks aren't routed here, so "open in a new tab" still works. */
     private handleNavigate(href: string) {
-        this.props.router.push(href, undefined, { scroll: false, shallow: true });
+        void this.props.router.push(href, undefined, { scroll: false, shallow: true });
     }
 
     render() {

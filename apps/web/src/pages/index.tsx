@@ -109,10 +109,7 @@ export default class HomePage extends React.Component {
                     </section>
                     <section id='how-it-works' className='bg-safetyYellow font-display py-20'>
                         <div className='grid grid-cols-1 lg:grid-cols-2 max-w-7xl mx-auto overflow-hidden px-4'>
-                            <div
-                                className='bg-black bg-center bg-cover min-h-96 overflow-hidden relative rounded-lg'
-                                style={{ backgroundImage: `url('/img/content/mayday-command-support-handoff.jpg')` }}
-                            >
+                            <div className='bg-[url(/img/content/mayday-command-support-handoff.jpg)] bg-black bg-center bg-cover min-h-96 overflow-hidden relative rounded-lg'>
                                 <div className='absolute bg-linear-to-b from-transparent inset-0 md:via-transparent to-black/95 via-black/40' />
                                 <div className='absolute bottom-0 left-0 p-8 right-0'>
                                     <div className='flex flex-col'>
@@ -213,10 +210,7 @@ export default class HomePage extends React.Component {
                                     </Button>
                                 </div>
                             </div>
-                            <div
-                                className='bg-black bg-center bg-cover min-h-96 overflow-hidden relative rounded-lg'
-                                style={{ backgroundImage: `url('/img/content/mayday-command-server-rack.jpg')` }}
-                            >
+                            <div className='bg-[url(/img/content/mayday-command-server-rack.jpg)] bg-black bg-center bg-cover min-h-96 overflow-hidden relative rounded-lg'>
                                 <div className='absolute bg-linear-to-b from-transparent inset-0 to-black/95 via-black/30' />
                                 <div className='absolute bottom-0 left-0 p-8 right-0'>
                                     <div className='flex flex-col'>

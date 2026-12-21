@@ -114,7 +114,7 @@ export default class PasswordForgotForm extends React.Component<PageProps, PageS
                         }
 
                         this.setState({ fieldErrors: {} });
-                        this.submitForm(result.data);
+                        void this.submitForm(result.data);
                     }}
                 >
                     <Input

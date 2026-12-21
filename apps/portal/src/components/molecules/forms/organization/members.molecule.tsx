@@ -75,8 +75,8 @@ export default class OrganizationMembersForm extends React.Component<PageProps, 
     }
 
     componentDidMount(): void {
-        this.onLoadMemberList();
-        this.onLoadPendingInvitationList();
+        void this.onLoadMemberList();
+        void this.onLoadPendingInvitationList();
     }
 
     /** Cancels the pending invitation with `invitationID`, and drops it from the list. */
@@ -116,7 +116,7 @@ export default class OrganizationMembersForm extends React.Component<PageProps, 
         })
             .then(() => {
                 this.setState({ isInviting: false });
-                this.onLoadPendingInvitationList();
+                void this.onLoadPendingInvitationList();
             })
             .catch((error) => {
                 this.setState({
@@ -263,7 +263,7 @@ export default class OrganizationMembersForm extends React.Component<PageProps, 
                                 }
 
                                 this.setState({ fieldErrors: {} });
-                                this.handleInviteSubmit(result.data);
+                                void this.handleInviteSubmit(result.data);
                             }}
                         >
                             <Input

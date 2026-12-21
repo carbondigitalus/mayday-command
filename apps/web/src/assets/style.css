@@ -5,8 +5,8 @@
     /* Brand Colors: black and white come from Tailwind */
     --color-safetyYellow: #ffcc00;
 
-    /* Custom Fonts - pages/_app.tsx loads Open Sans and sets --font-opensans to the family it serves */
-    --font-opensans: sans-serif;
+    /* Custom Fonts - utils/fonts.ts loads Open Sans, and pages/_document.tsx puts its class on <html> */
+    --font-opensans: var(--font-opensans-loaded, sans-serif);
     --font-quatro: 'quatro', var(--font-opensans);
     --font-display: var(--font-opensans);
 }

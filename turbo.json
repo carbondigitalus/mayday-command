@@ -42,7 +42,13 @@
         "format": {
             "dependsOn": ["^build"]
         },
+        "format:check": {
+            "dependsOn": ["^build"]
+        },
         "lint": {
+            "dependsOn": ["^build"]
+        },
+        "lint:check": {
             "dependsOn": ["^build"]
         },
         "test:a11y": {

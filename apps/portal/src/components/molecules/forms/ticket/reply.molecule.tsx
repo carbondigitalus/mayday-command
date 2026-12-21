@@ -75,7 +75,7 @@ export default class TicketReplyForm extends React.Component<ReplyProps, ReplySt
         }
 
         fileList.forEach((file) => data.append('files', file));
-        this.submitAPICall(data);
+        void this.submitAPICall(data);
     }
 
     /** On success the reply box is emptied and the parent reloads the ticket. */

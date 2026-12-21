@@ -48,7 +48,7 @@ class AdminAccountDetailPage extends React.Component<PageProps, PageState> {
     }
 
     componentDidMount(): void {
-        this.onLoadAccount();
+        void this.onLoadAccount();
     }
 
     /** This page has no `getStaticProps`/`getServerSideProps`, so on a hard
@@ -57,7 +57,7 @@ class AdminAccountDetailPage extends React.Component<PageProps, PageState> {
      * Client-side navigation has the id at mount and never reaches this. */
     componentDidUpdate(previousProps: PageProps): void {
         if (previousProps.router.query.id !== this.props.router.query.id) {
-            this.onLoadAccount();
+            void this.onLoadAccount();
         }
     }
 

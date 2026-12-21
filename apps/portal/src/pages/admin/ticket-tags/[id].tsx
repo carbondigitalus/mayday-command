@@ -34,13 +34,13 @@ class AdminTicketTagPage extends React.Component<PageProps, PageState> {
     }
 
     componentDidMount(): void {
-        this.onLoadTicketTag();
+        void this.onLoadTicketTag();
     }
 
     /** On a hard load Next fills in `router.query.id` only after hydration, once the component has mounted. */
     componentDidUpdate(previousProps: PageProps): void {
         if (previousProps.router.query.id !== this.props.router.query.id) {
-            this.onLoadTicketTag();
+            void this.onLoadTicketTag();
         }
     }
 
