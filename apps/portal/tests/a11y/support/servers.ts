@@ -4,6 +4,8 @@ import { Server } from 'http';
 import { join } from 'path';
 
 // Custom Modules
+import { removeBuildDirectory } from '../../e2e/support/build-directory';
+import { stopPortal } from '../../e2e/support/servers';
 import { startStubAPI } from '../../e2e/support/stub-api';
 import { endpointsFor } from './constants';
 
@@ -13,7 +15,9 @@ const startupTimeoutMS = 180 * 1000;
 /** What one worker's set of servers started, kept for the teardown that ends it. */
 export interface WorkerServers {
     app: ChildProcess;
+    appDistDir: string;
     freshApp: ChildProcess;
+    freshAppDistDir: string;
     freshStubAPI: Server;
     stubAPI: Server;
 }
@@ -113,7 +117,7 @@ async function startWorkerServers(worker: number): Promise<WorkerServers> {
 
         const freshApp = await startPortal({ apiURL: freshStubAPIURL, distDir: freshAppDistDir, port: freshAppPort });
 
-        return { app, freshApp, freshStubAPI, stubAPI };
+        return { app, appDistDir, freshApp, freshAppDistDir, freshStubAPI, stubAPI };
     } catch (error) {
         started.forEach((app) => app.kill());
         stubAPI.close();
@@ -139,12 +143,13 @@ export async function startServers(workerCount: number): Promise<RunningServers>
     return started;
 }
 
+/** Stops every worker's servers, then removes the build directories their portals used. */
 export async function stopServers(servers: RunningServers): Promise<void> {
     await Promise.all(
-        servers.map(async ({ app, freshApp, freshStubAPI, stubAPI }) => {
-            app.kill();
-            freshApp.kill();
+        servers.map(async ({ app, appDistDir, freshApp, freshAppDistDir, freshStubAPI, stubAPI }) => {
+            await Promise.all([stopPortal(app), stopPortal(freshApp)]);
             await Promise.all([stubAPI, freshStubAPI].map((server) => new Promise((resolve) => server.close(resolve))));
+            await Promise.all([appDistDir, freshAppDistDir].map(removeBuildDirectory));
         })
     );
 }

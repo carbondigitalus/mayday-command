@@ -11,10 +11,13 @@ import { Driver as ChromeDriver } from 'selenium-webdriver/chrome';
 // Custom Modules
 import { cspAppPort, cspAppURL, cspStorageURL, cspStubAPIPort, cspStubAPIURL } from './support/constants';
 import { startBrowser } from './support/browser';
+import { removeBuildDirectory } from './support/build-directory';
+import { stopPortal } from './support/servers';
 import { startStubAPI } from './support/stub-api';
 
 const appDir = join(__dirname, '..', '..');
 const nextBin = require.resolve('next/dist/bin/next');
+const cspDistDir = '.next-csp';
 
 /** A page to open, who opens it, and where the browser ends up when that isn't the path asked for. */
 interface Visit {
@@ -67,7 +70,7 @@ function runNext(args: string[]): ChildProcess {
         cwd: appDir,
         env: {
             ...process.env,
-            NEXT_DIST_DIR: '.next-csp',
+            NEXT_DIST_DIR: cspDistDir,
             NEXT_PUBLIC_API_URL: cspStubAPIURL,
             NEXT_PUBLIC_PORTAL_URL: cspAppURL,
             NEXT_PUBLIC_STORAGE_URL: cspStorageURL,
@@ -152,8 +155,12 @@ describe('Content-Security-Policy (browser, production build)', () => {
 
     afterAll(async () => {
         await driver?.quit();
-        app?.kill();
+        if (app) {
+            await stopPortal(app);
+        }
+
         await new Promise((resolve) => stubAPI.close(resolve));
+        await removeBuildDirectory(cspDistDir);
     });
 
     /** Starts the portal again. It remembers once it has seen an admin, so a page for a fresh install, which the stub
