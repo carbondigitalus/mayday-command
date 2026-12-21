@@ -1,7 +1,8 @@
 // Core Modules
-const { spawn } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
 const { existsSync, readdirSync, readFileSync } = require('fs');
 const { extname, join, relative } = require('path');
+const { parseArgs } = require('util');
 
 // NPM Modules
 const gulp = require('gulp');
@@ -248,10 +249,186 @@ gulp.task('env:check', async () => {
     console.log(`${envApps.join(', ')}: code, types and .env.example files match.`);
 });
 
-/** Runs one workspace's script through Turborepo. `--only` skips the packages' builds that Turborepo would otherwise
- * schedule before every check. Pre-flight builds each package once, at the end of its own checks, and `workspaces`
- * lists packages before the apps that depend on them, so each build is already up to date when a later check needs
- * it. */
+/** Moves a self-hosted install to a newer release without touching what the operator has changed. It reads the
+ * release tags from `origin`, finds the release the checkout is on, and lists every file the operator has edited,
+ * added or removed since then, whether committed or not. If there are any, it stops and changes nothing.
+ *
+ * It is a dry run unless `--prod-run` is passed, and `--release <version>` picks the release to move to (the newest
+ * by default). Files Git ignores, such as `.env.*`, are never touched. The database is not touched either. */
+gulp.task('upgrade-version', async () => {
+    /** The tags that mark a release, such as `v0.2.0`. Pre-release tags don't match. */
+    const releaseTag = /^v(\d+)\.(\d+)\.(\d+)$/;
+
+    const { values } = parseArgs({
+        allowPositionals: true,
+        args: process.argv.slice(2),
+        options: {
+            'dry-run': { type: 'boolean' },
+            'prod-run': { type: 'boolean' },
+            'release': { type: 'string' }
+        }
+    });
+
+    if (values['dry-run'] && values['prod-run']) {
+        throw new Error(
+            "--dry-run and --prod-run can't be used together. A dry run is the default; --prod-run applies the update."
+        );
+    }
+
+    /** Runs a Git command in the checkout and answers what it printed.
+     * @throws Error with Git's message when the command fails. */
+    const git = (...args) => {
+        const result = spawnSync('git', args, { cwd: __dirname, encoding: 'utf8' });
+
+        if (result.status !== 0) {
+            throw new Error(`git ${args.join(' ')} failed:\n${(result.stderr || result.error?.message || '').trim()}`);
+        }
+
+        return result.stdout.replace(/\n+$/, '');
+    };
+
+    /** The numbers in a release tag. */
+    const versionOf = (tag) => releaseTag.exec(tag).slice(1).map(Number);
+
+    /** Orders two release tags, oldest first. */
+    const compareReleases = (a, b) => {
+        const [left, right] = [versionOf(a), versionOf(b)];
+
+        return left[0] - right[0] || left[1] - right[1] || left[2] - right[2];
+    };
+
+    /** The release tags in a list of tags, oldest first. */
+    const releasesIn = (output) =>
+        output
+            .split('\n')
+            .filter((tag) => releaseTag.test(tag))
+            .sort(compareReleases);
+
+    /** Describes a path the operator changed, for the list printed when the update stops. */
+    const describe = (kind, path) => `    ${kind.padEnd(7)} ${path}`;
+
+    /** Turns a `git diff --name-status` line, such as `M<tab>path`, into a description. */
+    const describeDiff = (line) => {
+        const [code, path] = line.split('\t');
+
+        return describe(code === 'A' ? 'added' : code === 'D' ? 'removed' : 'edited', path);
+    };
+
+    /** Turns a `git status --porcelain` line, such as ` M path` or `?? path`, into a description. */
+    const describeStatus = (line) => {
+        const code = line.slice(0, 2);
+        const path = line.slice(3);
+
+        if (code.includes('D')) {
+            return describe('removed', path);
+        }
+
+        return describe(code === '??' || code.includes('A') ? 'added' : 'edited', path);
+    };
+
+    /** Prints a short, readable line for a release: its tag and the start of its commit ID. */
+    const label = (ref) => `${ref} (${git('rev-parse', '--short', ref)})`;
+
+    if (git('rev-parse', '--is-inside-work-tree') !== 'true') {
+        throw new Error("This folder is not a Git checkout, so it can't be upgraded from release tags.");
+    }
+
+    git('remote', 'get-url', 'origin');
+    git('fetch', '--tags', 'origin');
+
+    const releases = releasesIn(git('tag', '--list', 'v*'));
+    const installed = releasesIn(git('tag', '--list', 'v*', '--merged', 'HEAD')).pop();
+
+    if (!installed) {
+        throw new Error(
+            'This checkout is not on any release. Check out a release tag, such as v0.2.0, and run it again.'
+        );
+    }
+
+    const requested = values.release === undefined ? undefined : `v${values.release.replace(/^v/, '')}`;
+
+    if (requested !== undefined && !releaseTag.test(requested)) {
+        throw new Error(`"${values.release}" is not a release version. Use the form 0.3.0.`);
+    }
+
+    const target = requested ?? releases[releases.length - 1];
+
+    if (!releases.includes(target)) {
+        throw new Error(`There is no release ${target}. The newest is ${releases[releases.length - 1]}.`);
+    }
+
+    if (compareReleases(target, installed) === 0) {
+        console.log(`This checkout is already on ${installed}.`);
+
+        return;
+    }
+
+    if (compareReleases(target, installed) < 0) {
+        throw new Error(`${target} is older than ${installed}, and going back is not supported.`);
+    }
+
+    const committed = git('diff', '--name-status', '--no-renames', installed, 'HEAD').split('\n').filter(Boolean);
+    const uncommitted = git('status', '--porcelain=v1', '--untracked-files=all', '--no-renames')
+        .split('\n')
+        .filter(Boolean);
+
+    if (committed.length || uncommitted.length) {
+        const sections = [
+            committed.length && `  Committed since ${installed}:\n${committed.map(describeDiff).join('\n')}`,
+            uncommitted.length && `  Not committed:\n${uncommitted.map(describeStatus).join('\n')}`
+        ].filter(Boolean);
+
+        throw new Error(
+            `This checkout has changes of its own, so it was not upgraded and nothing was changed:\n${sections.join('\n')}\n` +
+                `Save them on a branch of their own, put this checkout back on ${installed}, run it again, and apply them ` +
+                'again afterwards.'
+        );
+    }
+
+    if (spawnSync('git', ['merge-base', '--is-ancestor', installed, target], { cwd: __dirname }).status !== 0) {
+        throw new Error(`${target} is not built on ${installed}, so this checkout can't move to it.`);
+    }
+
+    console.log(`Installed release: ${label(installed)}\nTarget release:    ${label(target)}`);
+    console.log('No changes of your own were found, so nothing stands in the way.');
+    console.log(`Changes in ${target}: ${git('diff', '--shortstat', installed, target).trim()}`);
+
+    if (!values['prod-run']) {
+        console.log('This was a dry run, and nothing was changed. Add --prod-run to apply the update.');
+
+        return;
+    }
+
+    const previous = git('rev-parse', 'HEAD');
+    const branch = git('branch', '--show-current');
+
+    /** What puts the checkout back where it was. The checkout had no changes of its own, so nothing is lost. */
+    const rollback = `${branch ? `git reset --hard ${previous}` : `git checkout ${previous}`} && npm ci`;
+
+    if (branch) {
+        git('merge', '--ff-only', target);
+    } else {
+        git('checkout', '--detach', target);
+    }
+
+    console.log(`Moved to ${target}. Installing its dependencies with npm ci.`);
+
+    if (spawnSync('npm', ['ci'], { cwd: __dirname, stdio: 'inherit' }).status !== 0) {
+        throw new Error(`${target} is in place, but npm ci failed. To go back to ${installed}, run:\n  ${rollback}`);
+    }
+
+    console.log(
+        [
+            `Updated from ${installed} to ${target}. No database migrations were run.`,
+            'Next, in this order:',
+            '  1. Run npm run preflight from this folder, and wait for every check to pass.',
+            '  2. Start or restart the API and the portal.',
+            `If pre-flight fails, go back to ${installed} with:\n  ${rollback}`
+        ].join('\n')
+    );
+});
+
+/** Runs one workspace's script through Turborepo, which first builds the packages it depends on. */
 const runCheck = (name, script) => () =>
     spawn('npx', ['turbo', 'run', script, '--only', `--filter=@mayday-command/${name}`], { stdio: 'inherit' });
 

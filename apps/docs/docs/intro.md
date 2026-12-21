@@ -10,7 +10,7 @@ A customer sends a Mayday. Your team picks it up, sees the full conversation, an
 
 :::note Project status
 
-Mayday Command is in early development. Tickets, teams, accounts and email notifications work today. Incoming email, a public intake form, installation instructions and the upgrade workflow are still planned. Pages in these docs mark anything planned as planned.
+Mayday Command is in early development. Tickets, teams, accounts and email notifications work today. Incoming email, a public intake form and installation instructions are still planned. An upgrade command exists; see [Upgrades](deployment/upgrades.md). Pages in these docs mark anything planned as planned.
 
 :::
 

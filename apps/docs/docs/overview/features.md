@@ -15,6 +15,7 @@ This page lists what Mayday Command does now, and what is still planned. Later s
 - **Accounts and security.** Registration, login, password reset, email verification, and two-factor sign-in with an emailed code.
 - **Email notifications.** Short notices with a link to the ticket: a receipt when a ticket is created, a note when staff reply, an alert to the assignee when the customer replies or a ticket is assigned, and a message when a ticket is resolved or closed. Reply text is never sent by email.
 - **API.** A REST API, described by an OpenAPI file that covers every route.
+- **Upgrades.** A command-line updater that checks for changes of your own and stops before it replaces anything. See [Upgrades](../deployment/upgrades.md).
 
 ## Planned
 
@@ -27,6 +28,5 @@ These are not built yet.
 - **Incoming email.** Creating and updating tickets from email, and provider webhooks.
 - **A public intake form.** A form that does not need an account.
 - **Installation instructions.** A written, tested setup for self-hosters. See [Self-hosting](../deployment/self-hosting.md).
-- **The upgrade workflow.** A command-line updater. See [Upgrades](../deployment/upgrades.md).
 - **Admin settings for the ticket timers.** The 7 and 30 day timers are fixed in the code today.
 - **Notification preferences.** The Notifications tab on the account page says "Coming Soon".
