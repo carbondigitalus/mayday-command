@@ -37,12 +37,13 @@ export async function lapseTwoFactor(email: string): Promise<void> {
     });
 }
 
-/** Empties every table of the test database, so a test starts on a new install with no accounts. The tables
- * themselves stay, since the running API made them when it started. */
+/** Empties the test database's tables, so a test starts on a new install with no accounts. The tables themselves stay,
+ * since the running API made them when it started. Two are left as they are: `audit_event`, which refuses truncation by
+ * design, and `migrations`, which records that the API's migrations have run. */
 export async function resetDatabase(): Promise<void> {
     await withDatabase(async (client) => {
         const { rows } = await client.query<{ tablename: string }>(
-            "SELECT tablename FROM pg_tables WHERE schemaname = 'public'"
+            "SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename NOT IN ('audit_event', 'migrations')"
         );
 
         if (rows.length) {

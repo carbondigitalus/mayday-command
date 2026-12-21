@@ -12,6 +12,7 @@ import AuthModule from './auth/auth.module';
 import CronModule from './cron/cron.module';
 import Account from './database/account.entity';
 import Asset from './database/asset.entity';
+import AuditEvent from './database/audit-event.entity';
 import Invitation from './database/invitation.entity';
 import Membership from './database/membership.entity';
 import MFAChallenge from './database/mfa-challenge.entity';
@@ -27,6 +28,7 @@ import LoggerModule from './logger/logger.module';
 import MembershipModule from './membership/membership.module';
 import MessageQueueModule from './message-queue/mq.module';
 import MFAModule from './mfa/mfa.module';
+import CreateAuditEvent1797854400000 from './migrations/1797854400000-create-audit-event';
 import OrganizationModule from './organization/organization.module';
 import TeamModule from './team/team.module';
 import TicketTagModule from './ticket-tag/ticket-tag.module';
@@ -63,6 +65,7 @@ serializeSchemaLoading();
             entities: [
                 Account,
                 Asset,
+                AuditEvent,
                 Invitation,
                 Membership,
                 MFAChallenge,
@@ -73,6 +76,9 @@ serializeSchemaLoading();
                 TicketMessage,
                 TicketTag
             ],
+            /** The audit table is made by a migration, not by `synchronize`, because its triggers can't be. */
+            migrations: [CreateAuditEvent1797854400000],
+            migrationsRun: true,
             ssl:
                 process.env.DB_SSL === 'true'
                     ? {

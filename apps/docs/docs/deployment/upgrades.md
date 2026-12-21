@@ -62,7 +62,7 @@ Files that Git ignores are never part of this. That includes `.env` files, so yo
 
 - **Your data.** Tickets, accounts and attachments live in PostgreSQL and in your storage, not in the checkout.
 - **Your configuration.** The `.env` files are ignored by Git.
-- **The database schema.** The updater runs no database migrations. For now, the API updates its tables itself when it starts. Migrations are planned.
+- **The database.** The updater itself changes nothing in it. When the new release starts, the API updates its tables and applies any new migrations, so the database user needs permission to create tables, functions and triggers.
 
 ## If something goes wrong
 

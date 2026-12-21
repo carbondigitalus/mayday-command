@@ -37,6 +37,7 @@ const config: Config.InitialOptions = {
         '!src/**/*.module.ts',
         '!src/**/dto/**',
         '!src/database/**',
+        '!src/migrations/**',
         '!src/utils/enums/**',
         '!src/utils/interfaces/**',
         '!src/**/*.d.ts'

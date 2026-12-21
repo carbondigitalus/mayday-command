@@ -36,15 +36,19 @@ const unlimitedThrottling: ThrottlerStorage = {
 };
 
 /** Deletes every row and keeps the tables, which is far quicker than making them again for each test. One statement
- * names them all, so the foreign keys between them don't matter. */
+ * names them all, so the foreign keys between them don't matter. A table a migration makes, not `synchronize`, is
+ * left out: the audit table refuses truncation by design, and its rows are never anyone's to clear. */
 async function emptyTables(dataSource: DataSource): Promise<void> {
-    const tables = dataSource.entityMetadatas.map(({ tablePath }) => dataSource.driver.escape(tablePath)).join(', ');
+    const tables = dataSource.entityMetadatas
+        .filter(({ synchronize }) => synchronize)
+        .map(({ tablePath }) => dataSource.driver.escape(tablePath))
+        .join(', ');
 
     await dataSource.query(`TRUNCATE TABLE ${tables} RESTART IDENTITY CASCADE`);
 }
 
-/** Starts the API for one suite. Its tables are dropped and made again, so the suite begins on a new install with no
- * accounts. The real email queue and worker run, and the email goes to a mail server of the suite's own. Rate limiting
+/** Starts the API for one suite. Its tables are dropped and made again, the synchronized ones from the entities and the
+ * rest by running the migrations, so the suite begins on a new install with no accounts. The real email queue and worker run, and the email goes to a mail server of the suite's own. Rate limiting
  * is off.
  * @throws Error when the database, queue prefix or bucket isn't a test one. */
 export default async function createIntegrationApp(): Promise<IntegrationApp> {
@@ -63,6 +67,7 @@ export default async function createIntegrationApp(): Promise<IntegrationApp> {
     configureApp(app);
     await app.init();
     await app.get(DataSource).synchronize(true);
+    await app.get(DataSource).runMigrations();
 
     return {
         app,
