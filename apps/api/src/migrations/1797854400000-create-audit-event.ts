@@ -40,7 +40,7 @@ export default class CreateAuditEvent1797854400000 implements MigrationInterface
             `CREATE INDEX "IDX_audit_event_affectedAccountId_createdOn" ON "audit_event" ("affectedAccountId", "createdOn")`
         );
         await queryRunner.query(`
-            CREATE FUNCTION "audit_event_refuse_change"() RETURNS trigger LANGUAGE plpgsql AS $$
+            CREATE OR REPLACE FUNCTION "audit_event_refuse_change"() RETURNS trigger LANGUAGE plpgsql AS $$
             BEGIN
                 RAISE EXCEPTION 'audit_event is append-only: % is not allowed', TG_OP
                     USING ERRCODE = 'restrict_violation';
