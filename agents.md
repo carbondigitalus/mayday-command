@@ -63,7 +63,7 @@ The apps were copied from another project and are being converted one at a time.
 npm run preflight
 ```
 
-It runs `gulpfile.cjs`, which goes through the workspaces one at a time, packages before the apps that depend on them, and runs each workspace's checks in order through Turborepo:
+It runs `gulpfile.cjs`, which goes through the workspaces one at a time, packages before the apps that depend on them, and runs each workspace's checks in order through Turborepo with `--only`, so a check doesn't re-run the packages' builds. Each package builds once, at the end of its own checks:
 
 | Order | Workspace         | Checks, in order                                                                                          |
 | ----- | ----------------- | --------------------------------------------------------------------------------------------------------- |

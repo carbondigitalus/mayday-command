@@ -248,9 +248,12 @@ gulp.task('env:check', async () => {
     console.log(`${envApps.join(', ')}: code, types and .env.example files match.`);
 });
 
-/** Runs one workspace's script through Turborepo, which first builds the packages it depends on. */
+/** Runs one workspace's script through Turborepo. `--only` skips the packages' builds that Turborepo would otherwise
+ * schedule before every check. Pre-flight builds each package once, at the end of its own checks, and `workspaces`
+ * lists packages before the apps that depend on them, so each build is already up to date when a later check needs
+ * it. */
 const runCheck = (name, script) => () =>
-    spawn('npx', ['turbo', 'run', script, `--filter=@mayday-command/${name}`], { stdio: 'inherit' });
+    spawn('npx', ['turbo', 'run', script, '--only', `--filter=@mayday-command/${name}`], { stdio: 'inherit' });
 
 /** Registers a task for each check, such as `api:lint`, and one for each workspace, such as `pre-flight:api`. */
 const workspaceTasks = workspaces.map(({ checks, name }) => {
