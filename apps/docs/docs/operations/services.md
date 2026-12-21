@@ -28,14 +28,15 @@ The compose file reads the same variable names as the API, with defaults, so a d
 
 ## Database
 
-PostgreSQL through TypeORM. The schema is **synchronized from the entities** every time the API starts: there are no migration files yet, and a migration workflow and a guide for self-hosters are planned.
+PostgreSQL through TypeORM. Every time the API starts, the schema is **synchronized from the entities**, and then any migration in `apps/api/src/migrations` that hasn't run yet is applied. The one exception to synchronizing is the [audit history table](#audit-history-table), which only its migration creates. Migrations for the other tables, and a guide for self-hosters, are planned.
 
-There are 11 entities in `apps/api/src/database`:
+There are 12 entities in `apps/api/src/database`:
 
 | Entity          | Holds                                                  |
 | --------------- | ------------------------------------------------------ |
 | `Account`       | People who sign in, with their optional platform role. |
 | `Asset`         | Uploaded files: logos and ticket attachments.          |
+| `AuditEvent`    | The audit history. It can only be added to.            |
 | `Invitation`    | Offers of a role, with status and expiry.              |
 | `Membership`    | An account's role in one organization.                 |
 | `MFAChallenge`  | Pending two-factor sign-in codes.                      |
@@ -64,9 +65,21 @@ erDiagram
     Account ||--o{ MFAChallenge : "is challenged by"
 ```
 
+`AuditEvent` is not in the diagram because it has no relations.
+
 At start-up, an install coming from v0.1.0 has its old membership table copied into `Membership` rows once, in one transaction, and the old table renamed so it is never copied again.
 
 `DB_SSL=true` connects over TLS and rejects a server whose certificate cannot be verified.
+
+### Audit history table
+
+`audit_event` holds one row for each audit event: its ID, type, the account that acted, the account affected, the organization if there is one, the time, and details that belong to that type of event. The API doesn't write any events yet.
+
+- **No foreign keys.** Deleting an account or an organization leaves its events in place, with the old IDs.
+- **Add only.** Database triggers refuse every `UPDATE`, `DELETE` and `TRUNCATE` on the table, including from the user that owns it.
+- **Lookups.** It is indexed by organization and by affected account, each in time order.
+
+The triggers protect against changes made through ordinary statements. A database superuser, or the user that owns the table, can still drop the triggers or the table, and the API usually connects as the owner. Restrict who holds those credentials, and include the table in your backups.
 
 ## Scheduled work
 
