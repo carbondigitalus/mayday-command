@@ -31,6 +31,7 @@ Mayday Command is built around that everyday workflow, and your team can run it 
 - [Organizations and admin](./organizations/organizations.md) covers customers, invitations, teams, ticket tags and the admin area.
 - [Email notifications](./email/notifications.md) lists every email and when it is sent.
 - [Configuration](./operations/configuration.md) lists every environment variable, and the [API reference](./api/overview.md) lists every route.
+- [Security and SOC 2](./operations/security.md) covers vulnerability reporting, audit events and what the operator owns.
 - [Every portal page](./overview/portal-pages.md) maps each page to its documentation.
 - [Local development](./development/local-development.md) gets the apps running on your machine.
 - [Contributing](./development/contributing.md) explains how to propose and submit changes.
