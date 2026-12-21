@@ -114,7 +114,7 @@ export default class OrganizationDetailsForm extends React.Component<PageProps, 
                         }
 
                         this.setState({ fieldErrors: {} });
-                        this.submitForm(result.data);
+                        void this.submitForm(result.data);
                     }}
                 >
                     <Input

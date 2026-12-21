@@ -187,7 +187,7 @@ export default class EmailService {
     /** A link to `path` in the portal, at `PORTAL_URL`. A `token` always goes in the `token` query parameter, never in
      * the path, so the logger's query redaction hides it wherever the link is logged. */
     private portalURL(path: string, token?: string) {
-        const link = `${process.env.PORTAL_URL.replace(/\/+$/, '')}${path}`;
+        const link = `${this.trimTrailingSlashes(process.env.PORTAL_URL)}${path}`;
 
         return token ? `${link}?token=${encodeURIComponent(token)}` : link;
     }
@@ -202,5 +202,16 @@ export default class EmailService {
      * isn't. */
     private to(recipient: EmailRecipient) {
         return recipient.name ? { address: recipient.address, name: recipient.name } : recipient.address;
+    }
+
+    /** `value` without the slashes at its end, so a `PORTAL_URL` written with or without them gives the same links. */
+    private trimTrailingSlashes(value: string) {
+        let end = value.length;
+
+        while (end > 0 && value[end - 1] === '/') {
+            end -= 1;
+        }
+
+        return value.slice(0, end);
     }
 }

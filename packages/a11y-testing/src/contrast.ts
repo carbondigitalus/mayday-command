@@ -33,9 +33,9 @@ export function parseColor(text: string): Color {
         const digits = hex[1].length === 3 ? [...hex[1]].map((digit) => digit + digit).join('') : hex[1];
 
         return {
-            blue: parseInt(digits.slice(4, 6), 16),
-            green: parseInt(digits.slice(2, 4), 16),
-            red: parseInt(digits.slice(0, 2), 16)
+            blue: Number.parseInt(digits.slice(4, 6), 16),
+            green: Number.parseInt(digits.slice(2, 4), 16),
+            red: Number.parseInt(digits.slice(0, 2), 16)
         };
     }
 

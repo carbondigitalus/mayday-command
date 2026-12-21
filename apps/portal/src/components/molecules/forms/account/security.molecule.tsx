@@ -120,7 +120,7 @@ export default class AccountSecurityForm extends React.Component<PageProps, Page
                         }
 
                         this.setState({ fieldErrors: {} });
-                        this.submitForm(result.data);
+                        void this.submitForm(result.data);
                     }}
                 >
                     <Input

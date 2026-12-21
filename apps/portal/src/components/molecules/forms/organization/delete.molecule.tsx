@@ -46,7 +46,7 @@ export default class OrganizationDeleteForm extends React.Component<PageProps, P
             .then((res) => {
                 console.log('delete success\n', res.statusText);
                 window.setTimeout(() => {
-                    Router.push('/organization');
+                    void Router.push('/organization');
                 }, 1000);
             })
             .catch((error: Error) => {

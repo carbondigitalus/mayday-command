@@ -14,7 +14,7 @@ function rewriteImportMeta(source, filePath) {
     }
 
     return source
-        .replace(/^\s*const require = createRequire\(import\.meta\.url\);?\s*$/gm, '')
+        .replace(/^[ \t]*const require = createRequire\(import\.meta\.url\);?[ \t]*$/gm, '')
         .replace(/createRequire\(import\.meta\.url\)/g, 'require');
 }
 

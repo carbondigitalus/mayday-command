@@ -63,7 +63,7 @@ export default class TicketTagCreateForm extends React.Component<Record<string, 
             return;
         }
 
-        this.submitAPICall(result.data);
+        void this.submitAPICall(result.data);
     }
 
     /** A 409 means the slug is taken, so it's reported on that field. */

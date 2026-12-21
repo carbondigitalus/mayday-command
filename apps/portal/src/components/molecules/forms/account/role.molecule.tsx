@@ -61,7 +61,7 @@ export default class AccountRoleForm extends React.Component<FormProps, FormStat
             return;
         }
 
-        this.submitAPICall();
+        void this.submitAPICall();
     }
 
     private async submitAPICall() {

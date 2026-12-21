@@ -128,11 +128,11 @@ export default class MFAForm extends React.Component<PageProps, PageState> {
             .then((response) => {
                 const challenge = response.data?.data;
 
-                this.setState({
+                this.setState((state) => ({
                     isError: false,
                     resendNotice: 'A new code is on its way. Check your inbox.',
-                    token: challenge?.mfaToken ?? this.state.token
-                });
+                    token: challenge?.mfaToken ?? state.token
+                }));
                 this.startCooldown(
                     challenge?.resendAvailableAt ? Date.parse(challenge.resendAvailableAt) : Date.now() + 60000
                 );
@@ -197,7 +197,7 @@ export default class MFAForm extends React.Component<PageProps, PageState> {
                         }
 
                         this.setState({ fieldErrors: {} });
-                        this.submitForm({ ...result.data, mfaToken: this.state.token });
+                        void this.submitForm({ ...result.data, mfaToken: this.state.token });
                     }}
                 >
                     <Input

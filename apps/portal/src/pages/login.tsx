@@ -102,7 +102,7 @@ export default class HomePage extends React.Component<Record<string, never>, Pag
             await this.acceptInvitation(this.state.invitationToken);
         }
 
-        Router.push('/');
+        void Router.push('/');
     }
 
     /**

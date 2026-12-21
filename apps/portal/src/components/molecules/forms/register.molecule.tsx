@@ -89,7 +89,7 @@ export default class RegisterForm extends React.Component<PageProps, PageState> 
             data: data
         })
             .then((response) => {
-                Router.push(this.getPostRegisterRedirectURL(response.data?.data?.emailVerificationToken));
+                void Router.push(this.getPostRegisterRedirectURL(response.data?.data?.emailVerificationToken));
             })
             .catch((error) => {
                 this.props.onFormResponseReceived();
@@ -149,7 +149,7 @@ export default class RegisterForm extends React.Component<PageProps, PageState> 
                         }
 
                         this.setState({ fieldErrors: {} });
-                        this.submitRegister(result.data);
+                        void this.submitRegister(result.data);
                     }}
                 >
                     <Input

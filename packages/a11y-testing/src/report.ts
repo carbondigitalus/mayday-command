@@ -39,7 +39,9 @@ function describeRule(result: Result, index: number): string {
 
 /** A numbered list of the rules, under a heading that says how many there are. */
 function describeRules(heading: string, results: Result[]): string {
-    return [`${heading} (${results.length})`, ...results.map(describeRule)].join('\n');
+    return [`${heading} (${results.length})`, ...results.map((result, index) => describeRule(result, index))].join(
+        '\n'
+    );
 }
 
 /** Checks the result of one axe run on a page or state.

@@ -151,14 +151,14 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
             return;
         }
 
-        this.onLoadTickets(1, this.state.applied);
+        void this.onLoadTickets(1, this.state.applied);
 
         if (this.isStaff) {
-            this.onLoadOrganizations();
-            this.onLoadTicketTags();
+            void this.onLoadOrganizations();
+            void this.onLoadTicketTags();
 
             if (this.props.view === 'team') {
-                this.onLoadTeams();
+                void this.onLoadTeams();
             }
         }
     }
@@ -177,12 +177,12 @@ export default class TicketList extends React.Component<TicketListProps, ListSta
         const { filters } = viewDetails[this.props.view ?? 'all'];
 
         this.setState({ filters });
-        this.onLoadTickets(1, filters);
+        void this.onLoadTickets(1, filters);
     }
 
     private handleSearchSubmit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        this.onLoadTickets(1, this.state.filters);
+        void this.onLoadTickets(1, this.state.filters);
     }
 
     private async onLoadOrganizations() {

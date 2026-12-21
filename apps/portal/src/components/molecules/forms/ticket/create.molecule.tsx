@@ -81,11 +81,11 @@ export default class TicketCreateForm extends React.Component<Record<string, nev
     }
 
     componentDidMount(): void {
-        this.onLoadOrganizations();
-        this.onLoadTeams();
+        void this.onLoadOrganizations();
+        void this.onLoadTeams();
 
         if (this.isStaff) {
-            this.onLoadTicketTags();
+            void this.onLoadTicketTags();
         }
     }
 
@@ -100,13 +100,13 @@ export default class TicketCreateForm extends React.Component<Record<string, nev
             this.setState({ memberList: [], requesterID: '' });
 
             if (value) {
-                this.onLoadMembers(value);
+                void this.onLoadMembers(value);
             }
         } else if (field === 'teamID') {
             this.setState({ assignedAccountID: '', assigneeList: [] });
 
             if (value) {
-                this.onLoadTeamMembers(value);
+                void this.onLoadTeamMembers(value);
             }
         }
     }
@@ -164,7 +164,7 @@ export default class TicketCreateForm extends React.Component<Record<string, nev
             });
         });
         fileList.forEach((file) => body.append('files', file));
-        this.submitAPICall(body);
+        void this.submitAPICall(body);
     }
 
     /** Whether the signed-in account is platform staff, who also name the requester and may assign and add ticket

@@ -53,7 +53,7 @@ export default class TeamCreateForm extends React.Component<Record<string, never
             return;
         }
 
-        this.submitAPICall(result.data);
+        void this.submitAPICall(result.data);
     }
 
     /** A 409 means the code is taken, so it's reported on that field. */

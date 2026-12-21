@@ -35,7 +35,7 @@ export default class AccountInvitesForm extends React.Component<Record<string, n
     }
 
     componentDidMount(): void {
-        this.onLoadInvitationList();
+        void this.onLoadInvitationList();
     }
 
     private async onLoadInvitationList() {
@@ -89,7 +89,7 @@ export default class AccountInvitesForm extends React.Component<Record<string, n
         })
             .then(() => {
                 this.setState({ respondingInvitationID: null });
-                this.onLoadInvitationList();
+                void this.onLoadInvitationList();
             })
             .catch((error) => {
                 this.setState({
