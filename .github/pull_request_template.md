@@ -12,6 +12,16 @@ _Summarize the changes from a user's point of view (agents, customers, or operat
 
 _If operators need to act when upgrading, explain how: new or changed environment variables, database migrations, or mail provider setup changes. Mark breaking changes with the `breaking change` label._
 
+## :lock: Security Fix
+
+_Only for a pull request that fixes a vulnerability. Delete this section otherwise._
+
+- **Advisory ID:** _GHSA or CVE number_
+- **Affected workspaces:** _for example `apps/api` or `packages/utils`_
+- **Patched versions:** _the dependency version, or the Mayday Command version, that contains the fix_
+- **Shipping release:** _the release that will include this fix, such as `v0.3.1`_
+- [ ] After merge, the Dependabot alert and the advisory show as fixed
+
 ## :heavy_plus_sign: Additional Information
 
 _If applicable, provide additional context in this section._
