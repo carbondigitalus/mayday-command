@@ -9,6 +9,7 @@
         "build:staging": "NODE_ENV=production dotenv -e .env.staging -- next build",
         "postbuild": "gulp --gulpfile ../../gulpfile.cjs web:inline-scripts && next-sitemap --config sitemap.config.ts",
         "lint": "eslint src --fix",
+        "lint:check": "eslint src",
         "start:dev": "NODE_ENV=development next dev --port 3010",
         "start:prod": "NODE_ENV=production next start",
         "test:a11y": "jest --config tests/a11y/jest.config.cjs",

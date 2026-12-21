@@ -53,7 +53,7 @@ export default class AdminAccountsPage extends React.Component<Record<string, ne
     }
 
     componentDidMount(): void {
-        this.onLoadAccounts(1);
+        void this.onLoadAccounts(1);
     }
 
     private async onLoadAccounts(page: number) {
@@ -90,7 +90,7 @@ export default class AdminAccountsPage extends React.Component<Record<string, ne
 
     private handleSearchSubmit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        this.onLoadAccounts(1);
+        void this.onLoadAccounts(1);
     }
 
     render() {

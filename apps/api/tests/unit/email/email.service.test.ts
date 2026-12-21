@@ -70,6 +70,30 @@ describe('EmailService', () => {
     });
 
     describe('send', () => {
+        it.each(['https://portal.example.com', 'https://portal.example.com/', 'https://portal.example.com////'])(
+            'builds the same link when PORTAL_URL is %s',
+            async (portalURL) => {
+                process.env.PORTAL_URL = portalURL;
+
+                try {
+                    await service.send(EmailJob.Invitation, {
+                        expiresAt: '2026-12-08T12:00:00.000Z',
+                        invitationToken: 'invite-token',
+                        inviterName: 'Grace Hopper',
+                        organizationName: 'Acme Plumbing',
+                        recipient: { address: 'new@example.com' },
+                        role: AccountRole.OrganizationAdmin
+                    });
+                } finally {
+                    process.env.PORTAL_URL = 'https://portal.example.com/';
+                }
+
+                expect(mailerService.sendMail.mock.calls[0][0].context.url).toBe(
+                    'https://portal.example.com/invitation/accept?token=invite-token'
+                );
+            }
+        );
+
         it('sends an invitation, to the address alone when the invitee has no name yet', async () => {
             await service.send(EmailJob.Invitation, {
                 expiresAt: '2026-12-08T12:00:00.000Z',

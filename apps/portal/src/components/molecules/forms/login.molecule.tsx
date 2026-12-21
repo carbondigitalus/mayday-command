@@ -162,7 +162,7 @@ export default class LoginForm extends React.Component<PageProps, PageState> {
                         }
 
                         this.setState({ fieldErrors: {} });
-                        this.submitLogin(result.data);
+                        void this.submitLogin(result.data);
                     }}
                 >
                     <Input

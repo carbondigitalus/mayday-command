@@ -1,6 +1,6 @@
 // Core Modules
 const { spawn, spawnSync } = require('child_process');
-const { existsSync, readdirSync, readFileSync } = require('fs');
+const { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } = require('fs');
 const { extname, join, relative } = require('path');
 const { parseArgs } = require('util');
 
@@ -428,6 +428,323 @@ gulp.task('upgrade-version', async () => {
     );
 });
 
+/** Where the ZAP scan keeps its report while it runs. Git ignores it, and the scan removes it. */
+const scanReportDirectory = join(__dirname, '.scan-reports');
+
+/** Fails with a plain message when Docker isn't running, since both scans run their tools in containers. */
+const requireDocker = () => {
+    const { status } = spawnSync('docker', ['info'], { stdio: 'ignore' });
+
+    if (status !== 0) {
+        throw new Error('Docker is not running. Start it and run this again.');
+    }
+};
+
+/** Runs a Docker command without showing its output, and returns its exit code and everything it printed. */
+const docker = (args) => {
+    const { status, stderr, stdout } = spawnSync('docker', args, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+
+    return { output: `${stdout}${stderr}`.trim(), status };
+};
+
+/** Prints a scan's findings and fails the task. Nothing after it runs, so a scan with any finding stops pre-flight
+ * the way a failed lint or test does. */
+const failScan = (name, count, lines) => {
+    console.error(`${lines.join('\n')}\n`);
+
+    throw new Error(`${name} found ${count} ${count === 1 ? 'problem' : 'problems'}. Fix them, then run it again.`);
+};
+
+/** Scans the whole repository with SonarQube Community Build. It starts a throwaway server in Docker, runs the
+ * scanner against `sonar-project.properties`, and removes the server. Nothing the server learns is kept.
+ *
+ * Every open issue and every security hotspot that needs a review is printed, grouped by file, and any of them
+ * fails the scan. So does a failed analysis or quality gate. */
+gulp.task('scan:sonar', async () => {
+    requireDocker();
+
+    const adminAuth = `Basic ${Buffer.from('admin:admin').toString('base64')}`;
+    const network = 'mayday-sonar-scan';
+    const port = 9100;
+    const projectKey = 'mayday-command';
+    const scannerImage = 'sonarsource/sonar-scanner-cli:12.1';
+    const server = 'mayday-sonar-scan-server';
+    const serverImage = 'sonarqube:26.12.0.136340-community';
+    const serverURL = `http://localhost:${port}`;
+    const startupSeconds = 300;
+
+    /** Calls the server's API as its default admin, and returns the JSON it answers with. The server drops a
+     * connection that sat idle while the scanner ran, so a call that cannot connect is tried again. */
+    const api = async (path, options = {}) => {
+        let response;
+
+        for (let attempt = 1; !response; attempt += 1) {
+            try {
+                response = await fetch(`${serverURL}${path}`, { ...options, headers: { Authorization: adminAuth } });
+            } catch (error) {
+                if (attempt === 3) {
+                    throw new Error(
+                        `SonarQube could not be reached for ${path}: ${error.cause?.code ?? error.message}`
+                    );
+                }
+
+                await new Promise((resolve) => setTimeout(resolve, 2000));
+            }
+        }
+
+        if (!response.ok) {
+            throw new Error(`SonarQube answered ${response.status} for ${path}.`);
+        }
+
+        return response.json();
+    };
+
+    /** Reads every page of a search the server answers in pages, such as issues or hotspots. */
+    const searchAll = async (path, listKey) => {
+        const found = [];
+        let total = 1;
+
+        for (let page = 1; found.length < total && page <= 20; page += 1) {
+            const result = await api(`${path}&ps=500&p=${page}`);
+            total = result.paging?.total ?? result.total;
+            found.push(...result[listKey]);
+        }
+
+        return found;
+    };
+
+    /** Removes the server and its network, including any left behind by a run that was interrupted. */
+    const cleanUp = () => {
+        docker(['rm', '--force', '--volumes', server]);
+        docker(['network', 'rm', network]);
+    };
+
+    cleanUp();
+
+    try {
+        const networkResult = docker(['network', 'create', network]);
+
+        if (networkResult.status !== 0) {
+            throw new Error(`Docker could not create the network for SonarQube.\n${networkResult.output}`);
+        }
+
+        const serverResult = docker([
+            'run',
+            '--detach',
+            '--name',
+            server,
+            '--network',
+            network,
+            '--publish',
+            `127.0.0.1:${port}:9000`,
+            serverImage
+        ]);
+
+        if (serverResult.status !== 0) {
+            throw new Error(`Docker could not start SonarQube. Is port ${port} free?\n${serverResult.output}`);
+        }
+
+        console.log(`Starting SonarQube (up to ${startupSeconds} seconds).`);
+
+        const deadline = Date.now() + startupSeconds * 1000;
+        let up = false;
+
+        while (!up && Date.now() < deadline) {
+            try {
+                const status = await (await fetch(`${serverURL}/api/system/status`)).json();
+                up = status.status === 'UP';
+            } catch {
+                up = false;
+            }
+
+            if (!up) {
+                await new Promise((resolve) => setTimeout(resolve, 3000));
+            }
+        }
+
+        if (!up) {
+            throw new Error(`SonarQube did not start within ${startupSeconds} seconds.`);
+        }
+
+        const { token } = await api('/api/user_tokens/generate?name=scan&type=GLOBAL_ANALYSIS_TOKEN', {
+            method: 'POST'
+        });
+
+        console.log('Scanning the repository.');
+
+        const scanner = docker([
+            'run',
+            '--rm',
+            '--network',
+            network,
+            '--env',
+            `SONAR_HOST_URL=http://${server}:9000`,
+            '--env',
+            `SONAR_TOKEN=${token}`,
+            '--volume',
+            `${__dirname}:/usr/src`,
+            scannerImage,
+            '-Dsonar.qualitygate.wait=true'
+        ]);
+
+        if (scanner.status !== 0) {
+            console.error(scanner.output);
+
+            throw new Error('The SonarQube analysis failed.');
+        }
+
+        const issues = await searchAll(`/api/issues/search?componentKeys=${projectKey}&resolved=false`, 'issues');
+        const hotspots = await searchAll(`/api/hotspots/search?project=${projectKey}&status=TO_REVIEW`, 'hotspots');
+        const findings = [
+            ...issues.map(({ component, line, message, rule, severity, type }) => ({
+                file: component.replace(`${projectKey}:`, ''),
+                line,
+                text: `${severity.padEnd(8)} ${type.toLowerCase().padEnd(10)} ${rule}  ${message}`
+            })),
+            ...hotspots.map(({ component, line, message, securityCategory, vulnerabilityProbability }) => ({
+                file: component.replace(`${projectKey}:`, ''),
+                line,
+                text: `${vulnerabilityProbability.padEnd(8)} hotspot    ${securityCategory}  ${message}`
+            }))
+        ].sort((a, b) => a.file.localeCompare(b.file) || (a.line ?? 0) - (b.line ?? 0));
+
+        if (findings.length > 0) {
+            const lines = [];
+
+            findings.forEach(({ file, line, text }, index) => {
+                if (index === 0 || findings[index - 1].file !== file) {
+                    lines.push(`\n${file}`);
+                }
+
+                lines.push(`  ${String(line ?? '-').padStart(5)}  ${text}`);
+            });
+
+            failScan('SonarQube', findings.length, lines);
+        }
+
+        console.log('SonarQube found nothing to fix.');
+    } finally {
+        cleanUp();
+    }
+});
+
+/** Scans the public website with the OWASP ZAP baseline scan, which only watches: it crawls the pages for a minute
+ * and reports what passive rules notice, such as missing security headers. It never attacks the site.
+ *
+ * It builds the site, serves it on a local port, runs ZAP in Docker, prints every alert with the pages it was seen
+ * on, and stops the site. Any alert fails the scan, except one for a rule that
+ * `apps/web/tests/security/zap-baseline.conf` lists as `IGNORE`. */
+gulp.task('scan:zap', async () => {
+    requireDocker();
+
+    const image = 'ghcr.io/zaproxy/zaproxy:2.17.1';
+    const port = 3031;
+    const reportDirectory = join(scanReportDirectory, 'zap');
+    const webDirectory = join(__dirname, 'apps', 'web');
+
+    const build = spawnSync('npx', ['turbo', 'run', 'build', '--filter=@mayday-command/web'], {
+        cwd: __dirname,
+        stdio: 'inherit'
+    });
+
+    if (build.status !== 0) {
+        throw new Error('The website did not build.');
+    }
+
+    rmSync(reportDirectory, { force: true, recursive: true });
+    mkdirSync(reportDirectory, { recursive: true });
+    chmodSync(reportDirectory, 0o777);
+    copyFileSync(
+        join(webDirectory, 'tests', 'security', 'zap-baseline.conf'),
+        join(reportDirectory, 'zap-baseline.conf')
+    );
+
+    const site = spawn(
+        process.execPath,
+        [require.resolve('next/dist/bin/next', { paths: [webDirectory] }), 'start', '--port', String(port)],
+        { cwd: webDirectory, env: { ...process.env, NODE_ENV: 'production' }, stdio: 'ignore' }
+    );
+
+    try {
+        const deadline = Date.now() + 60 * 1000;
+        let answering = false;
+
+        while (!answering && Date.now() < deadline && site.exitCode === null) {
+            try {
+                answering = (await fetch(`http://localhost:${port}/`)).ok;
+            } catch {
+                answering = false;
+            }
+
+            if (!answering) {
+                await new Promise((resolve) => setTimeout(resolve, 1000));
+            }
+        }
+
+        if (!answering) {
+            throw new Error(`The website did not answer on port ${port}.`);
+        }
+
+        console.log('Scanning the website with ZAP.');
+
+        const scan = docker([
+            'run',
+            '--rm',
+            '--add-host',
+            'host.docker.internal:host-gateway',
+            '--volume',
+            `${reportDirectory}:/zap/wrk:rw`,
+            image,
+            'zap-baseline.py',
+            '-t',
+            `http://host.docker.internal:${port}`,
+            '-c',
+            'zap-baseline.conf',
+            '-J',
+            'zap.json'
+        ]);
+        const reportPath = join(reportDirectory, 'zap.json');
+
+        if (scan.status > 2 || !existsSync(reportPath)) {
+            console.error(scan.output);
+
+            throw new Error(`The ZAP baseline scan did not finish (exit code ${scan.status}).`);
+        }
+
+        const ignoredRules = new Set(
+            readFileSync(join(reportDirectory, 'zap-baseline.conf'), 'utf8')
+                .split('\n')
+                .filter((line) => !line.startsWith('#'))
+                .map((line) => line.split('\t'))
+                .filter(([, level]) => level === 'IGNORE')
+                .map(([rule]) => rule)
+        );
+        const alerts = JSON.parse(readFileSync(reportPath, 'utf8'))
+            .site.flatMap((entry) => entry.alerts)
+            .filter(({ pluginid }) => !ignoredRules.has(pluginid));
+
+        if (alerts.length > 0) {
+            const lines = alerts.flatMap(({ alert, instances, pluginid, riskdesc }) => [
+                `\n${riskdesc.split(' (')[0].padEnd(13)} ${alert}  [rule ${pluginid}]`,
+                ...[
+                    ...new Set(
+                        instances.map(({ uri }) => uri.replace(`host.docker.internal:${port}`, `localhost:${port}`))
+                    )
+                ]
+                    .slice(0, 5)
+                    .map((uri) => `  ${uri}`)
+            ]);
+
+            failScan('ZAP', alerts.length, lines);
+        }
+
+        console.log('ZAP found nothing to fix.');
+    } finally {
+        site.kill();
+        rmSync(reportDirectory, { force: true, recursive: true });
+    }
+});
+
 /** Runs one workspace's script through Turborepo, which first builds the packages it depends on. */
 const runCheck = (name, script) => () =>
     spawn('npx', ['turbo', 'run', script, '--only', `--filter=@mayday-command/${name}`], { stdio: 'inherit' });
@@ -446,4 +763,4 @@ const workspaceTasks = workspaces.map(({ checks, name }) => {
     return workspaceTask;
 });
 
-gulp.task('pre-flight', gulp.series('env:check', workspaceTasks));
+gulp.task('pre-flight', gulp.series('env:check', workspaceTasks, 'scan:sonar', 'scan:zap'));

@@ -62,7 +62,7 @@ export default class TeamDetailsForm extends React.Component<FormProps, FormStat
         const data = this.validate();
 
         if (data) {
-            this.submitAPICall(data);
+            void this.submitAPICall(data);
         }
     }
 
@@ -80,7 +80,7 @@ export default class TeamDetailsForm extends React.Component<FormProps, FormStat
             return;
         }
 
-        this.submitAPICall(data);
+        void this.submitAPICall(data);
     }
 
     /** A 409 means the code is taken, so it's reported on that field. */

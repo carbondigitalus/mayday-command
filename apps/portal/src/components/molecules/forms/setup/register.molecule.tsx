@@ -68,7 +68,7 @@ export default class SetupRegisterForm extends React.Component<PageProps, PageSt
             withCredentials: true
         })
             .then((response) => {
-                Router.push(this.getPostSetupRedirectURL(response.data?.data?.emailVerificationToken));
+                void Router.push(this.getPostSetupRedirectURL(response.data?.data?.emailVerificationToken));
             })
             .catch((error) => {
                 this.props.onFormResponseReceived();
@@ -147,7 +147,7 @@ export default class SetupRegisterForm extends React.Component<PageProps, PageSt
                         }
 
                         this.setState({ fieldErrors: {} });
-                        this.submitSetup(result.data);
+                        void this.submitSetup(result.data);
                     }}
                 >
                     <Input

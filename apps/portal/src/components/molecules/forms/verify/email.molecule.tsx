@@ -103,11 +103,11 @@ export default class EmailVerifyForm extends React.Component<PageProps, PageStat
             .then((response) => {
                 const challenge = response.data?.data;
 
-                this.setState({
+                this.setState((state) => ({
                     isError: false,
                     resendNotice: 'A new code is on its way. Check your inbox.',
-                    token: challenge?.emailVerificationToken ?? this.state.token
-                });
+                    token: challenge?.emailVerificationToken ?? state.token
+                }));
                 this.startCooldown(
                     challenge?.resendAvailableAt ? Date.parse(challenge.resendAvailableAt) : Date.now() + 60000
                 );
@@ -147,7 +147,7 @@ export default class EmailVerifyForm extends React.Component<PageProps, PageStat
                 this.props.onFormResponseReceived();
                 this.setState({ isError: false, isSuccess: true, resendNotice: '' });
                 window.setTimeout(() => {
-                    Router.push(this.getPostVerifyRedirectURL());
+                    void Router.push(this.getPostVerifyRedirectURL());
                 }, redirectDelayMS);
             })
             .catch((error) => {
@@ -222,7 +222,7 @@ export default class EmailVerifyForm extends React.Component<PageProps, PageStat
                         }
 
                         this.setState({ fieldErrors: {} });
-                        this.submitForm({ ...result.data, emailVerificationToken: this.state.token });
+                        void this.submitForm({ ...result.data, emailVerificationToken: this.state.token });
                     }}
                 >
                     <Input

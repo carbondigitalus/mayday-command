@@ -36,13 +36,13 @@ class AdminTeamPage extends React.Component<PageProps, PageState> {
     }
 
     componentDidMount(): void {
-        this.onLoadTeam();
+        void this.onLoadTeam();
     }
 
     /** On a hard load Next fills in `router.query.id` only after hydration, once the component has mounted. */
     componentDidUpdate(previousProps: PageProps): void {
         if (previousProps.router.query.id !== this.props.router.query.id) {
-            this.onLoadTeam();
+            void this.onLoadTeam();
         }
     }
 

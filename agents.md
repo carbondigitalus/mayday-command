@@ -76,6 +76,7 @@ It runs `gulpfile.cjs`, which goes through the workspaces one at a time, package
 | 6     | `portal`          | `audit`, `format`, `lint`, `typecheck`, `test:unit`, `test:e2e`, `test:integration`, `test:a11y`, `build` |
 | 7     | `web`             | `audit`, `lint`, `typecheck`, `test:a11y`, `build`                                                        |
 | 8     | `docs`            | `audit`, `format`, `typecheck`, `build`                                                                   |
+| 9     | root              | `scan:sonar`, `scan:zap` (both need Docker)                                                               |
 
 `gulpfile.cjs` is the source of truth. When a workspace gains, loses, or renames one of these scripts, or a workspace is added or removed, update the list in `gulpfile.cjs` and this table in the same change.
 

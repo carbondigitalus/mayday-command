@@ -44,7 +44,7 @@ export default class EmailStep extends React.Component<OnboardingStepProps, Page
 
     componentDidMount() {
         this.countdownInterval = setInterval(() => this.tickCountdown(), 1000);
-        this.requestCode();
+        void this.requestCode();
     }
 
     componentWillUnmount() {
@@ -193,7 +193,7 @@ export default class EmailStep extends React.Component<OnboardingStepProps, Page
                             }
 
                             this.setState({ fieldErrors: {} });
-                            this.submitCode(result.data.oneTimePasscode);
+                            void this.submitCode(result.data.oneTimePasscode);
                         }}
                     >
                         <Input

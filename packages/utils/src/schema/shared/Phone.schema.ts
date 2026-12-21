@@ -5,6 +5,9 @@ interface PhoneNumberOptions {
     country?: string;
 }
 
+/** What a phone number is checked against when the caller gives no options: the United States. */
+const defaultPhoneNumberOptions: PhoneNumberOptions = { country: 'US' };
+
 /** Shown wherever a phone number is rejected, so the person knows what to enter. Both examples are accepted by
  * {@link isValidPhoneNumber}. */
 export const phoneNumberErrorMessage =
@@ -24,7 +27,7 @@ const allowedCharacters = /^\+?[\d\s().-]+$/;
  * - Without a "+", `country` says what to expect: 10 digits (or 11 starting with 1) for the United States and Canada,
  *   and 7 to 15 digits for any other country.
  */
-export function isValidPhoneNumber(value: string, options: PhoneNumberOptions = { country: 'US' }) {
+export function isValidPhoneNumber(value: string, options: PhoneNumberOptions = defaultPhoneNumberOptions) {
     const trimmed = value.trim();
 
     if (!allowedCharacters.test(trimmed)) {
@@ -44,6 +47,6 @@ export function isValidPhoneNumber(value: string, options: PhoneNumberOptions = 
     return digits.length >= 7 && digits.length <= 15;
 }
 
-export function phoneNumberSchema(options: PhoneNumberOptions = { country: 'US' }) {
+export function phoneNumberSchema(options: PhoneNumberOptions = defaultPhoneNumberOptions) {
     return z.string().refine((value) => isValidPhoneNumber(value, options), phoneNumberErrorMessage);
 }

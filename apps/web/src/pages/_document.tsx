@@ -3,12 +3,13 @@ import React from 'react';
 import { Html, Head, Main, NextScript } from 'next/document';
 
 // Custom Modules
+import openSans from '@/utils/fonts';
 import { BreadcrumbJsonLd, ImageJsonLd, OrganizationJsonLd } from 'next-seo';
 
 export default class Document extends React.Component {
     render() {
         return (
-            <Html lang='en'>
+            <Html className={openSans.variable} lang='en'>
                 <BreadcrumbJsonLd
                     items={[
                         {

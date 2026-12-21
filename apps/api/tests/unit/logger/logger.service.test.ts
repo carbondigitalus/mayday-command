@@ -208,6 +208,33 @@ describe('LoggerService', () => {
             expect(out).toContain('/y?token=%5BRedacted%5D');
         });
 
+        it('leaves a path whose query string is empty as it is', () => {
+            service.debug('HTTP GET /account/admin?', 'HTTP');
+
+            expect(debugSpy.mock.calls[0][0]).toContain('HTTP GET /account/admin?');
+        });
+
+        it('redacts a path that comes after an earlier question mark in the same word', () => {
+            service.debug('HTTP GET a?b/c?token=secret&page=2', 'HTTP');
+
+            const out = debugSpy.mock.calls[0][0] as string;
+            expect(out).toContain('a?b/c?token=%5BRedacted%5D&page=2');
+            expect(out).not.toContain('secret');
+        });
+
+        it('redacts a URL that starts inside a word', () => {
+            service.debug('redirect=(https://a.example/x?token=secret)', 'Ctx');
+
+            expect(debugSpy.mock.calls[0][0]).not.toContain('secret');
+        });
+
+        it('finishes quickly on a very long run of slashes with no query string', () => {
+            const started = Date.now();
+            service.debug(`HTTP GET ${'/'.repeat(50000)}`, 'HTTP');
+
+            expect(Date.now() - started).toBeLessThan(2000);
+        });
+
         it('leaves a path without a query string as it is', () => {
             service.debug('HTTP GET /account/admin', 'HTTP');
 

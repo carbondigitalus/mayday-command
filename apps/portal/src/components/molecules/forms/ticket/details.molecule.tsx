@@ -66,16 +66,16 @@ export default class TicketDetailsForm extends React.Component<DetailsProps, Det
 
     componentDidMount(): void {
         if (this.isStaff) {
-            this.onLoadTeams();
-            this.onLoadTicketTags();
-            this.onLoadAssignees();
+            void this.onLoadTeams();
+            void this.onLoadTicketTags();
+            void this.onLoadAssignees();
         }
     }
 
     /** The assignee choices depend on the team, so they are loaded again when it changes. */
     componentDidUpdate(previousProps: DetailsProps): void {
         if (this.isStaff && previousProps.ticket.assignedTeam?.id !== this.props.ticket.assignedTeam?.id) {
-            this.onLoadAssignees();
+            void this.onLoadAssignees();
         }
     }
 
@@ -168,7 +168,7 @@ export default class TicketDetailsForm extends React.Component<DetailsProps, Det
 
                         const selected = String(Array.from(keys)[0]);
 
-                        this.save({ [field]: selected === noneKey ? null : selected });
+                        void this.save({ [field]: selected === noneKey ? null : selected });
                     }}
                     selectedKeys={[selectedKey]}
                 >

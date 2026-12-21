@@ -55,7 +55,7 @@ export default class InvitationAcceptPage extends React.Component<Record<string,
 
         const token = new URLSearchParams(window.location.search).get('token') ?? '';
         this.setState({ token }, () => {
-            this.onLoadInvitationPreview();
+            void this.onLoadInvitationPreview();
         });
     }
 
@@ -111,12 +111,12 @@ export default class InvitationAcceptPage extends React.Component<Record<string,
     private handleDecline() {
         this.setState({ isProcessing: true });
 
-        axios({
+        void axios({
             method: 'post',
             url: `${process.env.NEXT_PUBLIC_API_URL}/invitation/decline`,
             data: { invitationToken: this.state.token }
         }).finally(() => {
-            Router.push('/login');
+            void Router.push('/login');
         });
     }
 

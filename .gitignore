@@ -28,6 +28,8 @@ lerna-debug.log*
 
 # Tests
 coverage
+.scan-reports
+.scannerwork
 /.nyc_output
 
 # IDEs and editors

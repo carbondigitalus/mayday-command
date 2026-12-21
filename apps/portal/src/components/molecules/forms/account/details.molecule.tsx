@@ -97,7 +97,7 @@ export default class AccountDetailsForm extends React.Component<PageProps, PageS
                                 }
 
                                 this.setState({ fieldErrors: {} });
-                                this.submitForm(result.data);
+                                void this.submitForm(result.data);
                             }}
                         >
                             <Input

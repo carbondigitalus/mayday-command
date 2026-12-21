@@ -12,7 +12,7 @@ export interface FocusStyle {
  * some width, or a box shadow. The browser reports `none` for the outline style and `0px` for its width when there is
  * no outline. */
 export function hasFocusIndicator({ boxShadow, outlineStyle, outlineWidth }: FocusStyle): boolean {
-    const hasOutline = outlineStyle !== 'none' && parseFloat(outlineWidth) > 0;
+    const hasOutline = outlineStyle !== 'none' && Number.parseFloat(outlineWidth) > 0;
     const hasShadow = boxShadow !== '' && boxShadow !== 'none';
 
     return hasOutline || hasShadow;

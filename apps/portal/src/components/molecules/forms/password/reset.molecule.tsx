@@ -69,7 +69,7 @@ export default class PasswordResetForm extends React.Component<PageProps, PageSt
                 this.props.onFormResponseReceived();
                 this.setState({ isError: false, isSuccess: true });
                 window.setTimeout(() => {
-                    Router.push(redirectURL);
+                    void Router.push(redirectURL);
                 }, redirectDelayMS);
             })
             .catch((error) => {
@@ -153,7 +153,7 @@ export default class PasswordResetForm extends React.Component<PageProps, PageSt
                         }
 
                         this.setState({ fieldErrors: {} });
-                        this.submitForm(result.data);
+                        void this.submitForm(result.data);
                     }}
                 >
                     <Input
