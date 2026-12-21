@@ -8,6 +8,7 @@
         "clear": "docusaurus clear",
         "docusaurus": "docusaurus",
         "format": "prettier --write \"src/**/*.{ts,tsx,scss}\" docusaurus.config.ts sidebars.ts",
+        "format:check": "prettier --check \"src/**/*.{ts,tsx,scss}\" docusaurus.config.ts sidebars.ts",
         "start:dev": "NODE_ENV=development docusaurus start --port 3020",
         "start:prod": "NODE_ENV=production docusaurus serve --port 3020",
         "typecheck": "tsc --noEmit",
