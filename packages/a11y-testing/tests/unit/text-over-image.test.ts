@@ -42,7 +42,7 @@ function driverWith(texts: FakeText[], overrides: Partial<MeasuringDriver> = {})
         executeScript: async (script) => {
             scripts.push(script);
 
-            return script.includes('contrast-hide-text') && script.includes('remove()')
+            return script.includes('adoptedStyleSheets.filter')
                 ? undefined
                 : texts.map((text, index) => ({
                       color: text.color,
@@ -104,7 +104,7 @@ describe('measureTextContrast', () => {
         expect(results[1].ratio).toBeLessThan(2);
         expect(results[1].required).toBe(3);
         expect(locatedCount()).toBe(2);
-        expect(scripts[scripts.length - 1]).toContain('remove()');
+        expect(scripts[scripts.length - 1]).toContain('adoptedStyleSheets.filter');
     });
 
     it('leaves out text that is covered, since nobody can read it there', async () => {
@@ -153,7 +153,7 @@ describe('measureTextContrast', () => {
         const { driver } = driverWith([{ color: '#fff', colors: [], fontSize: 16, fontWeight: 400 }], {
             executeAsyncScript: async () => 'nowhere',
             executeScript: async (script) => {
-                if (script.includes('remove()')) {
+                if (script.includes('adoptedStyleSheets.filter')) {
                     restored.push(script);
 
                     return undefined;

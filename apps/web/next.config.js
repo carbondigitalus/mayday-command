@@ -2,12 +2,20 @@
  * and React's error details. */
 const scriptSources = process.env.NODE_ENV === 'development' ? "'self' 'unsafe-eval' 'unsafe-inline'" : "'self'";
 
+/** Production allows only the app's own style files, and `style` attributes, which HeroUI's navbar uses to set one
+ * custom property, but no `<style>` tags. `next dev` also needs inline `<style>` tags, for hot reloading. */
+const styleSources =
+    process.env.NODE_ENV === 'development'
+        ? "'self' 'unsafe-inline'"
+        : "'self' 'sha256-38RhXrc7EdReTKsOm23ZPOCUgniTUUcjky8QOOrQx6o='";
+
 const contentSecurityPolicy = [
     "default-src 'self'",
     `script-src ${scriptSources}`,
     "img-src 'self' data:",
     "connect-src 'self'",
-    "style-src 'self' 'unsafe-inline'",
+    `style-src ${styleSources}`,
+    "style-src-attr 'unsafe-inline'",
     "frame-ancestors 'self'",
     "object-src 'none'",
     "base-uri 'self'",
