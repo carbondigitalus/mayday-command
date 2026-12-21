@@ -385,15 +385,47 @@ gulp.task('upgrade-version', async () => {
         );
     }
 
+    if (spawnSync('git', ['merge-base', '--is-ancestor', installed, target], { cwd: __dirname }).status !== 0) {
+        throw new Error(`${target} is not built on ${installed}, so this checkout can't move to it.`);
+    }
+
     console.log(`Installed release: ${label(installed)}\nTarget release:    ${label(target)}`);
     console.log('No changes of your own were found, so nothing stands in the way.');
     console.log(`Changes in ${target}: ${git('diff', '--shortstat', installed, target).trim()}`);
 
-    if (values['prod-run']) {
-        throw new Error('--prod-run is not available yet.');
+    if (!values['prod-run']) {
+        console.log('This was a dry run, and nothing was changed. Add --prod-run to apply the update.');
+
+        return;
     }
 
-    console.log('This was a dry run, and nothing was changed. Add --prod-run to apply the update.');
+    const previous = git('rev-parse', 'HEAD');
+    const branch = git('branch', '--show-current');
+
+    /** What puts the checkout back where it was. The checkout had no changes of its own, so nothing is lost. */
+    const rollback = `${branch ? `git reset --hard ${previous}` : `git checkout ${previous}`} && npm ci`;
+
+    if (branch) {
+        git('merge', '--ff-only', target);
+    } else {
+        git('checkout', '--detach', target);
+    }
+
+    console.log(`Moved to ${target}. Installing its dependencies with npm ci.`);
+
+    if (spawnSync('npm', ['ci'], { cwd: __dirname, stdio: 'inherit' }).status !== 0) {
+        throw new Error(`${target} is in place, but npm ci failed. To go back to ${installed}, run:\n  ${rollback}`);
+    }
+
+    console.log(
+        [
+            `Updated from ${installed} to ${target}. No database migrations were run.`,
+            'Next, in this order:',
+            '  1. Run npm run preflight from this folder, and wait for every check to pass.',
+            '  2. Start or restart the API and the portal.',
+            `If pre-flight fails, go back to ${installed} with:\n  ${rollback}`
+        ].join('\n')
+    );
 });
 
 /** Runs one workspace's script through Turborepo, which first builds the packages it depends on. */
