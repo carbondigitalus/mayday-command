@@ -401,7 +401,7 @@ describe('organizations', () => {
             .getRepository(AuditEvent)
             .find({
                 order: { createdOn: 'ASC' },
-                where: { organizationId: organizationID }
+                where: { organizationId: organizationID, type: AuditEventType.OrganizationMembershipRemoved }
             });
 
         expect(events).toEqual([
@@ -439,7 +439,10 @@ describe('organizations', () => {
         );
         expect((await admin.delete(`/organization/${organizationID}/member/${stranger.account.id}`)).status).toBe(404);
         expect(
-            await harness.app.get(DataSource).getRepository(AuditEvent).findBy({ organizationId: organizationID })
+            await harness.app
+                .get(DataSource)
+                .getRepository(AuditEvent)
+                .findBy({ organizationId: organizationID, type: AuditEventType.OrganizationMembershipRemoved })
         ).toEqual([]);
     });
 
@@ -477,12 +480,20 @@ describe('organizations', () => {
         expect(rolesByOrganization(await whoAmI(bystander.client))).toEqual({
             [organizationID]: AccountRole.OrganizationMember
         });
-        expect(await dataSource.getRepository(AuditEvent).findBy({ organizationId: organizationID })).toEqual([]);
+        expect(
+            await dataSource
+                .getRepository(AuditEvent)
+                .findBy({ organizationId: organizationID, type: AuditEventType.OrganizationMembershipRemoved })
+        ).toEqual([]);
 
         const retried = await admin.delete(`/organization/${organizationID}/member/${member.account.id}`);
 
         expect(retried.status).toBe(200);
-        expect(await dataSource.getRepository(AuditEvent).countBy({ organizationId: organizationID })).toBe(1);
+        expect(
+            await dataSource
+                .getRepository(AuditEvent)
+                .countBy({ organizationId: organizationID, type: AuditEventType.OrganizationMembershipRemoved })
+        ).toBe(1);
     });
 
     it('F11. copies the memberships of an install from before roles were per organization, once', async () => {

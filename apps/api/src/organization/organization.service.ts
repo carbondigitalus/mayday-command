@@ -18,6 +18,7 @@ import Membership from 'src/database/membership.entity';
 import Organization from 'src/database/organization.entity';
 import LoggerService from 'src/logger/logger.service';
 import AuditEventType from 'src/utils/enums/AuditEventType.enum';
+import AuditGrantSource from 'src/utils/enums/AuditGrantSource.enum';
 
 /** CRUD for Organization, including the creator joining what they create. */
 @Injectable()
@@ -70,7 +71,15 @@ export default class OrganizationService {
         const savedOrganization = await this.organizationRepository.save(organization);
 
         if (!creator.role || !platformRoles.includes(creator.role)) {
-            await this.accountService.assignRole(creator.id, AccountRole.OrganizationAdmin, savedOrganization.id);
+            await this.accountService.addToOrganization(
+                creator.id,
+                AccountRole.OrganizationAdmin,
+                savedOrganization.id,
+                {
+                    actorID: creator.id,
+                    source: AuditGrantSource.OrganizationCreation
+                }
+            );
         }
 
         this.logger.debug(

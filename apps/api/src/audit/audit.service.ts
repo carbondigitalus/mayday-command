@@ -5,6 +5,7 @@ import { isUUID, validate } from 'class-validator';
 import { EntityManager } from 'typeorm';
 
 // Custom Modules
+import OrganizationMembershipGrantedMetadata from './metadata/organization-membership-granted.metadata';
 import OrganizationMembershipRemovedMetadata from './metadata/organization-membership-removed.metadata';
 import AuditEvent from 'src/database/audit-event.entity';
 import AuditEventType from 'src/utils/enums/AuditEventType.enum';
@@ -12,6 +13,7 @@ import AuditEventInput from 'src/utils/interfaces/AuditEventInput.interface';
 
 /** The rules for each event type's metadata. A new type without rules here doesn't compile. */
 const metadataByType: Record<AuditEventType, ClassConstructor<object>> = {
+    [AuditEventType.OrganizationMembershipGranted]: OrganizationMembershipGrantedMetadata,
     [AuditEventType.OrganizationMembershipRemoved]: OrganizationMembershipRemovedMetadata
 };
 
