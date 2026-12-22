@@ -10,6 +10,7 @@ import AuditModule from 'src/audit/audit.module';
 import AuditService from 'src/audit/audit.service';
 import AuditEvent from 'src/database/audit-event.entity';
 import AuditEventType from 'src/utils/enums/AuditEventType.enum';
+import AccountActivationType from 'src/utils/enums/AccountActivationType.enum';
 import AuditGrantSource from 'src/utils/enums/AuditGrantSource.enum';
 import AuditEventInput, {
     OrganizationMembershipGrantedEvent,
@@ -187,6 +188,53 @@ describe('AuditService', () => {
 
         it('still needs the three IDs', async () => {
             await expect(recordGranted({ actorId: undefined })).rejects.toThrow('needs a UUID for actorId.');
+        });
+    });
+
+    describe('account.activated', () => {
+        const activated: AuditEventInput = {
+            actorId: event.actorId,
+            affectedAccountId: event.affectedAccountId,
+            metadata: { activationType: AccountActivationType.Reactivation },
+            type: AuditEventType.AccountActivated
+        };
+
+        /** Records `changes` applied to the valid reactivation. */
+        const recordActivated = (changes: object) =>
+            service.record(managerIn(true), Object.assign({ ...activated }, changes) as AuditEventInput);
+
+        it('writes an account-wide event with its activation type', async () => {
+            await service.record(managerIn(true), activated);
+
+            expect(insert).toHaveBeenCalledWith(AuditEvent, {
+                actorId: event.actorId,
+                affectedAccountId: event.affectedAccountId,
+                metadata: { activationType: 'reactivation' },
+                organizationId: undefined,
+                type: AuditEventType.AccountActivated
+            });
+        });
+
+        it.each<object>([{}, { activationType: 'initial' }, { activationType: undefined }])(
+            'refuses the metadata %p',
+            async (metadata) => {
+                await expect(recordActivated({ metadata })).rejects.toThrow('has invalid metadata: activationType.');
+                expect(insert).not.toHaveBeenCalled();
+            }
+        );
+
+        it('refuses an extra field without repeating it', async () => {
+            const metadata = { activationType: 'reactivation', password: 'hunter2-secret' };
+
+            await expect(recordActivated({ metadata })).rejects.toThrow('has invalid metadata: password.');
+            await expect(recordActivated({ metadata })).rejects.not.toThrow('hunter2');
+            expect(insert).not.toHaveBeenCalled();
+        });
+
+        it('refuses an organization', async () => {
+            await expect(recordActivated({ organizationId: event.organizationId })).rejects.toThrow(
+                'belongs to no organization.'
+            );
         });
     });
 

@@ -22,6 +22,7 @@ import Ticket from 'src/database/ticket.entity';
 import EmailService from 'src/email/email.service';
 import LoggerService from 'src/logger/logger.service';
 import MFAService from 'src/mfa/mfa.service';
+import AccountActivationType from 'src/utils/enums/AccountActivationType.enum';
 import AuditEventType from 'src/utils/enums/AuditEventType.enum';
 import AuditGrantSource from 'src/utils/enums/AuditGrantSource.enum';
 import EmailJob from 'src/utils/enums/EmailJob.enum';
@@ -169,38 +170,70 @@ describe('AccountService', () => {
     });
 
     describe('activate', () => {
-        it('activates an existing account', async () => {
-            const user = { id: '1' } as Account;
-            const preloaded = { id: '1', isActive: true } as Account;
-            const saved = { id: '1', isActive: true } as Account;
-            accountRepository.findOne.mockResolvedValue(user);
-            accountRepository.preload.mockResolvedValue(preloaded);
-            accountRepository.save.mockResolvedValue(saved);
+        const actorID = 'admin-1';
 
-            const result = await service.activate({ id: '1' });
+        it('locks the account, saves it active, and records the reactivation in the same transaction', async () => {
+            const account = { id: 'acc-1', isActive: false } as Account;
 
-            expect(accountRepository.preload).toHaveBeenCalledWith({
-                id: '1',
-                isActive: true
+            manager.findOne.mockResolvedValue(account);
+            manager.save.mockImplementation((saved: Account) => Promise.resolve(saved));
+
+            const result = await service.activate({ id: 'acc-1' }, actorID);
+
+            expect(accountRepository.manager.transaction).toHaveBeenCalledTimes(1);
+            expect(manager.findOne).toHaveBeenCalledWith(Account, {
+                lock: { mode: 'pessimistic_write' },
+                where: { id: 'acc-1' }
             });
-            expect(accountRepository.save).toHaveBeenCalledWith(preloaded);
-            expect(result).toBe(saved);
+            expect(manager.save).toHaveBeenCalledWith(expect.objectContaining({ id: 'acc-1', isActive: true }));
+            expect(auditService.record).toHaveBeenCalledWith(manager, {
+                actorId: 'admin-1',
+                affectedAccountId: 'acc-1',
+                metadata: { activationType: AccountActivationType.Reactivation },
+                type: AuditEventType.AccountActivated
+            });
+            expect(manager.save.mock.invocationCallOrder[0]).toBeLessThan(
+                auditService.record.mock.invocationCallOrder[0]
+            );
+            expect(result).toBe(account);
+            expect(result.isActive).toBe(true);
         });
 
-        it('throws NotFoundException when account does not exist', async () => {
-            accountRepository.findOne.mockResolvedValue(null);
+        it('returns an account that is already active as it is, recording nothing', async () => {
+            const account = { id: 'acc-1', isActive: true } as Account;
 
-            await expect(service.activate({ id: '1' } as any)).rejects.toThrow(NotFoundException);
+            manager.findOne.mockResolvedValue(account);
+
+            await expect(service.activate({ id: 'acc-1' }, actorID)).resolves.toBe(account);
+            expect(manager.save).not.toHaveBeenCalled();
+            expect(auditService.record).not.toHaveBeenCalled();
+        });
+
+        it('throws NotFoundException when account does not exist, recording nothing', async () => {
+            manager.findOne.mockResolvedValue(null);
+
+            await expect(service.activate({ id: 'acc-1' }, actorID)).rejects.toThrow(NotFoundException);
             expect(logger.warn).toHaveBeenCalled();
+            expect(auditService.record).not.toHaveBeenCalled();
         });
 
-        it('records performedBy in the log line when given', async () => {
-            const user = { id: '1' } as Account;
-            accountRepository.findOne.mockResolvedValue(user);
-            accountRepository.preload.mockResolvedValue(user);
-            accountRepository.save.mockResolvedValue(user);
+        it('fails the activation when the record cannot be written, so the transaction rolls back', async () => {
+            const failure = new Error('the audit write failed');
 
-            await service.activate({ id: '1' }, 'admin-1');
+            manager.findOne.mockResolvedValue({ id: 'acc-1', isActive: false } as Account);
+            auditService.record.mockRejectedValue(failure);
+
+            await expect(service.activate({ id: 'acc-1' }, actorID)).rejects.toBe(failure);
+            expect(logger.debug).not.toHaveBeenCalledWith(
+                expect.stringContaining('activated successfully'),
+                expect.anything()
+            );
+        });
+
+        it('says who did it in the log line', async () => {
+            manager.findOne.mockResolvedValue({ id: 'acc-1', isActive: false } as Account);
+
+            await service.activate({ id: 'acc-1' }, actorID);
 
             expect(logger.debug).toHaveBeenCalledWith(
                 expect.stringContaining('performed by admin-1'),
