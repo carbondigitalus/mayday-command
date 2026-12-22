@@ -56,8 +56,20 @@
         "@nestjs/cli": {
             "minimatch": "11.0.12"
         },
+        "@types/jsdom": {
+            "parse5": "8.1.1"
+        },
         "bullmq": {
             "semver": "7.8.6"
+        },
+        "cheerio": {
+            "parse5": "8.1.1"
+        },
+        "jsdom": {
+            "parse5": "8.1.1"
+        },
+        "parse5-htmlparser2-tree-adapter": {
+            "parse5": "8.1.1"
         },
         "react": "19.2.9",
         "react-dom": "19.2.9",

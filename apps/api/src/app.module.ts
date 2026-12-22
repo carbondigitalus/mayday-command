@@ -8,6 +8,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 // Custom Modules
 import AccountModule from './account/account.module';
 import AssetsModule from './assets/assets.module';
+import AuditModule from './audit/audit.module';
 import AuthModule from './auth/auth.module';
 import CronModule from './cron/cron.module';
 import Account from './database/account.entity';
@@ -89,6 +90,7 @@ serializeSchemaLoading();
         }),
         AccountModule,
         AssetsModule,
+        AuditModule,
         AuthModule,
         CronModule,
         EmailModule,
