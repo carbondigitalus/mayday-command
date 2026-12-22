@@ -21,10 +21,12 @@ import Client from './support/client';
 import { addMember, createOrganization } from './support/organizations';
 import { readStoredObject } from './support/storage';
 import Asset from 'src/database/asset.entity';
+import AuditEvent from 'src/database/audit-event.entity';
 import MembershipCopyService, {
     copiedMembershipTable,
     legacyMembershipTable
 } from 'src/membership/membership-copy.service';
+import AuditEventType from 'src/utils/enums/AuditEventType.enum';
 
 /** The name the logo upload's file field is sent under. */
 const logoField = 'file';
@@ -374,6 +376,113 @@ describe('organizations', () => {
         ]);
 
         expect(demotions.map(({ status }) => status).sort()).toEqual([200, 403]);
+    });
+
+    it('F14. records each removal in the audit history, with who removed whom, from where and as what', async () => {
+        const { account: root, client: admin } = await setupAdminAccount(harness, 'root@example.com');
+        const owner = await customer('owner@example.com');
+        const member = await customer('member@example.com');
+        const second = await customer('second@example.com');
+        const organizationID = await createOrganization(owner.client, 'Crew');
+        const otherID = await createOrganization(owner.client, 'Other');
+        const before = Date.now();
+
+        await addMember(harness, member.account.id, organizationID, AccountRole.OrganizationMember);
+        await addMember(harness, member.account.id, otherID, AccountRole.OrganizationMember);
+        await addMember(harness, second.account.id, organizationID, AccountRole.OrganizationAdmin);
+
+        expect((await admin.delete(`/organization/${organizationID}/member/${member.account.id}`)).status).toBe(200);
+        expect((await second.client.delete(`/organization/${organizationID}/member/${second.account.id}`)).status).toBe(
+            200
+        );
+
+        const events = await harness.app
+            .get(DataSource)
+            .getRepository(AuditEvent)
+            .find({
+                order: { createdOn: 'ASC' },
+                where: { organizationId: organizationID }
+            });
+
+        expect(events).toEqual([
+            {
+                actorId: root.id,
+                affectedAccountId: member.account.id,
+                createdOn: expect.any(Date),
+                id: expect.any(String),
+                metadata: { role: AccountRole.OrganizationMember },
+                organizationId: organizationID,
+                type: AuditEventType.OrganizationMembershipRemoved
+            },
+            {
+                actorId: second.account.id,
+                affectedAccountId: second.account.id,
+                createdOn: expect.any(Date),
+                id: expect.any(String),
+                metadata: { role: AccountRole.OrganizationAdmin },
+                organizationId: organizationID,
+                type: AuditEventType.OrganizationMembershipRemoved
+            }
+        ]);
+        expect(events[0].createdOn.getTime()).toBeGreaterThanOrEqual(before - 1000);
+        expect(rolesByOrganization(await whoAmI(member.client))).toEqual({ [otherID]: AccountRole.OrganizationMember });
+    });
+
+    it('F15. records nothing for a removal it refuses', async () => {
+        const { client: admin } = await setupAdminAccount(harness, 'root@example.com');
+        const owner = await customer('owner@example.com');
+        const stranger = await customer('stranger@example.com');
+        const organizationID = await createOrganization(owner.client, 'Crew');
+
+        expect((await owner.client.delete(`/organization/${organizationID}/member/${owner.account.id}`)).status).toBe(
+            403
+        );
+        expect((await admin.delete(`/organization/${organizationID}/member/${stranger.account.id}`)).status).toBe(404);
+        expect(
+            await harness.app.get(DataSource).getRepository(AuditEvent).findBy({ organizationId: organizationID })
+        ).toEqual([]);
+    });
+
+    it('F16. keeps the member, and every other membership, when the audit record cannot be written', async () => {
+        const { client: admin } = await setupAdminAccount(harness, 'root@example.com');
+        const owner = await customer('owner@example.com');
+        const member = await customer('member@example.com');
+        const bystander = await customer('bystander@example.com');
+        const organizationID = await createOrganization(owner.client, 'Crew');
+        const otherID = await createOrganization(owner.client, 'Other');
+        const dataSource = harness.app.get(DataSource);
+
+        await addMember(harness, member.account.id, organizationID, AccountRole.OrganizationMember);
+        await addMember(harness, member.account.id, otherID, AccountRole.OrganizationMember);
+        await addMember(harness, bystander.account.id, organizationID, AccountRole.OrganizationMember);
+
+        /** Makes PostgreSQL refuse every new audit row, with the function the table's own triggers use. */
+        await dataSource.query(
+            `CREATE TRIGGER "audit_event_refuse_insert" BEFORE INSERT ON "audit_event"
+             FOR EACH ROW EXECUTE FUNCTION "audit_event_refuse_change"()`
+        );
+
+        try {
+            const refused = await admin.delete(`/organization/${organizationID}/member/${member.account.id}`);
+
+            expect(refused.status).toBe(500);
+        } finally {
+            await dataSource.query(`DROP TRIGGER "audit_event_refuse_insert" ON "audit_event"`);
+        }
+
+        expect(rolesByOrganization(await whoAmI(member.client))).toEqual({
+            [organizationID]: AccountRole.OrganizationMember,
+            [otherID]: AccountRole.OrganizationMember
+        });
+        expect(rolesByOrganization(await whoAmI(bystander.client))).toEqual({
+            [organizationID]: AccountRole.OrganizationMember
+        });
+        expect(await dataSource.getRepository(AuditEvent).findBy({ organizationId: organizationID })).toEqual([]);
+
+        const retried = await admin.delete(`/organization/${organizationID}/member/${member.account.id}`);
+
+        expect(retried.status).toBe(200);
+        expect(await dataSource.getRepository(AuditEvent).countBy({ organizationId: organizationID })).toBe(1);
     });
 
     it('F11. copies the memberships of an install from before roles were per organization, once', async () => {

@@ -12,10 +12,12 @@ import OrganizationCreateDTO from './dto/create.dto';
 import OrganizationUpdateDTO from './dto/update.dto';
 import AccountService from 'src/account/account.service';
 import AssetsService from 'src/assets/assets.service';
+import AuditService from 'src/audit/audit.service';
 import Account from 'src/database/account.entity';
 import Membership from 'src/database/membership.entity';
 import Organization from 'src/database/organization.entity';
 import LoggerService from 'src/logger/logger.service';
+import AuditEventType from 'src/utils/enums/AuditEventType.enum';
 
 /** CRUD for Organization, including the creator joining what they create. */
 @Injectable()
@@ -28,6 +30,7 @@ export default class OrganizationService {
         private organizationRepository: Repository<Organization>,
         private accountService: AccountService,
         private assetsService: AssetsService,
+        private auditService: AuditService,
         private logger: LoggerService
     ) {}
 
@@ -161,13 +164,16 @@ export default class OrganizationService {
         return organization;
     }
 
-    /** Removes `accountID` from the organization. Anyone allowed to manage the organization may do it, including an
-     * organization admin removing themselves, but the organization must keep at least one organization admin. The
-     * organization's row is locked for the length of the check, so two admins removing each other at once can't
-     * leave it with none. The account's role doesn't change.
+    /** Removes `accountID` from the organization, on behalf of `actor`. Anyone allowed to manage the organization may
+     * do it, including an organization admin removing themselves, but the organization must keep at least one
+     * organization admin. The organization's row is locked for the length of the check, so two admins removing each
+     * other at once can't leave it with none. The account's role doesn't change.
+     *
+     * The removal is recorded in the audit history in the same transaction. If the record can't be written, the
+     * account stays a member.
      * @throws NotFoundException when the organization doesn't exist or the account isn't a member.
      * @throws ForbiddenException when it would remove the organization's last admin. */
-    async removeMember(organizationID: string, accountID: string) {
+    async removeMember(organizationID: string, accountID: string, actor: Account) {
         const logContext = 'OrganizationService-removeMember';
 
         await this.organizationRepository.manager.transaction(async (manager) => {
@@ -178,6 +184,13 @@ export default class OrganizationService {
             }
 
             await manager.delete(Membership, membership.id);
+            await this.auditService.record(manager, {
+                actorId: actor.id,
+                affectedAccountId: accountID,
+                metadata: { role: membership.role },
+                organizationId: organizationID,
+                type: AuditEventType.OrganizationMembershipRemoved
+            });
         });
 
         this.logger.debug(`Account ${accountID} removed from organization ${organizationID}`, logContext);
