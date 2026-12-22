@@ -11,10 +11,12 @@ import OrganizationService from 'src/organization/organization.service';
 import OrganizationUpdateDTO from 'src/organization/dto/update.dto';
 import AccountService from 'src/account/account.service';
 import AssetsService from 'src/assets/assets.service';
+import AuditService from 'src/audit/audit.service';
 import Account from 'src/database/account.entity';
 import Membership from 'src/database/membership.entity';
 import Organization from 'src/database/organization.entity';
 import LoggerService from 'src/logger/logger.service';
+import AuditEventType from 'src/utils/enums/AuditEventType.enum';
 
 describe('OrganizationService', () => {
     let service: OrganizationService;
@@ -31,6 +33,7 @@ describe('OrganizationService', () => {
     let manager: { count: jest.Mock; delete: jest.Mock; findOne: jest.Mock; update: jest.Mock };
     let accountService: { assignRole: jest.Mock };
     let assetsService: { delete: jest.Mock; upload: jest.Mock };
+    let auditService: { record: jest.Mock };
     let logger: { debug: jest.Mock; warn: jest.Mock };
 
     beforeEach(async () => {
@@ -55,6 +58,7 @@ describe('OrganizationService', () => {
         };
         accountService = { assignRole: jest.fn() };
         assetsService = { delete: jest.fn(), upload: jest.fn() };
+        auditService = { record: jest.fn() };
         logger = { debug: jest.fn(), warn: jest.fn() };
 
         const module: TestingModule = await Test.createTestingModule({
@@ -67,6 +71,7 @@ describe('OrganizationService', () => {
                 { provide: getRepositoryToken(Membership), useValue: membershipRepository },
                 { provide: AccountService, useValue: accountService },
                 { provide: AssetsService, useValue: assetsService },
+                { provide: AuditService, useValue: auditService },
                 { provide: LoggerService, useValue: logger }
             ]
         }).compile();
@@ -180,13 +185,14 @@ describe('OrganizationService', () => {
 
     describe('removeMember', () => {
         const organization = { id: 'org-1' };
+        const actor = { id: 'acc-9' } as Account;
 
         it('locks the organization, then removes the membership', async () => {
             manager.findOne
                 .mockResolvedValueOnce(organization)
                 .mockResolvedValueOnce({ id: 'mem-2', role: AccountRole.OrganizationMember });
 
-            const result = await service.removeMember('org-1', 'acc-2');
+            const result = await service.removeMember('org-1', 'acc-2', actor);
 
             expect(manager.findOne).toHaveBeenNthCalledWith(1, Organization, {
                 where: { id: 'org-1' },
@@ -204,7 +210,7 @@ describe('OrganizationService', () => {
                 .mockResolvedValueOnce(organization)
                 .mockResolvedValueOnce({ id: 'mem-1', role: AccountRole.OrganizationAdmin });
 
-            await service.removeMember('org-1', 'acc-1');
+            await service.removeMember('org-1', 'acc-1', actor);
 
             expect(manager.count).toHaveBeenCalledWith(Membership, {
                 where: { organization: { id: 'org-1' }, role: AccountRole.OrganizationAdmin }
@@ -218,7 +224,7 @@ describe('OrganizationService', () => {
                 .mockResolvedValueOnce({ id: 'mem-1', role: AccountRole.OrganizationAdmin });
             manager.count.mockResolvedValue(1);
 
-            await expect(service.removeMember('org-1', 'acc-1')).rejects.toThrow(
+            await expect(service.removeMember('org-1', 'acc-1', actor)).rejects.toThrow(
                 new ForbiddenException('An organization must keep at least one admin.')
             );
             expect(manager.delete).not.toHaveBeenCalled();
@@ -227,7 +233,7 @@ describe('OrganizationService', () => {
         it('returns 404 for an account that is not a member', async () => {
             manager.findOne.mockResolvedValueOnce(organization).mockResolvedValueOnce(null);
 
-            await expect(service.removeMember('org-1', 'acc-9')).rejects.toThrow(
+            await expect(service.removeMember('org-1', 'acc-9', actor)).rejects.toThrow(
                 new NotFoundException('That account is not a member of this organization.')
             );
         });
@@ -235,9 +241,59 @@ describe('OrganizationService', () => {
         it('returns 404 for an organization that does not exist', async () => {
             manager.findOne.mockResolvedValueOnce(null);
 
-            await expect(service.removeMember('org-9', 'acc-1')).rejects.toThrow(
+            await expect(service.removeMember('org-9', 'acc-1', actor)).rejects.toThrow(
                 new NotFoundException('Organization not found.')
             );
+        });
+
+        it('records the removal in the same transaction, after the membership is deleted', async () => {
+            manager.findOne
+                .mockResolvedValueOnce(organization)
+                .mockResolvedValueOnce({ id: 'mem-2', role: AccountRole.OrganizationAdmin });
+
+            await service.removeMember('org-1', 'acc-2', actor);
+
+            expect(auditService.record).toHaveBeenCalledTimes(1);
+            expect(auditService.record).toHaveBeenCalledWith(manager, {
+                actorId: 'acc-9',
+                affectedAccountId: 'acc-2',
+                metadata: { role: AccountRole.OrganizationAdmin },
+                organizationId: 'org-1',
+                type: AuditEventType.OrganizationMembershipRemoved
+            });
+            expect(manager.delete.mock.invocationCallOrder[0]).toBeLessThan(
+                auditService.record.mock.invocationCallOrder[0]
+            );
+        });
+
+        it('fails the removal when the record cannot be written, so the transaction rolls back', async () => {
+            const failure = new Error('the audit write failed');
+
+            manager.findOne
+                .mockResolvedValueOnce(organization)
+                .mockResolvedValueOnce({ id: 'mem-2', role: AccountRole.OrganizationMember });
+            auditService.record.mockRejectedValue(failure);
+
+            await expect(service.removeMember('org-1', 'acc-2', actor)).rejects.toBe(failure);
+            expect(logger.debug).not.toHaveBeenCalledWith(expect.stringContaining('removed from'), expect.anything());
+        });
+
+        it.each([
+            ['the last admin', AccountRole.OrganizationAdmin, 1],
+            ['a missing member', null, 2]
+        ])('records nothing when it refuses %s', async (_name, role, adminCount) => {
+            manager.findOne.mockResolvedValueOnce(organization).mockResolvedValueOnce(role && { id: 'mem-1', role });
+            manager.count.mockResolvedValue(adminCount);
+
+            await expect(service.removeMember('org-1', 'acc-1', actor)).rejects.toThrow();
+            expect(auditService.record).not.toHaveBeenCalled();
+        });
+
+        it('records nothing for an organization that does not exist', async () => {
+            manager.findOne.mockResolvedValueOnce(null);
+
+            await expect(service.removeMember('org-9', 'acc-1', actor)).rejects.toThrow();
+            expect(auditService.record).not.toHaveBeenCalled();
         });
     });
 

@@ -115,15 +115,18 @@ export default class OrganizationController {
     }
 
     /** `DELETE /organization/:organizationID/member/:accountID`: removes a member, including an organization admin
-     * removing themselves, but never the organization's last admin. organization:admin of it, or a platform admin or
-     * agent. */
+     * removing themselves, but never the organization's last admin. The removal is recorded in the audit history. organization:admin of it, or a platform admin or agent. */
     @ApiCookieAuth()
     @ApiOkResponse({ description: 'The member is removed.' })
     @UseGuards(JWTAccessTokenGuard, RolesGuard)
     @RequiresRole(organizationManagerRoles, 'organizationID')
     @Delete(':organizationID/member/:accountID')
-    organizationRemoveMember(@Param('organizationID') organizationID: string, @Param('accountID') accountID: string) {
-        return this.organizationService.removeMember(organizationID, accountID);
+    organizationRemoveMember(
+        @Param('organizationID') organizationID: string,
+        @Param('accountID') accountID: string,
+        @GetAccountData('account') account: Account
+    ) {
+        return this.organizationService.removeMember(organizationID, accountID, account);
     }
 
     /** `PATCH /organization/:organizationID`: updates the organization's name. organization:admin of it, or a platform

@@ -183,7 +183,9 @@ describe('OrganizationController', () => {
         (organizationService.removeMember as jest.Mock).mockReturnValue({ status: 'success' });
 
         expect(controller.organizationReadMembers('org-1')).toEqual(['member']);
-        expect(controller.organizationRemoveMember('org-1', 'acc-2')).toEqual({ status: 'success' });
-        expect(organizationService.removeMember).toHaveBeenCalledWith('org-1', 'acc-2');
+        const actor = buildAccount('acc-1');
+
+        expect(controller.organizationRemoveMember('org-1', 'acc-2', actor)).toEqual({ status: 'success' });
+        expect(organizationService.removeMember).toHaveBeenCalledWith('org-1', 'acc-2', actor);
     });
 });
