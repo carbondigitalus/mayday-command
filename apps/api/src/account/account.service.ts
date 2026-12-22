@@ -23,6 +23,7 @@ import AccountPasswordForgotDTO from './dto/password-forgot.dto';
 import AccountPasswordResetDTO from './dto/password-reset.dto';
 import AccountRegisterDTO from './dto/register.dto';
 import AccountUpdateDTO from './dto/update.dto';
+import AuditService from 'src/audit/audit.service';
 import AuthService from 'src/auth/auth.service';
 import Account from 'src/database/account.entity';
 import Membership from 'src/database/membership.entity';
@@ -33,8 +34,10 @@ import EmailService from 'src/email/email.service';
 import LoggerService from 'src/logger/logger.service';
 import MFAService from 'src/mfa/mfa.service';
 import finishedTicketStatuses from 'src/utils/constants/ticket-status';
+import AuditEventType from 'src/utils/enums/AuditEventType.enum';
 import EmailJob from 'src/utils/enums/EmailJob.enum';
 import TooManyRequestsException from 'src/utils/exceptions/TooManyRequests.exception';
+import AccountGrant from 'src/utils/interfaces/AccountGrant.interface';
 import VerificationService from 'src/verification/verification.service';
 
 /** Postgres advisory lock key held for the length of first-admin setup, so two setup requests on a fresh install
@@ -53,12 +56,14 @@ export default class AccountService {
     /** Incorrect passwords allowed before the account locks. */
     static readonly maxPasswordAttempts = 5;
 
-    /** The account repository and email queue, plus the auth, MFA, logger and verification services. */
+    /** The account and membership repositories and email queue, plus the audit, auth, MFA, logger and verification
+     * services. */
     constructor(
         @InjectRepository(Account)
         private accountRepository: Repository<Account>,
         @InjectRepository(Membership)
         private membershipRepository: Repository<Membership>,
+        private auditService: AuditService,
         private authService: AuthService,
         private emailService: EmailService,
         private logger: LoggerService,
@@ -718,29 +723,46 @@ export default class AccountService {
         return account;
     }
 
-    /** With an `organizationID`, joins the account to that organization with `role`, unless it already belongs, which
-     * leaves its role there alone. Without one, gives the account the platform `role` only if it has none. Used by
-     * invitation acceptance and organization creation. */
-    async assignRole(accountID: string, role: AccountRole, organizationID?: string) {
+    /** Joins the account to the organization with `role`, and records the grant in the audit history in the same
+     * transaction, so there is no membership without its record. An account that already belongs is left as it is,
+     * role included, and nothing is recorded, so a retry never makes a second event. Used by invitation acceptance and
+     * organization creation. */
+    async addToOrganization(accountID: string, role: AccountRole, organizationID: string, grant: AccountGrant) {
+        const logContext = 'AccountService-addToOrganization';
+
+        await this.membershipRepository.manager.transaction(async (manager) => {
+            const { raw: inserted } = await manager
+                .createQueryBuilder()
+                .insert()
+                .into(Membership)
+                .values({ account: { id: accountID }, organization: { id: organizationID }, role })
+                .orIgnore()
+                .returning('id')
+                .execute();
+
+            if (inserted.length === 0) {
+                return;
+            }
+
+            await this.auditService.record(manager, {
+                actorId: grant.actorID,
+                affectedAccountId: accountID,
+                metadata: { invitationId: grant.invitationID, role, source: grant.source },
+                organizationId: organizationID,
+                type: AuditEventType.OrganizationMembershipGranted
+            });
+        });
+
+        this.logger.debug(`Membership applied to account ${accountID}`, logContext);
+    }
+
+    /** Gives the account the platform `role`, only if it has none. Used by invitation acceptance. */
+    async assignRole(accountID: string, role: AccountRole) {
         const logContext = 'AccountService-assignRole';
 
-        if (organizationID) {
-            const isMember = await this.membershipRepository.exists({
-                where: { account: { id: accountID }, organization: { id: organizationID } }
-            });
+        await this.accountRepository.update({ id: accountID, role: IsNull() }, { role });
 
-            if (!isMember) {
-                await this.membershipRepository.insert({
-                    account: { id: accountID },
-                    organization: { id: organizationID },
-                    role
-                });
-            }
-        } else {
-            await this.accountRepository.update({ id: accountID, role: IsNull() }, { role });
-        }
-
-        this.logger.debug(`Role and membership applied to account ${accountID}`, logContext);
+        this.logger.debug(`Role applied to account ${accountID}`, logContext);
     }
 
     /** The ID of every account.

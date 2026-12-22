@@ -17,6 +17,7 @@ import Membership from 'src/database/membership.entity';
 import Organization from 'src/database/organization.entity';
 import LoggerService from 'src/logger/logger.service';
 import AuditEventType from 'src/utils/enums/AuditEventType.enum';
+import AuditGrantSource from 'src/utils/enums/AuditGrantSource.enum';
 
 describe('OrganizationService', () => {
     let service: OrganizationService;
@@ -31,7 +32,7 @@ describe('OrganizationService', () => {
     let membershipRepository: { find: jest.Mock };
     /** The transaction's entity manager, which removeMember uses for its locked check-and-remove. */
     let manager: { count: jest.Mock; delete: jest.Mock; findOne: jest.Mock; update: jest.Mock };
-    let accountService: { assignRole: jest.Mock };
+    let accountService: { addToOrganization: jest.Mock };
     let assetsService: { delete: jest.Mock; upload: jest.Mock };
     let auditService: { record: jest.Mock };
     let logger: { debug: jest.Mock; warn: jest.Mock };
@@ -56,7 +57,7 @@ describe('OrganizationService', () => {
             update: jest.fn(),
             findOne: jest.fn()
         };
-        accountService = { assignRole: jest.fn() };
+        accountService = { addToOrganization: jest.fn() };
         assetsService = { delete: jest.fn(), upload: jest.fn() };
         auditService = { record: jest.fn() };
         logger = { debug: jest.fn(), warn: jest.fn() };
@@ -89,13 +90,23 @@ describe('OrganizationService', () => {
             await service.create({ name: 'Acme' }, { id: 'acc-1', role: null } as Account);
 
             expect(organizationRepository.create).toHaveBeenCalledWith({ name: 'Acme' });
-            expect(accountService.assignRole).toHaveBeenCalledWith('acc-1', AccountRole.OrganizationAdmin, 'org-1');
+            expect(accountService.addToOrganization).toHaveBeenCalledWith(
+                'acc-1',
+                AccountRole.OrganizationAdmin,
+                'org-1',
+                { actorID: 'acc-1', source: AuditGrantSource.OrganizationCreation }
+            );
         });
 
-        it('adds a customer creator to the organization, leaving their role to assignRole', async () => {
+        it('adds a customer creator to the organization, leaving their role to addToOrganization', async () => {
             await service.create({ name: 'Acme' }, { id: 'acc-1', role: AccountRole.OrganizationMember } as Account);
 
-            expect(accountService.assignRole).toHaveBeenCalledWith('acc-1', AccountRole.OrganizationAdmin, 'org-1');
+            expect(accountService.addToOrganization).toHaveBeenCalledWith(
+                'acc-1',
+                AccountRole.OrganizationAdmin,
+                'org-1',
+                { actorID: 'acc-1', source: AuditGrantSource.OrganizationCreation }
+            );
         });
 
         it.each([AccountRole.PlatformAdmin, AccountRole.PlatformAgent])(
@@ -103,7 +114,7 @@ describe('OrganizationService', () => {
             async (role) => {
                 const result = await service.create({ name: 'Acme' }, { id: 'acc-1', role } as Account);
 
-                expect(accountService.assignRole).not.toHaveBeenCalled();
+                expect(accountService.addToOrganization).not.toHaveBeenCalled();
                 expect(result).toEqual({ id: 'org-1', name: 'Acme' });
             }
         );

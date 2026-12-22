@@ -13,6 +13,7 @@ import TicketStatus from '@mayday-command/utils/enums/TicketStatus.enum';
 
 // Custom Modules
 import AccountService from 'src/account/account.service';
+import AuditService from 'src/audit/audit.service';
 import AuthService from 'src/auth/auth.service';
 import Account from 'src/database/account.entity';
 import Membership from 'src/database/membership.entity';
@@ -21,6 +22,8 @@ import Ticket from 'src/database/ticket.entity';
 import EmailService from 'src/email/email.service';
 import LoggerService from 'src/logger/logger.service';
 import MFAService from 'src/mfa/mfa.service';
+import AuditEventType from 'src/utils/enums/AuditEventType.enum';
+import AuditGrantSource from 'src/utils/enums/AuditGrantSource.enum';
 import EmailJob from 'src/utils/enums/EmailJob.enum';
 import VerificationService from 'src/verification/verification.service';
 
@@ -42,7 +45,17 @@ describe('AccountService', () => {
         exists: jest.Mock;
         manager: { transaction: jest.Mock };
     };
-    let membershipRepository: { exists: jest.Mock; insert: jest.Mock };
+    let membershipRepository: { manager: { transaction: jest.Mock } };
+    let auditService: { record: jest.Mock };
+    /** The query builder `addToOrganization` inserts with, which answers with the rows it inserted. */
+    let membershipInsert: {
+        execute: jest.Mock;
+        into: jest.Mock;
+        orIgnore: jest.Mock;
+        returning: jest.Mock;
+        values: jest.Mock;
+        insert: jest.Mock;
+    };
     /** The transaction's entity manager, which setupAdmin uses for its locked check-and-insert. */
     let manager: {
         create: jest.Mock;
@@ -91,10 +104,18 @@ describe('AccountService', () => {
                 transaction: jest.fn((work: (transactionManager: typeof manager) => Promise<unknown>) => work(manager))
             }
         };
-        membershipRepository = { exists: jest.fn().mockResolvedValue(false), insert: jest.fn() };
+        membershipInsert = {
+            execute: jest.fn().mockResolvedValue({ raw: [{ id: 'mem-1' }] }),
+            insert: jest.fn().mockReturnThis(),
+            into: jest.fn().mockReturnThis(),
+            orIgnore: jest.fn().mockReturnThis(),
+            returning: jest.fn().mockReturnThis(),
+            values: jest.fn().mockReturnThis()
+        };
+        auditService = { record: jest.fn() };
         manager = {
             create: jest.fn((_entity: unknown, data: Partial<Account>) => data),
-            createQueryBuilder: jest.fn(),
+            createQueryBuilder: jest.fn(() => membershipInsert),
             exists: jest.fn().mockResolvedValue(false),
             find: jest.fn().mockResolvedValue([]),
             findOne: jest.fn(),
@@ -102,6 +123,11 @@ describe('AccountService', () => {
             query: jest.fn(),
             save: jest.fn((account: Partial<Account>) => Promise.resolve({ id: 'admin-1', ...account })),
             update: jest.fn()
+        };
+        membershipRepository = {
+            manager: {
+                transaction: jest.fn((work: (transactionManager: typeof manager) => Promise<unknown>) => work(manager))
+            }
         };
         authService = {
             createCookieLogin: jest.fn(),
@@ -130,6 +156,7 @@ describe('AccountService', () => {
                     useValue: accountRepository
                 },
                 { provide: getRepositoryToken(Membership), useValue: membershipRepository },
+                { provide: AuditService, useValue: auditService },
                 { provide: AuthService, useValue: authService },
                 { provide: EmailService, useValue: emailService },
                 { provide: LoggerService, useValue: logger },
@@ -900,36 +927,92 @@ describe('AccountService', () => {
         });
     });
 
-    describe('assignRole', () => {
-        const membership = { account: { id: 'acc-1' }, organization: { id: 'org-1' } };
+    describe('addToOrganization', () => {
+        const grant = { actorID: 'acc-1', invitationID: 'invite-1', source: AuditGrantSource.Invitation };
 
-        it('joins the organization with the role, leaving the platform role alone', async () => {
-            await service.assignRole('acc-1', AccountRole.OrganizationMember, 'org-1');
+        it('inserts the membership, ignoring one that exists, and records the grant in the same transaction', async () => {
+            await service.addToOrganization('acc-2', AccountRole.OrganizationMember, 'org-1', grant);
 
-            expect(membershipRepository.exists).toHaveBeenCalledWith({ where: membership });
-            expect(membershipRepository.insert).toHaveBeenCalledWith({
-                ...membership,
+            expect(membershipRepository.manager.transaction).toHaveBeenCalledTimes(1);
+            expect(membershipInsert.into).toHaveBeenCalledWith(Membership);
+            expect(membershipInsert.values).toHaveBeenCalledWith({
+                account: { id: 'acc-2' },
+                organization: { id: 'org-1' },
                 role: AccountRole.OrganizationMember
+            });
+            expect(membershipInsert.orIgnore).toHaveBeenCalled();
+            expect(auditService.record).toHaveBeenCalledWith(manager, {
+                actorId: 'acc-1',
+                affectedAccountId: 'acc-2',
+                metadata: { invitationId: 'invite-1', role: AccountRole.OrganizationMember, source: 'invitation' },
+                organizationId: 'org-1',
+                type: AuditEventType.OrganizationMembershipGranted
             });
             expect(accountRepository.update).not.toHaveBeenCalled();
         });
 
-        it('leaves the role of an existing membership alone', async () => {
-            membershipRepository.exists.mockResolvedValue(true);
+        it('records a grant that has no invitation without one', async () => {
+            await service.addToOrganization('acc-1', AccountRole.OrganizationAdmin, 'org-1', {
+                actorID: 'acc-1',
+                source: AuditGrantSource.OrganizationCreation
+            });
 
-            await service.assignRole('acc-1', AccountRole.OrganizationAdmin, 'org-1');
-
-            expect(membershipRepository.insert).not.toHaveBeenCalled();
+            expect(auditService.record).toHaveBeenCalledWith(
+                manager,
+                expect.objectContaining({
+                    metadata: {
+                        invitationId: undefined,
+                        role: AccountRole.OrganizationAdmin,
+                        source: 'organization-creation'
+                    }
+                })
+            );
         });
 
-        it('sets a platform role only where the account has none, when no organization is given', async () => {
+        it('leaves an existing member as they are and records nothing, so a retry makes no second event', async () => {
+            membershipInsert.execute.mockResolvedValue({ raw: [] });
+
+            await service.addToOrganization('acc-2', AccountRole.OrganizationAdmin, 'org-1', grant);
+
+            expect(auditService.record).not.toHaveBeenCalled();
+        });
+
+        it('fails the grant when the record cannot be written, so the transaction rolls back', async () => {
+            const failure = new Error('the audit write failed');
+
+            auditService.record.mockRejectedValue(failure);
+
+            await expect(
+                service.addToOrganization('acc-2', AccountRole.OrganizationMember, 'org-1', grant)
+            ).rejects.toBe(failure);
+            expect(logger.debug).not.toHaveBeenCalledWith(
+                expect.stringContaining('Membership applied'),
+                expect.anything()
+            );
+        });
+
+        it('passes a failed insert to the caller', async () => {
+            const failure = new Error('insert failed');
+
+            membershipInsert.execute.mockRejectedValue(failure);
+
+            await expect(
+                service.addToOrganization('acc-2', AccountRole.OrganizationMember, 'org-1', grant)
+            ).rejects.toBe(failure);
+            expect(auditService.record).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('assignRole', () => {
+        it('sets a platform role only where the account has none', async () => {
             await service.assignRole('acc-1', AccountRole.PlatformAgent);
 
             expect(accountRepository.update).toHaveBeenCalledWith(
                 { id: 'acc-1', role: IsNull() },
                 { role: AccountRole.PlatformAgent }
             );
-            expect(membershipRepository.insert).not.toHaveBeenCalled();
+            expect(membershipInsert.insert).not.toHaveBeenCalled();
+            expect(auditService.record).not.toHaveBeenCalled();
         });
     });
 
