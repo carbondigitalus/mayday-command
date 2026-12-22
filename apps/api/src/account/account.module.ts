@@ -5,6 +5,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 // Custom Modules
 import AccountController from './account.controller';
 import AccountService from './account.service';
+import AuditModule from 'src/audit/audit.module';
 import AuthModule from 'src/auth/auth.module';
 import Account from 'src/database/account.entity';
 import Membership from 'src/database/membership.entity';
@@ -15,6 +16,7 @@ import VerificationModule from 'src/verification/verification.module';
 
 @Module({
     imports: [
+        AuditModule,
         forwardRef(() => AuthModule),
         EmailModule,
         MFAModule,

@@ -10,7 +10,11 @@ import AuditModule from 'src/audit/audit.module';
 import AuditService from 'src/audit/audit.service';
 import AuditEvent from 'src/database/audit-event.entity';
 import AuditEventType from 'src/utils/enums/AuditEventType.enum';
-import AuditEventInput, { OrganizationMembershipRemovedEvent } from 'src/utils/interfaces/AuditEventInput.interface';
+import AuditGrantSource from 'src/utils/enums/AuditGrantSource.enum';
+import AuditEventInput, {
+    OrganizationMembershipGrantedEvent,
+    OrganizationMembershipRemovedEvent
+} from 'src/utils/interfaces/AuditEventInput.interface';
 
 describe('AuditService', () => {
     let insert: jest.Mock;
@@ -99,6 +103,91 @@ describe('AuditService', () => {
 
         await expect(recordChanged({ metadata })).rejects.toThrow(`has invalid metadata: ${key}.`);
         expect(insert).not.toHaveBeenCalled();
+    });
+
+    describe('organization.membership.granted', () => {
+        const granted: OrganizationMembershipGrantedEvent = {
+            actorId: event.affectedAccountId,
+            affectedAccountId: event.affectedAccountId,
+            metadata: {
+                invitationId: '7d9f4c52-0a1b-4f3e-9c6d-2b8e1a5c7f04',
+                role: AccountRole.OrganizationMember,
+                source: AuditGrantSource.Invitation
+            },
+            organizationId: event.organizationId,
+            type: AuditEventType.OrganizationMembershipGranted
+        };
+
+        /** Records `changes` applied to the valid invitation grant. */
+        const recordGranted = (changes: object) =>
+            service.record(managerIn(true), Object.assign({ ...granted }, changes) as AuditEventInput);
+
+        it('writes a grant from an invitation, with its invitation ID', async () => {
+            await service.record(managerIn(true), granted);
+
+            expect(insert).toHaveBeenCalledWith(AuditEvent, granted);
+        });
+
+        it('writes a grant from organization creation, which has no invitation', async () => {
+            const created: OrganizationMembershipGrantedEvent = {
+                ...granted,
+                metadata: { role: AccountRole.OrganizationAdmin, source: AuditGrantSource.OrganizationCreation }
+            };
+
+            await service.record(managerIn(true), created);
+
+            expect(insert).toHaveBeenCalledTimes(1);
+            expect(JSON.parse(JSON.stringify(insert.mock.calls[0][1].metadata))).toEqual({
+                role: AccountRole.OrganizationAdmin,
+                source: 'organization-creation'
+            });
+        });
+
+        it.each([
+            [
+                'an invitation grant without its invitation ID',
+                { role: AccountRole.OrganizationMember, source: 'invitation' }
+            ],
+            [
+                'an invitation ID that is not a UUID',
+                { invitationId: 'invite-1', role: AccountRole.OrganizationMember, source: 'invitation' }
+            ],
+            [
+                'an invitation ID on a grant that was not from an invitation',
+                {
+                    invitationId: '7d9f4c52-0a1b-4f3e-9c6d-2b8e1a5c7f04',
+                    role: AccountRole.OrganizationMember,
+                    source: 'organization-creation'
+                }
+            ],
+            ['an unknown source', { role: AccountRole.OrganizationMember, source: 'import' }],
+            ['a missing source', { role: AccountRole.OrganizationMember }],
+            [
+                'a platform role',
+                {
+                    invitationId: '7d9f4c52-0a1b-4f3e-9c6d-2b8e1a5c7f04',
+                    role: AccountRole.PlatformAdmin,
+                    source: 'invitation'
+                }
+            ],
+            [
+                'an extra field',
+                {
+                    invitationId: '7d9f4c52-0a1b-4f3e-9c6d-2b8e1a5c7f04',
+                    password: 'hunter2-secret',
+                    role: AccountRole.OrganizationMember,
+                    source: 'invitation'
+                }
+            ]
+        ])('refuses %s', async (_name, metadata) => {
+            await expect(recordGranted({ metadata })).rejects.toThrow('has invalid metadata');
+            await expect(recordGranted({ metadata })).rejects.not.toThrow('hunter2');
+            expect(insert).not.toHaveBeenCalled();
+        });
+
+        it('still needs the three IDs', async () => {
+            await expect(recordGranted({ actorId: undefined })).rejects.toThrow('needs a UUID for actorId.');
+        });
     });
 
     it('passes a failed write to the caller unchanged', async () => {

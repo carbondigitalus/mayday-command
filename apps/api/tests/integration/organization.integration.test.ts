@@ -27,6 +27,7 @@ import MembershipCopyService, {
     legacyMembershipTable
 } from 'src/membership/membership-copy.service';
 import AuditEventType from 'src/utils/enums/AuditEventType.enum';
+import AuditGrantSource from 'src/utils/enums/AuditGrantSource.enum';
 
 /** The name the logo upload's file field is sent under. */
 const logoField = 'file';
@@ -378,6 +379,29 @@ describe('organizations', () => {
         expect(demotions.map(({ status }) => status).sort()).toEqual([200, 403]);
     });
 
+    it('F17. records an organization’s creator as its first member, and records nothing when staff create it', async () => {
+        const { client: admin } = await setupAdminAccount(harness, 'root@example.com');
+        const founder = await customer('founder@example.com');
+        const founded = await createOrganization(founder.client, 'Founders');
+        const staffed = await createOrganization(admin, 'Staffed');
+        const events = harness.app.get(DataSource).getRepository(AuditEvent);
+        const grants = (organizationId: string) =>
+            events.findBy({ organizationId, type: AuditEventType.OrganizationMembershipGranted });
+
+        expect(await grants(founded)).toEqual([
+            {
+                actorId: founder.account.id,
+                affectedAccountId: founder.account.id,
+                createdOn: expect.any(Date),
+                id: expect.any(String),
+                metadata: { role: AccountRole.OrganizationAdmin, source: AuditGrantSource.OrganizationCreation },
+                organizationId: founded,
+                type: AuditEventType.OrganizationMembershipGranted
+            }
+        ]);
+        expect(await grants(staffed)).toEqual([]);
+    });
+
     it('F14. records each removal in the audit history, with who removed whom, from where and as what', async () => {
         const { account: root, client: admin } = await setupAdminAccount(harness, 'root@example.com');
         const owner = await customer('owner@example.com');
@@ -401,7 +425,7 @@ describe('organizations', () => {
             .getRepository(AuditEvent)
             .find({
                 order: { createdOn: 'ASC' },
-                where: { organizationId: organizationID }
+                where: { organizationId: organizationID, type: AuditEventType.OrganizationMembershipRemoved }
             });
 
         expect(events).toEqual([
@@ -439,7 +463,10 @@ describe('organizations', () => {
         );
         expect((await admin.delete(`/organization/${organizationID}/member/${stranger.account.id}`)).status).toBe(404);
         expect(
-            await harness.app.get(DataSource).getRepository(AuditEvent).findBy({ organizationId: organizationID })
+            await harness.app
+                .get(DataSource)
+                .getRepository(AuditEvent)
+                .findBy({ organizationId: organizationID, type: AuditEventType.OrganizationMembershipRemoved })
         ).toEqual([]);
     });
 
@@ -477,12 +504,20 @@ describe('organizations', () => {
         expect(rolesByOrganization(await whoAmI(bystander.client))).toEqual({
             [organizationID]: AccountRole.OrganizationMember
         });
-        expect(await dataSource.getRepository(AuditEvent).findBy({ organizationId: organizationID })).toEqual([]);
+        expect(
+            await dataSource
+                .getRepository(AuditEvent)
+                .findBy({ organizationId: organizationID, type: AuditEventType.OrganizationMembershipRemoved })
+        ).toEqual([]);
 
         const retried = await admin.delete(`/organization/${organizationID}/member/${member.account.id}`);
 
         expect(retried.status).toBe(200);
-        expect(await dataSource.getRepository(AuditEvent).countBy({ organizationId: organizationID })).toBe(1);
+        expect(
+            await dataSource
+                .getRepository(AuditEvent)
+                .countBy({ organizationId: organizationID, type: AuditEventType.OrganizationMembershipRemoved })
+        ).toBe(1);
     });
 
     it('F11. copies the memberships of an install from before roles were per organization, once', async () => {

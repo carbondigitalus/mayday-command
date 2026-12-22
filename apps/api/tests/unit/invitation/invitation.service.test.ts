@@ -19,6 +19,7 @@ import EmailService from 'src/email/email.service';
 import InvitationService from 'src/invitation/invitation.service';
 import deactivatedOrganizationMessage from 'src/utils/constants/deactivated-organization';
 import LoggerService from 'src/logger/logger.service';
+import AuditGrantSource from 'src/utils/enums/AuditGrantSource.enum';
 import EmailJob from 'src/utils/enums/EmailJob.enum';
 
 describe('InvitationService', () => {
@@ -34,7 +35,7 @@ describe('InvitationService', () => {
     let accountRepository: { exists: jest.Mock; findOne: jest.Mock };
     let organizationRepository: { findOne: jest.Mock };
     let membershipRepository: { exists: jest.Mock };
-    let accountService: { assignRole: jest.Mock };
+    let accountService: { addToOrganization: jest.Mock; assignRole: jest.Mock };
     let authService: {
         generateTokenInvitation: jest.Mock;
         decodeTokenInvitation: jest.Mock;
@@ -56,7 +57,7 @@ describe('InvitationService', () => {
         accountRepository = { exists: jest.fn().mockResolvedValue(false), findOne: jest.fn() };
         organizationRepository = { findOne: jest.fn() };
         membershipRepository = { exists: jest.fn().mockResolvedValue(false) };
-        accountService = { assignRole: jest.fn() };
+        accountService = { addToOrganization: jest.fn(), assignRole: jest.fn() };
         authService = {
             generateTokenInvitation: jest.fn(),
             decodeTokenInvitation: jest.fn()
@@ -284,6 +285,7 @@ describe('InvitationService', () => {
             accountRepository.findOne.mockResolvedValue({ email: 'a@b.com', id: 'acc-1' });
 
             await expect(service.acceptInviteByID('invite-1', 'acc-1')).rejects.toThrow(refusal);
+            expect(accountService.addToOrganization).not.toHaveBeenCalled();
             expect(accountService.assignRole).not.toHaveBeenCalled();
         });
 
@@ -369,12 +371,38 @@ describe('InvitationService', () => {
 
             const result = await service.accept('token', 'acc-1');
 
-            expect(accountService.assignRole).toHaveBeenCalledWith('acc-1', AccountRole.OrganizationMember, 'org-1');
+            expect(accountService.addToOrganization).toHaveBeenCalledWith(
+                'acc-1',
+                AccountRole.OrganizationMember,
+                'org-1',
+                { actorID: 'acc-1', invitationID: 'invite-1', source: AuditGrantSource.Invitation }
+            );
+            expect(accountService.assignRole).not.toHaveBeenCalled();
             expect(invitationRepository.preload).toHaveBeenCalledWith({
                 id: 'invite-1',
                 status: InvitationStatus.Accepted
             });
             expect(result).toEqual({ status: InvitationStatus.Accepted });
+        });
+
+        it('gives a platform invitation its role, with no membership or audit details', async () => {
+            authService.decodeTokenInvitation.mockResolvedValue(decodedToken);
+            invitationRepository.findOne.mockResolvedValue({
+                id: 'invite-2',
+                status: InvitationStatus.Pending,
+                invitedEmail: 'a@b.com',
+                role: AccountRole.PlatformAgent,
+                organization: null,
+                invitedBy: { id: 'inviter-1' }
+            });
+            accountRepository.findOne.mockResolvedValue({ id: 'acc-1', email: 'a@b.com' });
+            invitationRepository.preload.mockResolvedValue({ id: 'invite-2', status: InvitationStatus.Accepted });
+            invitationRepository.save.mockResolvedValue({ id: 'invite-2', status: InvitationStatus.Accepted });
+
+            await service.accept('token', 'acc-1');
+
+            expect(accountService.assignRole).toHaveBeenCalledWith('acc-1', AccountRole.PlatformAgent);
+            expect(accountService.addToOrganization).not.toHaveBeenCalled();
         });
     });
 
@@ -613,6 +641,7 @@ describe('InvitationService', () => {
                 new ForbiddenException('This invitation has expired. Please request a new one.')
             );
             expect(invitationRepository.update).toHaveBeenCalledWith('invite-1', { status: InvitationStatus.Expired });
+            expect(accountService.addToOrganization).not.toHaveBeenCalled();
             expect(accountService.assignRole).not.toHaveBeenCalled();
         });
 
@@ -621,6 +650,7 @@ describe('InvitationService', () => {
             invitationRepository.findOne.mockResolvedValue(expired);
 
             await expect(service.accept('token', 'acc-1')).rejects.toThrow(ForbiddenException);
+            expect(accountService.addToOrganization).not.toHaveBeenCalled();
             expect(accountService.assignRole).not.toHaveBeenCalled();
         });
 
@@ -639,7 +669,7 @@ describe('InvitationService', () => {
             await service.acceptInviteByID('invite-1', 'acc-1');
 
             expect(invitationRepository.update).not.toHaveBeenCalled();
-            expect(accountService.assignRole).toHaveBeenCalled();
+            expect(accountService.addToOrganization).toHaveBeenCalled();
         });
     });
 
@@ -729,7 +759,13 @@ describe('InvitationService', () => {
 
             const result = await service.acceptInviteByID('invite-1', 'acc-1');
 
-            expect(accountService.assignRole).toHaveBeenCalledWith('acc-1', AccountRole.OrganizationMember, 'org-1');
+            expect(accountService.addToOrganization).toHaveBeenCalledWith(
+                'acc-1',
+                AccountRole.OrganizationMember,
+                'org-1',
+                { actorID: 'acc-1', invitationID: 'invite-1', source: AuditGrantSource.Invitation }
+            );
+            expect(accountService.assignRole).not.toHaveBeenCalled();
             expect(result).toEqual({ status: InvitationStatus.Accepted });
         });
     });

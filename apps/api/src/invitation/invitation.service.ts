@@ -25,6 +25,7 @@ import Organization from 'src/database/organization.entity';
 import EmailService from 'src/email/email.service';
 import LoggerService from 'src/logger/logger.service';
 import deactivatedOrganizationMessage from 'src/utils/constants/deactivated-organization';
+import AuditGrantSource from 'src/utils/enums/AuditGrantSource.enum';
 import EmailJob from 'src/utils/enums/EmailJob.enum';
 
 /** How long a newly-created invitation stays redeemable. The one source for its lifetime: the stored `expiresAt` and
@@ -157,7 +158,8 @@ export default class InvitationService {
     }
 
     /** The shared second half of `accept` and `acceptInviteByID`: checks the account is the invitee, applies the
-     * invitation's role and organization through `AccountService.assignRole`, and marks it `Accepted`. */
+     * invitation's role through `AccountService`, as a membership (recorded in the audit history) or as a platform
+     * role, and marks it `Accepted`. */
     private async completeAcceptance(invitation: Invitation, accountID: string, logContext: string) {
         await this.assertInvitee(invitation, accountID, logContext);
 
@@ -166,7 +168,15 @@ export default class InvitationService {
             throw new ForbiddenException(deactivatedOrganizationMessage);
         }
 
-        await this.accountService.assignRole(accountID, invitation.role, invitation.organization?.id);
+        if (invitation.organization) {
+            await this.accountService.addToOrganization(accountID, invitation.role, invitation.organization.id, {
+                actorID: accountID,
+                invitationID: invitation.id,
+                source: AuditGrantSource.Invitation
+            });
+        } else {
+            await this.accountService.assignRole(accountID, invitation.role);
+        }
 
         return this.setStatus(invitation, InvitationStatus.Accepted, logContext);
     }
