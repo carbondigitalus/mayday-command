@@ -1,3 +1,6 @@
+// NPM Modules
+import { DataSource } from 'typeorm';
+
 // Shared Modules
 import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
 
@@ -13,6 +16,9 @@ import {
 } from './support/accounts';
 import createIntegrationApp, { IntegrationApp } from './support/app';
 import Client from './support/client';
+import { addMember, createOrganization } from './support/organizations';
+import AuditEvent from 'src/database/audit-event.entity';
+import AuditEventType from 'src/utils/enums/AuditEventType.enum';
 
 /** An ID no account has. */
 const unknownID = '00000000-0000-4000-8000-000000000000';
@@ -40,6 +46,14 @@ describe('accounts and roles', () => {
         await verifyAccount(harness, account);
 
         return account;
+    }
+
+    /** Every audit event about `accountID`, oldest first. */
+    function eventsAbout(accountID: string) {
+        return harness.app
+            .get(DataSource)
+            .getRepository(AuditEvent)
+            .find({ order: { createdOn: 'ASC' }, where: { affectedAccountId: accountID } });
     }
 
     /** A client signed in as `email` with the shared password. */
@@ -143,6 +157,99 @@ describe('accounts and roles', () => {
         expect((await admin.patch(`/account/admin/${target.id}/activate`)).status).toBe(200);
         expect((await signedIn(target.email)).isSignedIn).toBe(true);
         expect((await admin.patch(`/account/admin/${unknownID}/deactivate`)).status).toBe(404);
+    });
+
+    it('E7. records a deactivation with who did it, and keeps it apart from the organization removal', async () => {
+        const { account: root, client: admin } = await setupAdminAccount(harness, 'root@example.com');
+        const target = await customer('target@example.com');
+        const organizationID = await createOrganization(admin, 'Crew');
+        const before = Date.now();
+
+        await addMember(harness, target.id, organizationID, AccountRole.OrganizationMember);
+
+        expect((await admin.patch(`/account/admin/${target.id}/deactivate`)).status).toBe(200);
+
+        const [deactivation] = await eventsAbout(target.id);
+
+        expect(await eventsAbout(target.id)).toEqual([
+            {
+                actorId: root.id,
+                affectedAccountId: target.id,
+                createdOn: expect.any(Date),
+                id: expect.any(String),
+                metadata: {},
+                organizationId: null,
+                type: AuditEventType.AccountDeactivated
+            }
+        ]);
+        expect(deactivation.createdOn.getTime()).toBeGreaterThanOrEqual(before - 1000);
+
+        const members = await admin.get(`/organization/${organizationID}/member`);
+
+        expect(members.body.data.map(({ id }: { id: string }) => id)).toEqual([target.id]);
+
+        expect((await admin.delete(`/organization/${organizationID}/member/${target.id}`)).status).toBe(200);
+
+        const events = await eventsAbout(target.id);
+
+        expect(events.map(({ type }) => type)).toEqual([
+            AuditEventType.AccountDeactivated,
+            AuditEventType.OrganizationMembershipRemoved
+        ]);
+        expect(events[0]).toEqual(deactivation);
+        expect(events[1]).toMatchObject({ actorId: root.id, organizationId: organizationID });
+    });
+
+    it('E8. records staff who deactivate themselves as both the actor and the account', async () => {
+        const { client: admin } = await setupAdminAccount(harness, 'root@example.com');
+        const agent = await withRole(admin, 'agent@example.com', AccountRole.PlatformAgent);
+
+        expect((await agent.client.delete('/account/deactivate')).status).toBe(200);
+        expect(await eventsAbout(agent.account.id)).toMatchObject([
+            { actorId: agent.account.id, affectedAccountId: agent.account.id, type: AuditEventType.AccountDeactivated }
+        ]);
+    });
+
+    it('E9. records one event however many times the same deactivation is made, in turn or at once', async () => {
+        const { client: admin } = await setupAdminAccount(harness, 'root@example.com');
+        const again = await customer('again@example.com');
+        const racing = await customer('racing@example.com');
+
+        expect((await admin.patch(`/account/admin/${again.id}/deactivate`)).status).toBe(200);
+        expect((await admin.patch(`/account/admin/${again.id}/deactivate`)).status).toBe(200);
+        expect(await eventsAbout(again.id)).toHaveLength(1);
+
+        const answers = await Promise.all([
+            admin.patch(`/account/admin/${racing.id}/deactivate`),
+            admin.patch(`/account/admin/${racing.id}/deactivate`)
+        ]);
+
+        expect(answers.map(({ status }) => status)).toEqual([200, 200]);
+        expect(await eventsAbout(racing.id)).toHaveLength(1);
+    });
+
+    it('E10. keeps the account active when the audit record cannot be written', async () => {
+        const { client: admin } = await setupAdminAccount(harness, 'root@example.com');
+        const target = await customer('target@example.com');
+        const dataSource = harness.app.get(DataSource);
+
+        /** Makes PostgreSQL refuse every new audit row, with the function the table's own triggers use. */
+        await dataSource.query(
+            `CREATE TRIGGER "audit_event_refuse_insert" BEFORE INSERT ON "audit_event"
+             FOR EACH ROW EXECUTE FUNCTION "audit_event_refuse_change"()`
+        );
+
+        try {
+            expect((await admin.patch(`/account/admin/${target.id}/deactivate`)).status).toBe(500);
+        } finally {
+            await dataSource.query(`DROP TRIGGER "audit_event_refuse_insert" ON "audit_event"`);
+        }
+
+        expect((await signedIn(target.email)).isSignedIn).toBe(true);
+        expect(await eventsAbout(target.id)).toEqual([]);
+
+        expect((await admin.patch(`/account/admin/${target.id}/deactivate`)).status).toBe(200);
+        expect(await eventsAbout(target.id)).toHaveLength(1);
     });
 
     it('E4. lets an admin change a role, takes a demoted agent out of its teams, and refuses everyone else', async () => {
