@@ -102,33 +102,44 @@ export default class AccountService {
         return result;
     }
 
-    /** Marks the account inactive. `performedBy` is only for the log, to say who did it.
+    /** Marks the account inactive, on behalf of `actorID`, and records it in the audit history in the same
+     * transaction. The account's row is locked while it changes, so two deactivations at once make one change. An
+     * account that is already inactive is returned as it is and nothing is recorded, so repeating a deactivation never
+     * makes a second event. It leaves the account's memberships alone.
      * @throws NotFoundException when no account has `data.id`. */
-    async deactivate(data: { id: string }, performedBy?: string) {
+    async deactivate(data: { id: string }, actorID: string) {
         const logContext = 'AccountService-deactivate';
 
-        const user = await this.accountRepository.findOne({
-            where: {
-                id: data.id
+        const result = await this.accountRepository.manager.transaction(async (manager) => {
+            const account = await manager.findOne(Account, {
+                lock: { mode: 'pessimistic_write' },
+                where: { id: data.id }
+            });
+
+            if (!account) {
+                this.logger.warn(`Attempt to deactivate non-existent account: ${data.id}`, logContext);
+                throw new NotFoundException('Account not found.');
             }
+
+            if (!account.isActive) {
+                return account;
+            }
+
+            account.isActive = false;
+
+            const deactivated = await manager.save(account);
+
+            await this.auditService.record(manager, {
+                actorId: actorID,
+                affectedAccountId: data.id,
+                metadata: {},
+                type: AuditEventType.AccountDeactivated
+            });
+
+            return deactivated;
         });
 
-        if (!user) {
-            this.logger.warn(`Attempt to deactivate non-existent account: ${data.id}`, logContext);
-            throw new NotFoundException('Account not found.');
-        }
-
-        const updatedUser = await this.accountRepository.preload({
-            id: user.id,
-            isActive: false
-        });
-
-        const result = await this.accountRepository.save(updatedUser);
-
-        this.logger.debug(
-            `Account deactivated successfully: ${data.id}${performedBy ? ` (performed by ${performedBy})` : ''}`,
-            logContext
-        );
+        this.logger.debug(`Account deactivated successfully: ${data.id} (performed by ${actorID})`, logContext);
 
         return result;
     }

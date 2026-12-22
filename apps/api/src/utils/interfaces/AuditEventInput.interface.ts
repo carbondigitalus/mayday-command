@@ -5,6 +5,17 @@ import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
 import AuditEventType from 'src/utils/enums/AuditEventType.enum';
 import AuditGrantSource from 'src/utils/enums/AuditGrantSource.enum';
 
+/** An account was deactivated. It belongs to no organization, and has no details of its own. */
+export interface AccountDeactivatedEvent {
+    type: AuditEventType.AccountDeactivated;
+    /** The account that deactivated it, which is the account itself when staff deactivate themselves. */
+    actorId: string;
+    /** The account that was deactivated. */
+    affectedAccountId: string;
+    organizationId?: never;
+    metadata: Record<string, never>;
+}
+
 /** An account was given access to an organization. */
 export interface OrganizationMembershipGrantedEvent {
     type: AuditEventType.OrganizationMembershipGranted;
@@ -41,6 +52,7 @@ export interface OrganizationMembershipRemovedEvent {
 
 /** An event to record, told apart by its `type`. Each new type is added here, with its own required IDs and
  * metadata. */
-type AuditEventInput = OrganizationMembershipGrantedEvent | OrganizationMembershipRemovedEvent;
+type AuditEventInput =
+    AccountDeactivatedEvent | OrganizationMembershipGrantedEvent | OrganizationMembershipRemovedEvent;
 
 export default AuditEventInput;

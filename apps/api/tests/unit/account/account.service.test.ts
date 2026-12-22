@@ -210,35 +210,69 @@ describe('AccountService', () => {
     });
 
     describe('deactivate', () => {
-        it('deactivates an existing account', async () => {
-            const user = { id: '1' } as Account;
-            const preloaded = { id: '1', isActive: false } as Account;
-            accountRepository.findOne.mockResolvedValue(user);
-            accountRepository.preload.mockResolvedValue(preloaded);
-            accountRepository.save.mockResolvedValue(preloaded);
+        const actorID = 'admin-1';
 
-            const result = await service.deactivate({ id: '1' });
+        it('locks the account, saves it inactive, and records the deactivation in the same transaction', async () => {
+            const account = { id: 'acc-1', isActive: true } as Account;
 
-            expect(accountRepository.preload).toHaveBeenCalledWith({
-                id: '1',
-                isActive: false
+            manager.findOne.mockResolvedValue(account);
+            manager.save.mockImplementation((saved: Account) => Promise.resolve(saved));
+
+            const result = await service.deactivate({ id: 'acc-1' }, actorID);
+
+            expect(accountRepository.manager.transaction).toHaveBeenCalledTimes(1);
+            expect(manager.findOne).toHaveBeenCalledWith(Account, {
+                lock: { mode: 'pessimistic_write' },
+                where: { id: 'acc-1' }
             });
-            expect(result).toBe(preloaded);
+            expect(manager.save).toHaveBeenCalledWith(expect.objectContaining({ id: 'acc-1', isActive: false }));
+            expect(auditService.record).toHaveBeenCalledWith(manager, {
+                actorId: 'admin-1',
+                affectedAccountId: 'acc-1',
+                metadata: {},
+                type: AuditEventType.AccountDeactivated
+            });
+            expect(manager.save.mock.invocationCallOrder[0]).toBeLessThan(
+                auditService.record.mock.invocationCallOrder[0]
+            );
+            expect(result).toBe(account);
+            expect(result.isActive).toBe(false);
         });
 
-        it('throws NotFoundException when account does not exist', async () => {
-            accountRepository.findOne.mockResolvedValue(null);
+        it('returns an account that is already inactive as it is, recording nothing', async () => {
+            const account = { id: 'acc-1', isActive: false } as Account;
 
-            await expect(service.deactivate({ id: '1' } as any)).rejects.toThrow(NotFoundException);
+            manager.findOne.mockResolvedValue(account);
+
+            await expect(service.deactivate({ id: 'acc-1' }, actorID)).resolves.toBe(account);
+            expect(manager.save).not.toHaveBeenCalled();
+            expect(auditService.record).not.toHaveBeenCalled();
         });
 
-        it('records performedBy in the log line when given', async () => {
-            const user = { id: '1' } as Account;
-            accountRepository.findOne.mockResolvedValue(user);
-            accountRepository.preload.mockResolvedValue(user);
-            accountRepository.save.mockResolvedValue(user);
+        it('throws NotFoundException when account does not exist, recording nothing', async () => {
+            manager.findOne.mockResolvedValue(null);
 
-            await service.deactivate({ id: '1' }, 'admin-1');
+            await expect(service.deactivate({ id: 'acc-1' }, actorID)).rejects.toThrow(NotFoundException);
+            expect(auditService.record).not.toHaveBeenCalled();
+        });
+
+        it('fails the deactivation when the record cannot be written, so the transaction rolls back', async () => {
+            const failure = new Error('the audit write failed');
+
+            manager.findOne.mockResolvedValue({ id: 'acc-1', isActive: true } as Account);
+            auditService.record.mockRejectedValue(failure);
+
+            await expect(service.deactivate({ id: 'acc-1' }, actorID)).rejects.toBe(failure);
+            expect(logger.debug).not.toHaveBeenCalledWith(
+                expect.stringContaining('deactivated successfully'),
+                expect.anything()
+            );
+        });
+
+        it('says who did it in the log line', async () => {
+            manager.findOne.mockResolvedValue({ id: 'acc-1', isActive: true } as Account);
+
+            await service.deactivate({ id: 'acc-1' }, actorID);
 
             expect(logger.debug).toHaveBeenCalledWith(
                 expect.stringContaining('performed by admin-1'),
