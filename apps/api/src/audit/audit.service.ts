@@ -11,10 +11,25 @@ import AuditEvent from 'src/database/audit-event.entity';
 import AuditEventType from 'src/utils/enums/AuditEventType.enum';
 import AuditEventInput from 'src/utils/interfaces/AuditEventInput.interface';
 
-/** The rules for each event type's metadata. A new type without rules here doesn't compile. */
-const metadataByType: Record<AuditEventType, ClassConstructor<object>> = {
-    [AuditEventType.OrganizationMembershipGranted]: OrganizationMembershipGrantedMetadata,
-    [AuditEventType.OrganizationMembershipRemoved]: OrganizationMembershipRemovedMetadata
+/** What one type of event may carry. */
+interface AuditEventRules {
+    /** The class that declares the metadata fields, or null for an event that takes none. */
+    metadata: ClassConstructor<object> | null;
+    /** Whether the event belongs to an organization (`required`) or is account-wide (`none`). */
+    organization: 'none' | 'required';
+}
+
+/** The rules for each event type. A new type without rules here doesn't compile. */
+const rulesByType: Record<AuditEventType, AuditEventRules> = {
+    [AuditEventType.AccountDeactivated]: { metadata: null, organization: 'none' },
+    [AuditEventType.OrganizationMembershipGranted]: {
+        metadata: OrganizationMembershipGrantedMetadata,
+        organization: 'required'
+    },
+    [AuditEventType.OrganizationMembershipRemoved]: {
+        metadata: OrganizationMembershipRemovedMetadata,
+        organization: 'required'
+    }
 };
 
 /** Writes the audit history. It is the only way the API adds to it.
@@ -24,8 +39,8 @@ const metadataByType: Record<AuditEventType, ClassConstructor<object>> = {
 @Injectable()
 export default class AuditService {
     /** Records `event` using `manager`, the entity manager of the transaction that makes the change.
-     * @throws Error when `manager` isn't in a transaction, the type is unknown, an ID isn't a UUID, or the metadata
-     * has a missing, invalid or unexpected field. Nothing is written.
+     * @throws Error when `manager` isn't in a transaction, the type is unknown, an ID isn't a UUID, an account-wide
+     * event names an organization, or the metadata has a missing, invalid or unexpected field. Nothing is written.
      * @throws QueryFailedError when the database refuses the write. */
     async record(manager: EntityManager, event: AuditEventInput): Promise<void> {
         if (!manager.queryRunner?.isTransactionActive) {
@@ -34,17 +49,24 @@ export default class AuditService {
 
         const { actorId, affectedAccountId, organizationId, type } = event;
 
-        if (!Object.prototype.hasOwnProperty.call(metadataByType, type)) {
+        if (!Object.prototype.hasOwnProperty.call(rulesByType, type)) {
             throw new Error('Unknown audit event type.');
         }
 
-        for (const [field, value] of Object.entries({ actorId, affectedAccountId, organizationId })) {
+        const rules = rulesByType[type];
+        const required = rules.organization === 'required' ? { organizationId } : {};
+
+        for (const [field, value] of Object.entries({ actorId, affectedAccountId, ...required })) {
             if (!isUUID(value)) {
                 throw new Error(`Audit event ${type} needs a UUID for ${field}.`);
             }
         }
 
-        const metadata = await this.validateMetadata(type, event.metadata);
+        if (rules.organization === 'none' && organizationId !== undefined && organizationId !== null) {
+            throw new Error(`Audit event ${type} belongs to no organization.`);
+        }
+
+        const metadata = await this.validateMetadata(type, rules.metadata, event.metadata);
 
         await manager.insert(AuditEvent, {
             actorId,
@@ -55,14 +77,27 @@ export default class AuditService {
         });
     }
 
-    /** The metadata to store: `metadata` once it has passed the rules for `type`.
+    /** The metadata to store: `metadata` once it has passed the rules in `declared`, the class of fields the type
+     * allows, or none at all when that is null.
      * @throws Error when it isn't a plain object, or a field is missing, invalid or not declared by those rules. */
-    private async validateMetadata(type: AuditEventType, metadata: object): Promise<Record<string, unknown>> {
+    private async validateMetadata(
+        type: AuditEventType,
+        declared: AuditEventRules['metadata'],
+        metadata: object
+    ): Promise<Record<string, unknown>> {
         if (!metadata || Object.getPrototypeOf(metadata) !== Object.prototype) {
             throw new Error(`Audit event ${type} needs an object for metadata.`);
         }
 
-        const instance = plainToInstance(metadataByType[type], metadata);
+        if (!declared) {
+            if (Object.keys(metadata).length) {
+                throw new Error(`Audit event ${type} has invalid metadata: ${Object.keys(metadata).join(', ')}.`);
+            }
+
+            return {};
+        }
+
+        const instance = plainToInstance(declared, metadata);
         const errors = await validate(instance, {
             forbidNonWhitelisted: true,
             forbidUnknownValues: true,

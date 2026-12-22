@@ -1,6 +1,8 @@
 /** What an audit event records. The value is stored in the event's `type` column, so never change one that has been
  * released. */
 enum AuditEventType {
+    /** An account was deactivated, so it can no longer sign in. */
+    AccountDeactivated = 'account.deactivated',
     /** An account was given access to an organization. */
     OrganizationMembershipGranted = 'organization.membership.granted',
     /** An account was removed from an organization. */
