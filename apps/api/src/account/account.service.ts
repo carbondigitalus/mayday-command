@@ -37,6 +37,7 @@ import finishedTicketStatuses from 'src/utils/constants/ticket-status';
 import AccountActivationType from 'src/utils/enums/AccountActivationType.enum';
 import AuditEventType from 'src/utils/enums/AuditEventType.enum';
 import EmailJob from 'src/utils/enums/EmailJob.enum';
+import RoleChangeScope from 'src/utils/enums/RoleChangeScope.enum';
 import TooManyRequestsException from 'src/utils/exceptions/TooManyRequests.exception';
 import AccountGrant from 'src/utils/interfaces/AccountGrant.interface';
 import VerificationService from 'src/verification/verification.service';
@@ -554,7 +555,17 @@ export default class AccountService {
                 }
             }
 
+            if (account.role === role) {
+                return;
+            }
+
             await manager.update(Account, accountID, { role });
+            await this.auditService.record(manager, {
+                actorId: actor.id,
+                affectedAccountId: accountID,
+                metadata: { newRole: role, previousRole: account.role, scope: RoleChangeScope.Platform },
+                type: AuditEventType.AccountRoleChanged
+            });
 
             const wasPlatformStaff = !!account.role && platformRoles.includes(account.role);
 
@@ -779,11 +790,26 @@ export default class AccountService {
         this.logger.debug(`Membership applied to account ${accountID}`, logContext);
     }
 
-    /** Gives the account the platform `role`, only if it has none. Used by invitation acceptance. */
-    async assignRole(accountID: string, role: AccountRole) {
+    /** Gives the account the platform `role` on behalf of `actorID`, only if it has none, and records the change in the
+     * audit history in the same transaction. An account that already has a role is left as it is and nothing is
+     * recorded. Used by invitation acceptance. */
+    async assignRole(accountID: string, role: AccountRole, actorID: string) {
         const logContext = 'AccountService-assignRole';
 
-        await this.accountRepository.update({ id: accountID, role: IsNull() }, { role });
+        await this.accountRepository.manager.transaction(async (manager) => {
+            const { affected } = await manager.update(Account, { id: accountID, role: IsNull() }, { role });
+
+            if (!affected) {
+                return;
+            }
+
+            await this.auditService.record(manager, {
+                actorId: actorID,
+                affectedAccountId: accountID,
+                metadata: { newRole: role, previousRole: null, scope: RoleChangeScope.Platform },
+                type: AuditEventType.AccountRoleChanged
+            });
+        });
 
         this.logger.debug(`Role applied to account ${accountID}`, logContext);
     }

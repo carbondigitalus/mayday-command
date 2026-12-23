@@ -12,6 +12,7 @@ import AuditEvent from 'src/database/audit-event.entity';
 import AuditEventType from 'src/utils/enums/AuditEventType.enum';
 import AccountActivationType from 'src/utils/enums/AccountActivationType.enum';
 import AuditGrantSource from 'src/utils/enums/AuditGrantSource.enum';
+import RoleChangeScope from 'src/utils/enums/RoleChangeScope.enum';
 import AuditEventInput, {
     OrganizationMembershipGrantedEvent,
     OrganizationMembershipRemovedEvent
@@ -290,6 +291,122 @@ describe('AuditService', () => {
 
         it.each(['actorId', 'affectedAccountId'])('still needs a UUID for %s', async (field) => {
             await expect(recordDeactivated({ [field]: 'not-a-uuid' })).rejects.toThrow(`needs a UUID for ${field}.`);
+        });
+    });
+
+    describe('account.role.changed', () => {
+        const orgChange: AuditEventInput = {
+            actorId: event.actorId,
+            affectedAccountId: event.affectedAccountId,
+            metadata: {
+                newRole: AccountRole.OrganizationAdmin,
+                previousRole: AccountRole.OrganizationMember,
+                scope: RoleChangeScope.Organization
+            },
+            organizationId: event.organizationId,
+            type: AuditEventType.AccountRoleChanged
+        };
+        const platformChange: AuditEventInput = {
+            actorId: event.actorId,
+            affectedAccountId: event.affectedAccountId,
+            metadata: { newRole: AccountRole.PlatformAgent, previousRole: null, scope: RoleChangeScope.Platform },
+            type: AuditEventType.AccountRoleChanged
+        };
+
+        /** Records `changes` applied to `base`. */
+        const recordChange = (base: AuditEventInput, changes: object) =>
+            service.record(managerIn(true), Object.assign({ ...base }, changes) as AuditEventInput);
+
+        it('writes an organization change with its organization', async () => {
+            await service.record(managerIn(true), orgChange);
+
+            expect(insert).toHaveBeenCalledWith(AuditEvent, {
+                ...orgChange,
+                metadata: { newRole: 'organization:admin', previousRole: 'organization:member', scope: 'organization' }
+            });
+        });
+
+        it('writes a platform change with no organization, from or to no role', async () => {
+            await service.record(managerIn(true), platformChange);
+            await recordChange(platformChange, {
+                metadata: { newRole: null, previousRole: AccountRole.PlatformAdmin, scope: RoleChangeScope.Platform }
+            });
+
+            expect(insert).toHaveBeenCalledTimes(2);
+        });
+
+        it.each<object>([
+            { newRole: AccountRole.PlatformAgent, previousRole: AccountRole.OrganizationMember },
+            { newRole: null, previousRole: AccountRole.OrganizationMember },
+            { newRole: AccountRole.OrganizationAdmin, previousRole: null },
+            { newRole: 'owner', previousRole: AccountRole.OrganizationMember }
+        ])('refuses the roles %p for the organization scope', async (roles) => {
+            await expect(
+                recordChange(orgChange, { metadata: { ...roles, scope: RoleChangeScope.Organization } })
+            ).rejects.toThrow('has invalid metadata');
+            expect(insert).not.toHaveBeenCalled();
+        });
+
+        it.each<object>([
+            { newRole: AccountRole.OrganizationAdmin, previousRole: null },
+            { newRole: AccountRole.PlatformAgent, previousRole: AccountRole.OrganizationMember },
+            { newRole: 'owner', previousRole: null }
+        ])('refuses the roles %p for the platform scope', async (roles) => {
+            await expect(
+                recordChange(platformChange, { metadata: { ...roles, scope: RoleChangeScope.Platform } })
+            ).rejects.toThrow('has invalid metadata');
+            expect(insert).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            [orgChange, AccountRole.OrganizationAdmin, RoleChangeScope.Organization],
+            [platformChange, AccountRole.PlatformAgent, RoleChangeScope.Platform],
+            [platformChange, null, RoleChangeScope.Platform]
+        ])('refuses a role that did not change', async (base, role, scope) => {
+            await expect(
+                recordChange(base, { metadata: { newRole: role, previousRole: role, scope } })
+            ).rejects.toThrow('has invalid metadata: newRole.');
+            expect(insert).not.toHaveBeenCalled();
+        });
+
+        it.each([undefined, 'team', 'Organization'])('refuses the scope %p', async (scope) => {
+            await expect(
+                recordChange(orgChange, {
+                    metadata: {
+                        newRole: AccountRole.OrganizationAdmin,
+                        previousRole: AccountRole.OrganizationMember,
+                        scope
+                    }
+                })
+            ).rejects.toThrow('has invalid metadata');
+            expect(insert).not.toHaveBeenCalled();
+        });
+
+        it('refuses an extra field without repeating it', async () => {
+            const metadata = { ...platformChange.metadata, password: 'hunter2-secret' };
+
+            await expect(recordChange(platformChange, { metadata })).rejects.toThrow('has invalid metadata: password.');
+            await expect(recordChange(platformChange, { metadata })).rejects.not.toThrow('hunter2');
+            expect(insert).not.toHaveBeenCalled();
+        });
+
+        it.each([undefined, null, 'not-a-uuid'])(
+            'needs an organization for the organization scope (%p)',
+            async (id) => {
+                await expect(recordChange(orgChange, { organizationId: id })).rejects.toThrow(
+                    'needs a UUID for organizationId.'
+                );
+            }
+        );
+
+        it('refuses an organization for the platform scope', async () => {
+            await expect(recordChange(platformChange, { organizationId: event.organizationId })).rejects.toThrow(
+                'belongs to no organization.'
+            );
+        });
+
+        it.each(['actorId', 'affectedAccountId'])('still needs a UUID for %s', async (field) => {
+            await expect(recordChange(platformChange, { [field]: 'x' })).rejects.toThrow(`needs a UUID for ${field}.`);
         });
     });
 

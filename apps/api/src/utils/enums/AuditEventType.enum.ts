@@ -3,6 +3,8 @@
 enum AuditEventType {
     /** An account was turned on. */
     AccountActivated = 'account.activated',
+    /** An account's role changed, in one organization or on the platform. */
+    AccountRoleChanged = 'account.role.changed',
     /** An account was deactivated, so it can no longer sign in. */
     AccountDeactivated = 'account.deactivated',
     /** An account was given access to an organization. */
