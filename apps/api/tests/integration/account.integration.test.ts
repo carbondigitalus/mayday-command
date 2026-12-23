@@ -1,5 +1,5 @@
 // NPM Modules
-import { DataSource } from 'typeorm';
+import { DataSource, Not } from 'typeorm';
 
 // Shared Modules
 import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
@@ -19,6 +19,7 @@ import Client from './support/client';
 import { addMember, createOrganization } from './support/organizations';
 import AuditEvent from 'src/database/audit-event.entity';
 import AuditEventType from 'src/utils/enums/AuditEventType.enum';
+import RoleChangeScope from 'src/utils/enums/RoleChangeScope.enum';
 
 /** An ID no account has. */
 const unknownID = '00000000-0000-4000-8000-000000000000';
@@ -48,12 +49,27 @@ describe('accounts and roles', () => {
         return account;
     }
 
-    /** Every audit event about `accountID`, oldest first. */
+    /** Every audit event about `accountID` apart from role changes, which the setup of a signed-in agent records,
+     * oldest first. */
     function eventsAbout(accountID: string) {
         return harness.app
             .get(DataSource)
             .getRepository(AuditEvent)
-            .find({ order: { createdOn: 'ASC' }, where: { affectedAccountId: accountID } });
+            .find({
+                order: { createdOn: 'ASC' },
+                where: { affectedAccountId: accountID, type: Not(AuditEventType.AccountRoleChanged) }
+            });
+    }
+
+    /** The role-change events written for `accountID`, oldest first. */
+    function roleChangesAbout(accountID: string) {
+        return harness.app
+            .get(DataSource)
+            .getRepository(AuditEvent)
+            .find({
+                order: { createdOn: 'ASC' },
+                where: { affectedAccountId: accountID, type: AuditEventType.AccountRoleChanged }
+            });
     }
 
     /** A client signed in as `email` with the shared password. */
@@ -413,6 +429,77 @@ describe('accounts and roles', () => {
 
         expect(demotions.map(({ status }) => status).sort()).toEqual([200, 403]);
         expect(await accountRepository(harness).countBy({ role: AccountRole.PlatformAdmin })).toBe(1);
+    });
+
+    it('E16. records each platform role change, from and to no role, with the admin who made it', async () => {
+        const { account: root, client: admin } = await setupAdminAccount(harness, 'root@example.com');
+        const target = await customer('target@example.com');
+        const path = `/account/admin/${target.id}/role`;
+
+        expect((await admin.patch(path, { role: AccountRole.PlatformAgent })).status).toBe(200);
+        expect((await admin.patch(path, { role: null })).status).toBe(200);
+
+        const change = (previousRole: AccountRole | null, newRole: AccountRole | null) => ({
+            actorId: root.id,
+            affectedAccountId: target.id,
+            createdOn: expect.any(Date),
+            id: expect.any(String),
+            metadata: { newRole, previousRole, scope: RoleChangeScope.Platform },
+            organizationId: null,
+            type: AuditEventType.AccountRoleChanged
+        });
+
+        expect(await roleChangesAbout(target.id)).toEqual([
+            change(null, AccountRole.PlatformAgent),
+            change(AccountRole.PlatformAgent, null)
+        ]);
+    });
+
+    it('E17. records nothing for a role the account already has, or a change that is refused', async () => {
+        const { account: root, client: admin } = await setupAdminAccount(harness, 'root@example.com');
+        const target = await customer('target@example.com');
+        const path = `/account/admin/${target.id}/role`;
+
+        expect((await admin.patch(path, { role: null })).status).toBe(200);
+        expect((await admin.patch(path, { role: AccountRole.OrganizationAdmin })).status).toBe(400);
+        expect((await admin.patch(`/account/admin/${root.id}/role`, { role: AccountRole.PlatformAgent })).status).toBe(
+            403
+        );
+        expect((await admin.patch(`/account/admin/${root.id}/role`, { role: AccountRole.PlatformAdmin })).status).toBe(
+            200
+        );
+        expect(
+            (await admin.patch(`/account/admin/${unknownID}/role`, { role: AccountRole.PlatformAgent })).status
+        ).toBe(404);
+
+        expect(await roleChangesAbout(target.id)).toEqual([]);
+        expect(await roleChangesAbout(root.id)).toEqual([]);
+    });
+
+    it('E18. keeps the platform role when the audit record cannot be written', async () => {
+        const { client: admin } = await setupAdminAccount(harness, 'root@example.com');
+        const target = await signedIn((await customer('target@example.com')).email);
+        const dataSource = harness.app.get(DataSource);
+        const targetID = (await target.post('/account')).body.data.id;
+        const path = `/account/admin/${targetID}/role`;
+
+        /** Makes PostgreSQL refuse every new audit row, with the function the table's own triggers use. */
+        await dataSource.query(
+            `CREATE TRIGGER "audit_event_refuse_insert" BEFORE INSERT ON "audit_event"
+             FOR EACH ROW EXECUTE FUNCTION "audit_event_refuse_change"()`
+        );
+
+        try {
+            expect((await admin.patch(path, { role: AccountRole.PlatformAgent })).status).toBe(500);
+        } finally {
+            await dataSource.query(`DROP TRIGGER "audit_event_refuse_insert" ON "audit_event"`);
+        }
+
+        expect((await target.post('/account')).body.data.role).toBeNull();
+        expect(await roleChangesAbout(targetID)).toEqual([]);
+
+        expect((await admin.patch(path, { role: AccountRole.PlatformAgent })).status).toBe(200);
+        expect(await roleChangesAbout(targetID)).toHaveLength(1);
     });
 
     it('E6. answers 401 to every protected account route when no one is signed in', async () => {

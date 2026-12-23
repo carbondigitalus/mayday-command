@@ -166,14 +166,19 @@ describe('OrganizationController', () => {
         const changed = { id: 'acc-2', role: AccountRole.OrganizationAdmin };
         (organizationService.changeMemberRole as jest.Mock).mockReturnValue(changed);
 
-        const result = controller.organizationChangeMemberRole('org-1', 'acc-2', {
-            role: AccountRole.OrganizationAdmin
-        });
+        const actor = { id: 'acc-1' } as Account;
+        const result = controller.organizationChangeMemberRole(
+            'org-1',
+            'acc-2',
+            { role: AccountRole.OrganizationAdmin },
+            actor
+        );
 
         expect(organizationService.changeMemberRole).toHaveBeenCalledWith(
             'org-1',
             'acc-2',
-            AccountRole.OrganizationAdmin
+            AccountRole.OrganizationAdmin,
+            actor
         );
         expect(result).toBe(changed);
     });

@@ -28,6 +28,10 @@ import MembershipCopyService, {
 } from 'src/membership/membership-copy.service';
 import AuditEventType from 'src/utils/enums/AuditEventType.enum';
 import AuditGrantSource from 'src/utils/enums/AuditGrantSource.enum';
+import RoleChangeScope from 'src/utils/enums/RoleChangeScope.enum';
+
+/** An ID no account has. */
+const unknownID = '00000000-0000-4000-8000-000000000000';
 
 /** The name the logo upload's file field is sent under. */
 const logoField = 'file';
@@ -69,6 +73,17 @@ describe('organizations', () => {
     /** The role an account holds in each organization it belongs to, by organization ID. */
     function rolesByOrganization(account: { membershipList: { organization: { id: string }; role: AccountRole }[] }) {
         return Object.fromEntries(account.membershipList.map(({ organization, role }) => [organization.id, role]));
+    }
+
+    /** The role-change events written for `affectedAccountId`, oldest first. */
+    function roleChangesAbout(affectedAccountId: string) {
+        return harness.app
+            .get(DataSource)
+            .getRepository(AuditEvent)
+            .find({
+                order: { createdOn: 'ASC' },
+                where: { affectedAccountId, type: AuditEventType.AccountRoleChanged }
+            });
     }
 
     /** A picture of `width` by `height` in `format`, made on the spot. */
@@ -518,6 +533,106 @@ describe('organizations', () => {
                 .getRepository(AuditEvent)
                 .countBy({ organizationId: organizationID, type: AuditEventType.OrganizationMembershipRemoved })
         ).toBe(1);
+    });
+
+    it('F18. records each member role change, by an organization admin or a platform admin, with both roles', async () => {
+        const { account: root, client: admin } = await setupAdminAccount(harness, 'root@example.com');
+        const owner = await customer('owner@example.com');
+        const member = await customer('member@example.com');
+        const organizationID = await createOrganization(owner.client, 'Ranks');
+
+        await addMember(harness, member.account.id, organizationID, AccountRole.OrganizationMember);
+
+        const path = `/organization/${organizationID}/member/${member.account.id}`;
+
+        expect((await owner.client.patch(path, { role: AccountRole.OrganizationAdmin })).status).toBe(200);
+        expect((await admin.patch(path, { role: AccountRole.OrganizationMember })).status).toBe(200);
+
+        expect(await roleChangesAbout(member.account.id)).toEqual([
+            {
+                actorId: owner.account.id,
+                affectedAccountId: member.account.id,
+                createdOn: expect.any(Date),
+                id: expect.any(String),
+                metadata: {
+                    newRole: AccountRole.OrganizationAdmin,
+                    previousRole: AccountRole.OrganizationMember,
+                    scope: RoleChangeScope.Organization
+                },
+                organizationId: organizationID,
+                type: AuditEventType.AccountRoleChanged
+            },
+            {
+                actorId: root.id,
+                affectedAccountId: member.account.id,
+                createdOn: expect.any(Date),
+                id: expect.any(String),
+                metadata: {
+                    newRole: AccountRole.OrganizationMember,
+                    previousRole: AccountRole.OrganizationAdmin,
+                    scope: RoleChangeScope.Organization
+                },
+                organizationId: organizationID,
+                type: AuditEventType.AccountRoleChanged
+            }
+        ]);
+    });
+
+    it('F19. records nothing when the member already has the role, or the change is refused', async () => {
+        const owner = await customer('owner@example.com');
+        const member = await customer('member@example.com');
+        const organizationID = await createOrganization(owner.client, 'Ranks');
+
+        await addMember(harness, member.account.id, organizationID, AccountRole.OrganizationMember);
+
+        const path = (accountID: string) => `/organization/${organizationID}/member/${accountID}`;
+
+        expect(
+            (await owner.client.patch(path(member.account.id), { role: AccountRole.OrganizationMember })).status
+        ).toBe(200);
+        expect((await owner.client.patch(path(owner.account.id), { role: AccountRole.OrganizationAdmin })).status).toBe(
+            200
+        );
+        expect(
+            (await owner.client.patch(path(owner.account.id), { role: AccountRole.OrganizationMember })).status
+        ).toBe(403);
+        expect(
+            (await member.client.patch(path(owner.account.id), { role: AccountRole.OrganizationMember })).status
+        ).toBe(403);
+        expect((await owner.client.patch(path(unknownID), { role: AccountRole.OrganizationAdmin })).status).toBe(404);
+
+        expect(await roleChangesAbout(member.account.id)).toEqual([]);
+        expect(await roleChangesAbout(owner.account.id)).toEqual([]);
+    });
+
+    it('F20. keeps the member role when the audit record cannot be written', async () => {
+        const owner = await customer('owner@example.com');
+        const member = await customer('member@example.com');
+        const organizationID = await createOrganization(owner.client, 'Ranks');
+        const dataSource = harness.app.get(DataSource);
+        const path = `/organization/${organizationID}/member/${member.account.id}`;
+
+        await addMember(harness, member.account.id, organizationID, AccountRole.OrganizationMember);
+
+        /** Makes PostgreSQL refuse every new audit row, with the function the table's own triggers use. */
+        await dataSource.query(
+            `CREATE TRIGGER "audit_event_refuse_insert" BEFORE INSERT ON "audit_event"
+             FOR EACH ROW EXECUTE FUNCTION "audit_event_refuse_change"()`
+        );
+
+        try {
+            expect((await owner.client.patch(path, { role: AccountRole.OrganizationAdmin })).status).toBe(500);
+        } finally {
+            await dataSource.query(`DROP TRIGGER "audit_event_refuse_insert" ON "audit_event"`);
+        }
+
+        expect(rolesByOrganization(await whoAmI(member.client))).toEqual({
+            [organizationID]: AccountRole.OrganizationMember
+        });
+        expect(await roleChangesAbout(member.account.id)).toEqual([]);
+
+        expect((await owner.client.patch(path, { role: AccountRole.OrganizationAdmin })).status).toBe(200);
+        expect(await roleChangesAbout(member.account.id)).toHaveLength(1);
     });
 
     it('F11. copies the memberships of an install from before roles were per organization, once', async () => {

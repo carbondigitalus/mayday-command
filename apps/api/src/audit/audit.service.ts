@@ -6,23 +6,27 @@ import { EntityManager } from 'typeorm';
 
 // Custom Modules
 import AccountActivatedMetadata from './metadata/account-activated.metadata';
+import AccountRoleChangedMetadata from './metadata/account-role-changed.metadata';
 import OrganizationMembershipGrantedMetadata from './metadata/organization-membership-granted.metadata';
 import OrganizationMembershipRemovedMetadata from './metadata/organization-membership-removed.metadata';
 import AuditEvent from 'src/database/audit-event.entity';
 import AuditEventType from 'src/utils/enums/AuditEventType.enum';
+import RoleChangeScope from 'src/utils/enums/RoleChangeScope.enum';
 import AuditEventInput from 'src/utils/interfaces/AuditEventInput.interface';
 
 /** What one type of event may carry. */
 interface AuditEventRules {
     /** The class that declares the metadata fields, or null for an event that takes none. */
     metadata: ClassConstructor<object> | null;
-    /** Whether the event belongs to an organization (`required`) or is account-wide (`none`). */
-    organization: 'none' | 'required';
+    /** Whether the event belongs to an organization (`required`), is account-wide (`none`), or depends on the scope
+     * in its metadata (`by-scope`): required for the organization scope, and none for the platform scope. */
+    organization: 'by-scope' | 'none' | 'required';
 }
 
 /** The rules for each event type. A new type without rules here doesn't compile. */
 const rulesByType: Record<AuditEventType, AuditEventRules> = {
     [AuditEventType.AccountActivated]: { metadata: AccountActivatedMetadata, organization: 'none' },
+    [AuditEventType.AccountRoleChanged]: { metadata: AccountRoleChangedMetadata, organization: 'by-scope' },
     [AuditEventType.AccountDeactivated]: { metadata: null, organization: 'none' },
     [AuditEventType.OrganizationMembershipGranted]: {
         metadata: OrganizationMembershipGrantedMetadata,
@@ -56,7 +60,14 @@ export default class AuditService {
         }
 
         const rules = rulesByType[type];
-        const required = rules.organization === 'required' ? { organizationId } : {};
+        const metadata = await this.validateMetadata(type, rules.metadata, event.metadata);
+        const organization =
+            rules.organization === 'by-scope'
+                ? metadata.scope === RoleChangeScope.Organization
+                    ? 'required'
+                    : 'none'
+                : rules.organization;
+        const required = organization === 'required' ? { organizationId } : {};
 
         for (const [field, value] of Object.entries({ actorId, affectedAccountId, ...required })) {
             if (!isUUID(value)) {
@@ -64,11 +75,9 @@ export default class AuditService {
             }
         }
 
-        if (rules.organization === 'none' && organizationId !== undefined && organizationId !== null) {
+        if (organization === 'none' && organizationId !== undefined && organizationId !== null) {
             throw new Error(`Audit event ${type} belongs to no organization.`);
         }
-
-        const metadata = await this.validateMetadata(type, rules.metadata, event.metadata);
 
         await manager.insert(AuditEvent, {
             actorId,
