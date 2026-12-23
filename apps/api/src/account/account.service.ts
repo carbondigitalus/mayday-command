@@ -34,6 +34,7 @@ import EmailService from 'src/email/email.service';
 import LoggerService from 'src/logger/logger.service';
 import MFAService from 'src/mfa/mfa.service';
 import finishedTicketStatuses from 'src/utils/constants/ticket-status';
+import AccountActivationType from 'src/utils/enums/AccountActivationType.enum';
 import AuditEventType from 'src/utils/enums/AuditEventType.enum';
 import EmailJob from 'src/utils/enums/EmailJob.enum';
 import TooManyRequestsException from 'src/utils/exceptions/TooManyRequests.exception';
@@ -71,33 +72,44 @@ export default class AccountService {
         private verificationService: VerificationService
     ) {}
 
-    /** Marks the account active. `performedBy` is only for the log, to say who did it.
+    /** Marks the account active, on behalf of `actorID`, and records the reactivation in the audit history in the same
+     * transaction. The account's row is locked while it changes, so two activations at once make one change. An
+     * account that is already active is returned as it is and nothing is recorded, so only a real change from
+     * inactive to active is recorded.
      * @throws NotFoundException when no account has `data.id`. */
-    async activate(data: { id: string }, performedBy?: string) {
+    async activate(data: { id: string }, actorID: string) {
         const logContext = 'AccountService-activate';
 
-        const user = await this.accountRepository.findOne({
-            where: {
-                id: data.id
+        const result = await this.accountRepository.manager.transaction(async (manager) => {
+            const account = await manager.findOne(Account, {
+                lock: { mode: 'pessimistic_write' },
+                where: { id: data.id }
+            });
+
+            if (!account) {
+                this.logger.warn(`Attempt to activate non-existent account: ${data.id}`, logContext);
+                throw new NotFoundException('Account not found.');
             }
+
+            if (account.isActive) {
+                return account;
+            }
+
+            account.isActive = true;
+
+            const activated = await manager.save(account);
+
+            await this.auditService.record(manager, {
+                actorId: actorID,
+                affectedAccountId: data.id,
+                metadata: { activationType: AccountActivationType.Reactivation },
+                type: AuditEventType.AccountActivated
+            });
+
+            return activated;
         });
 
-        if (!user) {
-            this.logger.warn(`Attempt to activate non-existent account: ${data.id}`, logContext);
-            throw new NotFoundException('Account not found.');
-        }
-
-        const updatedUser = await this.accountRepository.preload({
-            id: user.id,
-            isActive: true
-        });
-
-        const result = await this.accountRepository.save(updatedUser);
-
-        this.logger.debug(
-            `Account activated successfully: ${data.id}${performedBy ? ` (performed by ${performedBy})` : ''}`,
-            logContext
-        );
+        this.logger.debug(`Account activated successfully: ${data.id} (performed by ${actorID})`, logContext);
 
         return result;
     }

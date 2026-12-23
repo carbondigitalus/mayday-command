@@ -252,6 +252,118 @@ describe('accounts and roles', () => {
         expect(await eventsAbout(target.id)).toHaveLength(1);
     });
 
+    it('E11. records a reactivation as a separate event, after the deactivation it follows', async () => {
+        const { account: root, client: admin } = await setupAdminAccount(harness, 'root@example.com');
+        const target = await customer('target@example.com');
+        const before = Date.now();
+
+        expect((await admin.patch(`/account/admin/${target.id}/deactivate`)).status).toBe(200);
+
+        const [deactivation] = await eventsAbout(target.id);
+
+        expect((await admin.patch(`/account/admin/${target.id}/activate`)).status).toBe(200);
+
+        const events = await eventsAbout(target.id);
+
+        expect(events).toEqual([
+            deactivation,
+            {
+                actorId: root.id,
+                affectedAccountId: target.id,
+                createdOn: expect.any(Date),
+                id: expect.any(String),
+                metadata: { activationType: 'reactivation' },
+                organizationId: null,
+                type: AuditEventType.AccountActivated
+            }
+        ]);
+        expect(events[1].createdOn.getTime()).toBeGreaterThanOrEqual(before - 1000);
+        expect((await signedIn(target.email)).isSignedIn).toBe(true);
+    });
+
+    it('E12. records nothing when the account was already active, including staff activating themselves', async () => {
+        const { client: admin } = await setupAdminAccount(harness, 'root@example.com');
+        const target = await customer('target@example.com');
+        const agent = await withRole(admin, 'agent@example.com', AccountRole.PlatformAgent);
+
+        expect((await admin.patch(`/account/admin/${target.id}/activate`)).status).toBe(200);
+        expect((await agent.client.post('/account/activate')).status).toBe(201);
+        expect(await eventsAbout(target.id)).toEqual([]);
+        expect(await eventsAbout(agent.account.id)).toEqual([]);
+    });
+
+    it('E13. records one reactivation however many times it is made, in turn or at once', async () => {
+        const { client: admin } = await setupAdminAccount(harness, 'root@example.com');
+        const again = await customer('again@example.com');
+        const racing = await customer('racing@example.com');
+        const activations = async (accountID: string) =>
+            (await eventsAbout(accountID)).filter(({ type }) => type === AuditEventType.AccountActivated);
+
+        for (const account of [again, racing]) {
+            expect((await admin.patch(`/account/admin/${account.id}/deactivate`)).status).toBe(200);
+        }
+
+        expect((await admin.patch(`/account/admin/${again.id}/activate`)).status).toBe(200);
+        expect((await admin.patch(`/account/admin/${again.id}/activate`)).status).toBe(200);
+        expect(await activations(again.id)).toHaveLength(1);
+
+        const answers = await Promise.all([
+            admin.patch(`/account/admin/${racing.id}/activate`),
+            admin.patch(`/account/admin/${racing.id}/activate`)
+        ]);
+
+        expect(answers.map(({ status }) => status)).toEqual([200, 200]);
+        expect(await activations(racing.id)).toHaveLength(1);
+    });
+
+    it('E14. records nothing for a reactivation that is refused or finds no account', async () => {
+        const { client: admin } = await setupAdminAccount(harness, 'root@example.com');
+        const target = await customer('target@example.com');
+        const other = await customer('other@example.com');
+        const agent = await withRole(admin, 'agent@example.com', AccountRole.PlatformAgent);
+
+        expect((await admin.patch(`/account/admin/${target.id}/deactivate`)).status).toBe(200);
+
+        for (const client of [await signedIn(other.email), agent.client]) {
+            expect((await client.patch(`/account/admin/${target.id}/activate`)).status).toBe(403);
+        }
+
+        expect((await admin.patch(`/account/admin/${unknownID}/activate`)).status).toBe(404);
+        expect((await eventsAbout(target.id)).map(({ type }) => type)).toEqual([AuditEventType.AccountDeactivated]);
+        expect(await eventsAbout(unknownID)).toEqual([]);
+    });
+
+    it('E15. keeps the account deactivated when the audit record cannot be written', async () => {
+        const { client: admin } = await setupAdminAccount(harness, 'root@example.com');
+        const target = await customer('target@example.com');
+        const dataSource = harness.app.get(DataSource);
+
+        expect((await admin.patch(`/account/admin/${target.id}/deactivate`)).status).toBe(200);
+
+        /** Makes PostgreSQL refuse every new audit row, with the function the table's own triggers use. */
+        await dataSource.query(
+            `CREATE TRIGGER "audit_event_refuse_insert" BEFORE INSERT ON "audit_event"
+             FOR EACH ROW EXECUTE FUNCTION "audit_event_refuse_change"()`
+        );
+
+        try {
+            expect((await admin.patch(`/account/admin/${target.id}/activate`)).status).toBe(500);
+        } finally {
+            await dataSource.query(`DROP TRIGGER "audit_event_refuse_insert" ON "audit_event"`);
+        }
+
+        const refused = await harness.client().post('/account/login', { email: target.email, password: testPassword });
+
+        expect(refused.status).toBe(403);
+        expect((await eventsAbout(target.id)).map(({ type }) => type)).toEqual([AuditEventType.AccountDeactivated]);
+
+        expect((await admin.patch(`/account/admin/${target.id}/activate`)).status).toBe(200);
+        expect((await eventsAbout(target.id)).map(({ type }) => type)).toEqual([
+            AuditEventType.AccountDeactivated,
+            AuditEventType.AccountActivated
+        ]);
+    });
+
     it('E4. lets an admin change a role, takes a demoted agent out of its teams, and refuses everyone else', async () => {
         const { client: admin } = await setupAdminAccount(harness, 'root@example.com');
         const member = await customer('member@example.com');
