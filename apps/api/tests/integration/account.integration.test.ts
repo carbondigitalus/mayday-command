@@ -1,5 +1,5 @@
 // NPM Modules
-import { DataSource } from 'typeorm';
+import { DataSource, Not } from 'typeorm';
 
 // Shared Modules
 import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
@@ -48,12 +48,16 @@ describe('accounts and roles', () => {
         return account;
     }
 
-    /** Every audit event about `accountID`, oldest first. */
+    /** Every audit event about `accountID` apart from role changes, which the setup of a signed-in agent records,
+     * oldest first. */
     function eventsAbout(accountID: string) {
         return harness.app
             .get(DataSource)
             .getRepository(AuditEvent)
-            .find({ order: { createdOn: 'ASC' }, where: { affectedAccountId: accountID } });
+            .find({
+                order: { createdOn: 'ASC' },
+                where: { affectedAccountId: accountID, type: Not(AuditEventType.AccountRoleChanged) }
+            });
     }
 
     /** A client signed in as `email` with the shared password. */

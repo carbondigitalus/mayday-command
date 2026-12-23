@@ -5,6 +5,7 @@ import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
 import AccountActivationType from 'src/utils/enums/AccountActivationType.enum';
 import AuditEventType from 'src/utils/enums/AuditEventType.enum';
 import AuditGrantSource from 'src/utils/enums/AuditGrantSource.enum';
+import RoleChangeScope from 'src/utils/enums/RoleChangeScope.enum';
 
 /** An account was activated. It belongs to no organization. */
 export interface AccountActivatedEvent {
@@ -17,6 +18,38 @@ export interface AccountActivatedEvent {
     metadata: {
         /** What kind of activation it was. */
         activationType: AccountActivationType;
+    };
+}
+
+/** An account's role in one organization changed. */
+export interface OrganizationRoleChangedEvent {
+    type: AuditEventType.AccountRoleChanged;
+    /** The account that changed the role. */
+    actorId: string;
+    /** The account whose role changed. */
+    affectedAccountId: string;
+    /** The organization the role is held in. */
+    organizationId: string;
+    metadata: {
+        newRole: AccountRole;
+        previousRole: AccountRole;
+        scope: RoleChangeScope.Organization;
+    };
+}
+
+/** An account's platform role changed. It belongs to no organization, and either role is null for an account with
+ * none. */
+export interface PlatformRoleChangedEvent {
+    type: AuditEventType.AccountRoleChanged;
+    /** The account that changed the role. */
+    actorId: string;
+    /** The account whose role changed. */
+    affectedAccountId: string;
+    organizationId?: never;
+    metadata: {
+        newRole: AccountRole | null;
+        previousRole: AccountRole | null;
+        scope: RoleChangeScope.Platform;
     };
 }
 
@@ -70,6 +103,8 @@ export interface OrganizationMembershipRemovedEvent {
 type AuditEventInput =
     | AccountActivatedEvent
     | AccountDeactivatedEvent
+    | OrganizationRoleChangedEvent
+    | PlatformRoleChangedEvent
     | OrganizationMembershipGrantedEvent
     | OrganizationMembershipRemovedEvent;
 
