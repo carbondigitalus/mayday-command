@@ -71,6 +71,17 @@ describe('invitations', () => {
             });
     }
 
+    /** The revocation events written for the organization, oldest first. */
+    function revocationsFor(organizationID: string) {
+        return harness.app
+            .get(DataSource)
+            .getRepository(AuditEvent)
+            .find({
+                order: { createdOn: 'ASC' },
+                where: { organizationId: organizationID, type: AuditEventType.OrganizationInvitationRevoked }
+            });
+    }
+
     /** The invitation-sent events written for the organization, oldest first. */
     function sendsFor(organizationID: string) {
         return harness.app
@@ -871,5 +882,173 @@ describe('invitations', () => {
         expect((await newcomer.client.post('/invitation/accept', { invitationToken: sent.token })).status).toBe(201);
         expect(await acceptancesFor(organizationID)).toHaveLength(1);
         expect(await grantsFor(organizationID, newcomer.account.id)).toHaveLength(1);
+    });
+
+    it('G30. records each revocation, by an organization admin or a platform admin, with the invitation and role', async () => {
+        const { admin, organizationID, owner, path } = await scene();
+        const first = await invite(harness, owner.client, path, 'first@example.com', AccountRole.OrganizationMember);
+        const second = await invite(harness, owner.client, path, 'second@example.com', AccountRole.OrganizationAdmin);
+        const [adminAccount] = await harness.app
+            .get(DataSource)
+            .query('SELECT "id" FROM "account" WHERE "email" = $1', ['root@example.com']);
+
+        expect((await owner.client.post(`/invitation/${first.id}/revoke`)).status).toBe(201);
+        expect((await admin.post(`/invitation/${second.id}/revoke`)).status).toBe(201);
+
+        expect(await revocationsFor(organizationID)).toEqual([
+            {
+                actorId: owner.account.id,
+                affectedAccountId: owner.account.id,
+                createdOn: expect.any(Date),
+                id: expect.any(String),
+                metadata: { invitationId: first.id, role: AccountRole.OrganizationMember },
+                organizationId: organizationID,
+                type: AuditEventType.OrganizationInvitationRevoked
+            },
+            {
+                actorId: adminAccount.id,
+                affectedAccountId: adminAccount.id,
+                createdOn: expect.any(Date),
+                id: expect.any(String),
+                metadata: { invitationId: second.id, role: AccountRole.OrganizationAdmin },
+                organizationId: organizationID,
+                type: AuditEventType.OrganizationInvitationRevoked
+            }
+        ]);
+    });
+
+    it('G31. keeps the token and the email address out of the revocation event', async () => {
+        const { organizationID, owner, path } = await scene();
+        const sent = await invite(harness, owner.client, path, 'private@example.com', AccountRole.OrganizationMember);
+
+        await owner.client.post(`/invitation/${sent.id}/revoke`);
+
+        const stored = JSON.stringify(await revocationsFor(organizationID));
+
+        expect(stored).toContain(sent.id);
+        expect(stored).not.toContain(sent.token);
+        expect(stored).not.toContain('private@example.com');
+    });
+
+    it('G32. refuses every use of a revoked invitation, and writes no acceptance or grant', async () => {
+        const { organizationID, owner, path } = await scene();
+        const invitee = await signedInCustomer(harness, 'invitee@example.com');
+        const sent = await invite(harness, owner.client, path, invitee.account.email, AccountRole.OrganizationMember);
+
+        expect((await owner.client.post(`/invitation/${sent.id}/revoke`)).status).toBe(201);
+
+        const refusals = [
+            await invitee.client.post('/invitation/accept', { invitationToken: sent.token }),
+            await invitee.client.post(`/invitation/${sent.id}/accept`),
+            await invitee.client.post(`/invitation/${sent.id}/decline`),
+            await harness.client().post('/invitation/decline', { invitationToken: sent.token }),
+            await harness.client().post('/invitation/preview', { invitationToken: sent.token })
+        ];
+
+        expect(refusals.map(({ status }) => status)).toEqual([403, 403, 403, 403, 403]);
+        expect((await invitations().findOneByOrFail({ id: sent.id })).status).toBe(InvitationStatus.Revoked);
+        expect((await whoAmI(invitee.client)).membershipList).toEqual([]);
+        expect(await acceptancesFor(organizationID)).toEqual([]);
+        expect(await grantsFor(organizationID, invitee.account.id)).toEqual([]);
+    });
+
+    it('G33. records no revocation for one that is refused, repeated, or of a platform invitation', async () => {
+        const { admin, organizationID, owner, path } = await scene();
+        const member = await signedInCustomer(harness, 'member@example.com');
+        const accepter = await signedInCustomer(harness, 'accepter@example.com');
+        const pending = await invite(
+            harness,
+            owner.client,
+            path,
+            'pending@example.com',
+            AccountRole.OrganizationMember
+        );
+        const taken = await invite(harness, owner.client, path, accepter.account.email, AccountRole.OrganizationMember);
+
+        await addMember(harness, member.account.id, organizationID, AccountRole.OrganizationMember);
+        await accepter.client.post('/invitation/accept', { invitationToken: taken.token });
+
+        expect((await member.client.post(`/invitation/${pending.id}/revoke`)).status).toBe(403);
+        expect((await harness.client().post(`/invitation/${pending.id}/revoke`)).status).toBe(401);
+        expect((await owner.client.post(`/invitation/${taken.id}/revoke`)).status).toBe(403);
+        expect((await owner.client.post(`/invitation/${unknownID}/revoke`)).status).toBe(404);
+        expect(await revocationsFor(organizationID)).toEqual([]);
+
+        expect((await owner.client.post(`/invitation/${pending.id}/revoke`)).status).toBe(201);
+        expect((await owner.client.post(`/invitation/${pending.id}/revoke`)).status).toBe(403);
+        expect(await revocationsFor(organizationID)).toHaveLength(1);
+
+        const platform = await invite(harness, admin, '/invitation', 'agent@example.com', AccountRole.PlatformAgent);
+
+        expect((await admin.post(`/invitation/${platform.id}/revoke`)).status).toBe(201);
+        expect(await revocationsFor(organizationID)).toHaveLength(1);
+        const late = await invite(harness, admin, path, 'late@example.com', AccountRole.OrganizationMember);
+
+        expect((await owner.client.delete(`/organization/${organizationID}`)).status).toBe(200);
+        expect((await owner.client.post(`/invitation/${late.id}/revoke`)).status).toBe(403);
+        expect(await revocationsFor(organizationID)).toHaveLength(1);
+    });
+
+    it('G34. records the invitation a resend replaces as revoked, beside the send that replaced it', async () => {
+        const { organizationID, owner, path } = await scene();
+        const first = await invite(harness, owner.client, path, 'again@example.com', AccountRole.OrganizationMember);
+        const second = await invite(harness, owner.client, path, 'again@example.com', AccountRole.OrganizationAdmin);
+
+        expect((await revocationsFor(organizationID)).map(({ actorId, metadata }) => [actorId, metadata])).toEqual([
+            [owner.account.id, { invitationId: first.id, role: AccountRole.OrganizationMember }]
+        ]);
+        expect((await sendsFor(organizationID)).map(({ metadata }) => metadata.invitationId)).toEqual([
+            first.id,
+            second.id
+        ]);
+        expect((await invitations().findOneByOrFail({ id: first.id })).status).toBe(InvitationStatus.Revoked);
+    });
+
+    it('G35. gives one winner, and one event, when an accept and a revoke arrive at once', async () => {
+        const { organizationID, owner, path } = await scene();
+        const invitee = await signedInCustomer(harness, 'invitee@example.com');
+        const sent = await invite(harness, owner.client, path, invitee.account.email, AccountRole.OrganizationMember);
+
+        const answers = await Promise.all([
+            invitee.client.post(`/invitation/${sent.id}/accept`),
+            owner.client.post(`/invitation/${sent.id}/revoke`)
+        ]);
+
+        expect(answers.map(({ status }) => status).sort()).toEqual([201, 403]);
+
+        const accepted = await acceptancesFor(organizationID);
+        const revoked = await revocationsFor(organizationID);
+
+        expect(accepted.length + revoked.length).toBe(1);
+        expect((await whoAmI(invitee.client)).membershipList).toHaveLength(accepted.length);
+        expect((await invitations().findOneByOrFail({ id: sent.id })).status).toBe(
+            accepted.length ? InvitationStatus.Accepted : InvitationStatus.Revoked
+        );
+    });
+
+    it('G36. keeps the invitation pending, and acceptable, when the audit record cannot be written', async () => {
+        const { organizationID, owner, path } = await scene();
+        const invitee = await signedInCustomer(harness, 'invitee@example.com');
+        const sent = await invite(harness, owner.client, path, invitee.account.email, AccountRole.OrganizationMember);
+        const dataSource = harness.app.get(DataSource);
+
+        /** Makes PostgreSQL refuse every new audit row, with the function the table's own triggers use. */
+        await dataSource.query(
+            `CREATE TRIGGER "audit_event_refuse_insert" BEFORE INSERT ON "audit_event"
+             FOR EACH ROW EXECUTE FUNCTION "audit_event_refuse_change"()`
+        );
+
+        try {
+            expect((await owner.client.post(`/invitation/${sent.id}/revoke`)).status).toBe(500);
+        } finally {
+            await dataSource.query(`DROP TRIGGER "audit_event_refuse_insert" ON "audit_event"`);
+        }
+
+        expect((await invitations().findOneByOrFail({ id: sent.id })).status).toBe(InvitationStatus.Pending);
+        expect(await revocationsFor(organizationID)).toEqual([]);
+
+        expect((await owner.client.post(`/invitation/${sent.id}/revoke`)).status).toBe(201);
+        expect(await revocationsFor(organizationID)).toHaveLength(1);
+        expect((await invitee.client.post(`/invitation/${sent.id}/accept`)).status).toBe(403);
     });
 });
