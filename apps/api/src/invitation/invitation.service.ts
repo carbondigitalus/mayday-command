@@ -7,7 +7,7 @@ import {
     NotFoundException
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { FindOptionsSelect, In, IsNull, MoreThan, Not, Repository } from 'typeorm';
+import { EntityManager, FindOptionsSelect, In, IsNull, MoreThan, Not, Repository } from 'typeorm';
 
 // Shared Modules
 import { platformRoles } from '@mayday-command/utils/constants/roles.constants';
@@ -17,6 +17,7 @@ import InvitationStatus from '@mayday-command/utils/enums/InvitationStatus.enum'
 // Custom Modules
 import InvitationCreateDTO from './dto/create.dto';
 import AccountService from 'src/account/account.service';
+import AuditService from 'src/audit/audit.service';
 import AuthService from 'src/auth/auth.service';
 import Account from 'src/database/account.entity';
 import Invitation from 'src/database/invitation.entity';
@@ -25,6 +26,7 @@ import Organization from 'src/database/organization.entity';
 import EmailService from 'src/email/email.service';
 import LoggerService from 'src/logger/logger.service';
 import deactivatedOrganizationMessage from 'src/utils/constants/deactivated-organization';
+import AuditEventType from 'src/utils/enums/AuditEventType.enum';
 import AuditGrantSource from 'src/utils/enums/AuditGrantSource.enum';
 import EmailJob from 'src/utils/enums/EmailJob.enum';
 
@@ -61,6 +63,7 @@ export default class InvitationService {
         @InjectRepository(Membership)
         private membershipRepository: Repository<Membership>,
         private accountService: AccountService,
+        private auditService: AuditService,
         private authService: AuthService,
         private emailService: EmailService,
         private logger: LoggerService
@@ -182,10 +185,11 @@ export default class InvitationService {
     }
 
     /** Creates the Invitation row (the source of truth), signs a token referencing it, and queues the invite email.
-     * Refuses an invitation that couldn't do anything: one to an existing member of the organization, or a platform
-     * invitation to an account that already has a role. Any still-pending invitation for the same email and
-     * organization is revoked first, so sending again works as "resend". The token goes only into the email, never
-     * into this response; to send the link again, create the invitation again.
+     * An organization invitation is also recorded in the audit history, in the same transaction as the row, before
+     * the email is queued. Refuses an invitation that couldn't do anything: one to an existing member of the
+     * organization, or a platform invitation to an account that already has a role. Any still-pending invitation for
+     * the same email and organization is revoked first, so sending again works as "resend". The token goes only into
+     * the email, never into this response; to send the link again, create the invitation again.
      * @throws ConflictException when the invitee is already a member, or already has a role for a platform
      * invitation. */
     async create(invitedByAccountID: string, data: InvitationCreateDTO, organizationID?: string) {
@@ -240,20 +244,35 @@ export default class InvitationService {
         const invitedEmail = data.invitedEmail.toLowerCase();
 
         await this.assertInviteNeeded(invitedEmail, logContext, organizationID);
-        await this.revokeStalePending(invitedEmail, organizationID);
 
         const expiresAt = new Date(Date.now() + invitationLifetimeMS);
 
-        const invitation = this.invitationRepository.create({
-            invitedEmail,
-            invitedBy,
-            role: data.role,
-            organization,
-            status: InvitationStatus.Pending,
-            expiresAt
-        });
+        const savedInvitation = await this.invitationRepository.manager.transaction(async (manager) => {
+            await this.revokeStalePending(manager, invitedEmail, organizationID);
 
-        const savedInvitation = await this.invitationRepository.save(invitation);
+            const saved = await manager.save(
+                this.invitationRepository.create({
+                    invitedEmail,
+                    invitedBy,
+                    role: data.role,
+                    organization,
+                    status: InvitationStatus.Pending,
+                    expiresAt
+                })
+            );
+
+            if (organization) {
+                await this.auditService.record(manager, {
+                    actorId: invitedBy.id,
+                    affectedAccountId: invitedBy.id,
+                    metadata: { invitationId: saved.id, role: data.role },
+                    organizationId: organization.id,
+                    type: AuditEventType.OrganizationInvitationSent
+                });
+            }
+
+            return saved;
+        });
 
         const { invitationToken } = await this.authService.generateTokenInvitation(savedInvitation.id, expiresAt);
 
@@ -448,8 +467,8 @@ export default class InvitationService {
 
     /** Revokes every still-pending invitation for `invitedEmail` to the same organization (or, with none, the same
      * platform scope), so a new invitation replaces it rather than sitting beside it. */
-    private async revokeStalePending(invitedEmail: string, organizationID?: string) {
-        const staleList = await this.invitationRepository.find({
+    private async revokeStalePending(manager: EntityManager, invitedEmail: string, organizationID?: string) {
+        const staleList = await manager.find(Invitation, {
             where: {
                 invitedEmail,
                 organization: organizationID ? { id: organizationID } : IsNull(),
@@ -459,7 +478,8 @@ export default class InvitationService {
         });
 
         if (staleList.length > 0) {
-            await this.invitationRepository.update(
+            await manager.update(
+                Invitation,
                 { id: In(staleList.map((invitation) => invitation.id)) },
                 { status: InvitationStatus.Revoked }
             );

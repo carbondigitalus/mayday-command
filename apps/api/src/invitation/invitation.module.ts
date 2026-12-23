@@ -6,6 +6,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import InvitationController from './invitation.controller';
 import InvitationService from './invitation.service';
 import AccountModule from 'src/account/account.module';
+import AuditModule from 'src/audit/audit.module';
 import AuthModule from 'src/auth/auth.module';
 import Account from 'src/database/account.entity';
 import Invitation from 'src/database/invitation.entity';
@@ -20,6 +21,7 @@ import EmailModule from 'src/email/email.module';
     exports: [TypeOrmModule],
     imports: [
         AccountModule,
+        AuditModule,
         AuthModule,
         EmailModule,
         TypeOrmModule.forFeature([Account, Invitation, Membership, Organization])
