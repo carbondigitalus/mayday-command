@@ -3,7 +3,7 @@ import { ConflictException, ForbiddenException, InternalServerErrorException, No
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Test, TestingModule } from '@nestjs/testing';
 import * as argon from 'argon2';
-import { IsNull, In, Not, QueryFailedError } from 'typeorm';
+import { EntityManager, IsNull, In, Not, QueryFailedError } from 'typeorm';
 
 // Shared Modules
 import { platformRoles } from '@mayday-command/utils/constants/roles.constants';
@@ -1068,6 +1068,25 @@ describe('AccountService', () => {
                 service.addToOrganization('acc-2', AccountRole.OrganizationMember, 'org-1', grant)
             ).rejects.toBe(failure);
             expect(auditService.record).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('addToOrganization inside a caller’s transaction', () => {
+        const grant = { actorID: 'acc-2', invitationID: 'invite-1', source: AuditGrantSource.Invitation };
+
+        it('uses the given manager for the insert and the event, and opens no transaction of its own', async () => {
+            const callersManager = Object.assign(new EntityManager(undefined), {
+                createQueryBuilder: jest.fn(() => membershipInsert)
+            });
+
+            await service.addToOrganization('acc-2', AccountRole.OrganizationMember, 'org-1', grant, callersManager);
+
+            expect(callersManager.createQueryBuilder).toHaveBeenCalled();
+            expect(auditService.record).toHaveBeenCalledWith(
+                callersManager,
+                expect.objectContaining({ organizationId: 'org-1' })
+            );
+            expect(membershipRepository.manager.transaction).not.toHaveBeenCalled();
         });
     });
 

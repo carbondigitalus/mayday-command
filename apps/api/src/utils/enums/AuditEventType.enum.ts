@@ -7,6 +7,8 @@ enum AuditEventType {
     AccountRoleChanged = 'account.role.changed',
     /** An account was deactivated, so it can no longer sign in. */
     AccountDeactivated = 'account.deactivated',
+    /** An invitation to an organization was accepted. */
+    OrganizationInvitationAccepted = 'organization.invitation.accepted',
     /** An invitation to an organization was sent. */
     OrganizationInvitationSent = 'organization.invitation.sent',
     /** An account was given access to an organization. */

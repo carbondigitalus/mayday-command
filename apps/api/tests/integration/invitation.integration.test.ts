@@ -60,6 +60,17 @@ describe('invitations', () => {
         });
     }
 
+    /** The acceptance events written for the organization, oldest first. */
+    function acceptancesFor(organizationID: string) {
+        return harness.app
+            .get(DataSource)
+            .getRepository(AuditEvent)
+            .find({
+                order: { createdOn: 'ASC' },
+                where: { organizationId: organizationID, type: AuditEventType.OrganizationInvitationAccepted }
+            });
+    }
+
     /** The invitation-sent events written for the organization, oldest first. */
     function sendsFor(organizationID: string) {
         return harness.app
@@ -704,5 +715,161 @@ describe('invitations', () => {
         expect(await sendsFor(organizationID)).toHaveLength(2);
         expect((await invitations().findOneByOrFail({ id: earlier.id })).status).toBe(InvitationStatus.Revoked);
         expect((await invitations().findOneByOrFail({ id: resent.id })).status).toBe(InvitationStatus.Pending);
+    });
+
+    it('G24. records an acceptance, by token or by ID, beside the grant it causes, sharing the invitation ID', async () => {
+        const { admin, organizationID, owner, path } = await scene();
+        const newcomer = await signedInCustomer(harness, 'newcomer@example.com');
+        const existing = await signedInCustomer(harness, 'existing@example.com');
+        const elsewhere = await createOrganization(admin, 'Elsewhere');
+
+        await addMember(harness, existing.account.id, elsewhere, AccountRole.OrganizationMember);
+
+        const byToken = await invite(
+            harness,
+            owner.client,
+            path,
+            newcomer.account.email,
+            AccountRole.OrganizationMember
+        );
+        const byID = await invite(harness, owner.client, path, existing.account.email, AccountRole.OrganizationAdmin);
+
+        expect((await newcomer.client.post('/invitation/accept', { invitationToken: byToken.token })).status).toBe(201);
+        expect((await existing.client.post(`/invitation/${byID.id}/accept`)).status).toBe(201);
+
+        expect(await acceptancesFor(organizationID)).toEqual([
+            {
+                actorId: newcomer.account.id,
+                affectedAccountId: newcomer.account.id,
+                createdOn: expect.any(Date),
+                id: expect.any(String),
+                metadata: { invitationId: byToken.id, role: AccountRole.OrganizationMember },
+                organizationId: organizationID,
+                type: AuditEventType.OrganizationInvitationAccepted
+            },
+            {
+                actorId: existing.account.id,
+                affectedAccountId: existing.account.id,
+                createdOn: expect.any(Date),
+                id: expect.any(String),
+                metadata: { invitationId: byID.id, role: AccountRole.OrganizationAdmin },
+                organizationId: organizationID,
+                type: AuditEventType.OrganizationInvitationAccepted
+            }
+        ]);
+
+        for (const [accepter, sent] of [
+            [newcomer, byToken],
+            [existing, byID]
+        ] as const) {
+            const [grant] = await grantsFor(organizationID, accepter.account.id);
+
+            expect(grant.metadata).toMatchObject({ invitationId: sent.id });
+            expect((await invitations().findOneByOrFail({ id: sent.id })).status).toBe(InvitationStatus.Accepted);
+        }
+
+        expect(rolesIn(await whoAmI(newcomer.client))).toEqual({ [organizationID]: AccountRole.OrganizationMember });
+    });
+
+    it('G25. keeps the token and the email address out of the acceptance event', async () => {
+        const { organizationID, owner, path } = await scene();
+        const newcomer = await signedInCustomer(harness, 'newcomer@example.com');
+        const sent = await invite(harness, owner.client, path, newcomer.account.email, AccountRole.OrganizationMember);
+
+        await newcomer.client.post('/invitation/accept', { invitationToken: sent.token });
+
+        const stored = JSON.stringify(await acceptancesFor(organizationID));
+
+        expect(stored).toContain(sent.id);
+        expect(stored).not.toContain(sent.token);
+        expect(stored).not.toContain(newcomer.account.email);
+    });
+
+    it('G26. records only the acceptance when the account already belongs to the organization', async () => {
+        const { organizationID, owner, path } = await scene();
+        const member = await signedInCustomer(harness, 'member@example.com');
+        const sent = await invite(harness, owner.client, path, member.account.email, AccountRole.OrganizationAdmin);
+
+        await addMember(harness, member.account.id, organizationID, AccountRole.OrganizationMember);
+
+        expect((await member.client.post('/invitation/accept', { invitationToken: sent.token })).status).toBe(201);
+        expect(await acceptancesFor(organizationID)).toHaveLength(1);
+        expect(await grantsFor(organizationID, member.account.id)).toEqual([]);
+        expect(rolesIn(await whoAmI(member.client))).toEqual({ [organizationID]: AccountRole.OrganizationMember });
+    });
+
+    it('G27. records one acceptance however many times it is made, in turn or at once', async () => {
+        const { organizationID, owner, path } = await scene();
+        const again = await signedInCustomer(harness, 'again@example.com');
+        const racing = await signedInCustomer(harness, 'racing@example.com');
+        const first = await invite(harness, owner.client, path, again.account.email, AccountRole.OrganizationMember);
+        const second = await invite(harness, owner.client, path, racing.account.email, AccountRole.OrganizationMember);
+
+        expect((await again.client.post('/invitation/accept', { invitationToken: first.token })).status).toBe(201);
+        expect((await again.client.post('/invitation/accept', { invitationToken: first.token })).status).toBe(403);
+
+        const answers = await Promise.all([
+            racing.client.post(`/invitation/${second.id}/accept`),
+            racing.client.post(`/invitation/${second.id}/accept`)
+        ]);
+
+        expect(answers.map(({ status }) => status).sort()).toEqual([201, 403]);
+
+        const accepted = (await acceptancesFor(organizationID)).map(({ metadata }) => metadata.invitationId);
+
+        expect(accepted.sort()).toEqual([first.id, second.id].sort());
+        expect(await grantsFor(organizationID, racing.account.id)).toHaveLength(1);
+    });
+
+    it('G28. records no acceptance for a refused acceptance, or a platform invitation', async () => {
+        const { admin, organizationID, owner, path } = await scene();
+        const invited = await signedInCustomer(harness, 'invited@example.com');
+        const stranger = await signedInCustomer(harness, 'stranger@example.com');
+        const sent = await invite(harness, owner.client, path, invited.account.email, AccountRole.OrganizationMember);
+
+        expect((await stranger.client.post(`/invitation/${sent.id}/accept`)).status).toBe(403);
+        expect((await harness.client().post(`/invitation/${sent.id}/accept`)).status).toBe(401);
+
+        const agent = await signedInCustomer(harness, 'agent@example.com');
+        const platform = await invite(harness, admin, '/invitation', agent.account.email, AccountRole.PlatformAgent);
+
+        expect((await agent.client.post('/invitation/accept', { invitationToken: platform.token })).status).toBe(201);
+        expect(await acceptancesFor(organizationID)).toEqual([]);
+        expect(
+            await harness.app
+                .get(DataSource)
+                .getRepository(AuditEvent)
+                .countBy({ actorId: agent.account.id, type: AuditEventType.OrganizationInvitationAccepted })
+        ).toBe(0);
+    });
+
+    it('G29. accepts nothing, and leaves the invitation pending, when the audit record cannot be written', async () => {
+        const { organizationID, owner, path } = await scene();
+        const newcomer = await signedInCustomer(harness, 'newcomer@example.com');
+        const sent = await invite(harness, owner.client, path, newcomer.account.email, AccountRole.OrganizationMember);
+        const dataSource = harness.app.get(DataSource);
+
+        /** Makes PostgreSQL refuse every new audit row, with the function the table's own triggers use. */
+        await dataSource.query(
+            `CREATE TRIGGER "audit_event_refuse_insert" BEFORE INSERT ON "audit_event"
+             FOR EACH ROW EXECUTE FUNCTION "audit_event_refuse_change"()`
+        );
+
+        try {
+            expect((await newcomer.client.post('/invitation/accept', { invitationToken: sent.token })).status).toBe(
+                500
+            );
+        } finally {
+            await dataSource.query(`DROP TRIGGER "audit_event_refuse_insert" ON "audit_event"`);
+        }
+
+        expect((await whoAmI(newcomer.client)).membershipList).toEqual([]);
+        expect((await invitations().findOneByOrFail({ id: sent.id })).status).toBe(InvitationStatus.Pending);
+        expect(await acceptancesFor(organizationID)).toEqual([]);
+        expect(await grantsFor(organizationID, newcomer.account.id)).toEqual([]);
+
+        expect((await newcomer.client.post('/invitation/accept', { invitationToken: sent.token })).status).toBe(201);
+        expect(await acceptancesFor(organizationID)).toHaveLength(1);
+        expect(await grantsFor(organizationID, newcomer.account.id)).toHaveLength(1);
     });
 });
