@@ -83,6 +83,23 @@ export interface OrganizationMembershipGrantedEvent {
     };
 }
 
+/** An invitation to an organization was accepted. The accepting account is both the actor and the affected account. */
+export interface OrganizationInvitationAcceptedEvent {
+    type: AuditEventType.OrganizationInvitationAccepted;
+    /** The account that accepted the invitation. */
+    actorId: string;
+    /** The account that accepted the invitation, again, since it is the one the invitation changed. */
+    affectedAccountId: string;
+    /** The organization the invitation was to. */
+    organizationId: string;
+    metadata: {
+        /** The invitation that was accepted. A grant event written with it carries the same ID. */
+        invitationId: string;
+        /** The role it offered. */
+        role: AccountRole;
+    };
+}
+
 /** An invitation to an organization was sent. The invited email address often has no account, so the sender is both
  * the actor and the affected account. */
 export interface OrganizationInvitationSentEvent {
@@ -121,6 +138,7 @@ export interface OrganizationMembershipRemovedEvent {
 type AuditEventInput =
     | AccountActivatedEvent
     | AccountDeactivatedEvent
+    | OrganizationInvitationAcceptedEvent
     | OrganizationInvitationSentEvent
     | OrganizationRoleChangedEvent
     | PlatformRoleChangedEvent

@@ -161,8 +161,9 @@ export default class InvitationService {
     }
 
     /** The shared second half of `accept` and `acceptInviteByID`: checks the account is the invitee, applies the
-     * invitation's role through `AccountService`, as a membership (recorded in the audit history) or as a platform
-     * role, and marks it `Accepted`. */
+     * invitation's role through `AccountService`, as a membership or as a platform role, and marks it `Accepted`. An
+     * organization invitation's membership, grant event, new status and acceptance event are committed together, with
+     * the invitation locked so two accepts can't both succeed. */
     private async completeAcceptance(invitation: Invitation, accountID: string, logContext: string) {
         await this.assertInvitee(invitation, accountID, logContext);
 
@@ -171,17 +172,45 @@ export default class InvitationService {
             throw new ForbiddenException(deactivatedOrganizationMessage);
         }
 
-        if (invitation.organization) {
-            await this.accountService.addToOrganization(accountID, invitation.role, invitation.organization.id, {
-                actorID: accountID,
-                invitationID: invitation.id,
-                source: AuditGrantSource.Invitation
-            });
-        } else {
+        const { organization } = invitation;
+
+        if (!organization) {
             await this.accountService.assignRole(accountID, invitation.role, accountID);
+
+            return this.setStatus(invitation, InvitationStatus.Accepted, logContext);
         }
 
-        return this.setStatus(invitation, InvitationStatus.Accepted, logContext);
+        await this.invitationRepository.manager.transaction(async (manager) => {
+            const locked = await manager.findOne(Invitation, {
+                lock: { mode: 'pessimistic_write' },
+                where: { id: invitation.id }
+            });
+
+            if (locked?.status !== InvitationStatus.Pending) {
+                this.logger.warn(`Invitation ${invitation.id} not accepted: it is no longer pending`, logContext);
+                throw new ForbiddenException('This invitation is no longer valid.');
+            }
+
+            await this.accountService.addToOrganization(
+                accountID,
+                invitation.role,
+                organization.id,
+                { actorID: accountID, invitationID: invitation.id, source: AuditGrantSource.Invitation },
+                manager
+            );
+            await manager.update(Invitation, invitation.id, { status: InvitationStatus.Accepted });
+            await this.auditService.record(manager, {
+                actorId: accountID,
+                affectedAccountId: accountID,
+                metadata: { invitationId: invitation.id, role: invitation.role },
+                organizationId: organization.id,
+                type: AuditEventType.OrganizationInvitationAccepted
+            });
+        });
+
+        this.logger.debug(`Invitation ${invitation.id} marked ${InvitationStatus.Accepted}`, logContext);
+
+        return { status: InvitationStatus.Accepted };
     }
 
     /** Creates the Invitation row (the source of truth), signs a token referencing it, and queues the invite email.

@@ -758,14 +758,20 @@ export default class AccountService {
     }
 
     /** Joins the account to the organization with `role`, and records the grant in the audit history in the same
-     * transaction, so there is no membership without its record. An account that already belongs is left as it is,
+     * transaction, so there is no membership without its record. With a `manager` it joins that transaction instead of
+     * opening its own, so a caller can commit the grant together with its own changes. An account that already belongs is left as it is,
      * role included, and nothing is recorded, so a retry never makes a second event. Used by invitation acceptance and
      * organization creation. */
-    async addToOrganization(accountID: string, role: AccountRole, organizationID: string, grant: AccountGrant) {
+    async addToOrganization(
+        accountID: string,
+        role: AccountRole,
+        organizationID: string,
+        grant: AccountGrant,
+        manager?: EntityManager
+    ) {
         const logContext = 'AccountService-addToOrganization';
-
-        await this.membershipRepository.manager.transaction(async (manager) => {
-            const { raw: inserted } = await manager
+        const join = async (transaction: EntityManager) => {
+            const { raw: inserted } = await transaction
                 .createQueryBuilder()
                 .insert()
                 .into(Membership)
@@ -778,14 +784,16 @@ export default class AccountService {
                 return;
             }
 
-            await this.auditService.record(manager, {
+            await this.auditService.record(transaction, {
                 actorId: grant.actorID,
                 affectedAccountId: accountID,
                 metadata: { invitationId: grant.invitationID, role, source: grant.source },
                 organizationId: organizationID,
                 type: AuditEventType.OrganizationMembershipGranted
             });
-        });
+        };
+
+        await (manager ? join(manager) : this.membershipRepository.manager.transaction(join));
 
         this.logger.debug(`Membership applied to account ${accountID}`, logContext);
     }

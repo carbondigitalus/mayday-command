@@ -43,7 +43,7 @@ describe('InvitationService', () => {
         generateTokenInvitation: jest.Mock;
         decodeTokenInvitation: jest.Mock;
     };
-    let manager: { find: jest.Mock; save: jest.Mock; update: jest.Mock };
+    let manager: { find: jest.Mock; findOne: jest.Mock; save: jest.Mock; update: jest.Mock };
     let auditService: { record: jest.Mock };
     let emailService: { queue: jest.Mock };
     let logger: { debug: jest.Mock; warn: jest.Mock };
@@ -71,7 +71,12 @@ describe('InvitationService', () => {
             decodeTokenInvitation: jest.fn()
         };
         auditService = { record: jest.fn() };
-        manager = { find: jest.fn(), save: jest.fn(), update: jest.fn() };
+        manager = {
+            find: jest.fn(),
+            findOne: jest.fn().mockResolvedValue({ id: 'invite-1', status: InvitationStatus.Pending }),
+            save: jest.fn(),
+            update: jest.fn()
+        };
         emailService = { queue: jest.fn() };
         logger = { debug: jest.fn(), warn: jest.fn() };
 
@@ -459,13 +464,29 @@ describe('InvitationService', () => {
                 'acc-1',
                 AccountRole.OrganizationMember,
                 'org-1',
-                { actorID: 'acc-1', invitationID: 'invite-1', source: AuditGrantSource.Invitation }
+                { actorID: 'acc-1', invitationID: 'invite-1', source: AuditGrantSource.Invitation },
+                manager
             );
-            expect(accountService.assignRole).not.toHaveBeenCalled();
-            expect(invitationRepository.preload).toHaveBeenCalledWith({
-                id: 'invite-1',
-                status: InvitationStatus.Accepted
+            expect(manager.findOne).toHaveBeenCalledWith(Invitation, {
+                lock: { mode: 'pessimistic_write' },
+                where: { id: 'invite-1' }
             });
+            expect(manager.update).toHaveBeenCalledWith(Invitation, 'invite-1', { status: InvitationStatus.Accepted });
+            expect(auditService.record).toHaveBeenCalledWith(manager, {
+                actorId: 'acc-1',
+                affectedAccountId: 'acc-1',
+                metadata: { invitationId: 'invite-1', role: AccountRole.OrganizationMember },
+                organizationId: 'org-1',
+                type: AuditEventType.OrganizationInvitationAccepted
+            });
+            expect(accountService.addToOrganization.mock.invocationCallOrder[0]).toBeLessThan(
+                manager.update.mock.invocationCallOrder[0]
+            );
+            expect(manager.update.mock.invocationCallOrder[0]).toBeLessThan(
+                auditService.record.mock.invocationCallOrder[0]
+            );
+            expect(invitationRepository.preload).not.toHaveBeenCalled();
+            expect(accountService.assignRole).not.toHaveBeenCalled();
             expect(result).toEqual({ status: InvitationStatus.Accepted });
         });
 
@@ -778,6 +799,87 @@ describe('InvitationService', () => {
         });
     });
 
+    describe('accepting an organization invitation, in the audit history', () => {
+        const pending = {
+            id: 'invite-1',
+            invitedEmail: 'a@b.com',
+            organization: { id: 'org-1', isActive: true },
+            role: AccountRole.OrganizationAdmin,
+            status: InvitationStatus.Pending
+        };
+
+        beforeEach(() => {
+            invitationRepository.findOne.mockResolvedValue(pending);
+            accountRepository.findOne.mockResolvedValue({ id: 'acc-1', email: 'a@b.com' });
+        });
+
+        it('keeps the token and the email address out of the event', async () => {
+            await service.acceptInviteByID('invite-1', 'acc-1');
+
+            const recorded = JSON.stringify(auditService.record.mock.calls[0][1]);
+
+            expect(recorded).not.toContain('a@b.com');
+        });
+
+        it('refuses an invitation that stopped being pending while it was being accepted, writing nothing', async () => {
+            manager.findOne.mockResolvedValue({ id: 'invite-1', status: InvitationStatus.Accepted });
+
+            await expect(service.acceptInviteByID('invite-1', 'acc-1')).rejects.toThrow(
+                new ForbiddenException('This invitation is no longer valid.')
+            );
+            expect(accountService.addToOrganization).not.toHaveBeenCalled();
+            expect(manager.update).not.toHaveBeenCalled();
+            expect(auditService.record).not.toHaveBeenCalled();
+        });
+
+        it('records nothing for a platform invitation', async () => {
+            invitationRepository.findOne.mockResolvedValue({
+                ...pending,
+                organization: null,
+                role: AccountRole.PlatformAgent
+            });
+            invitationRepository.preload.mockResolvedValue({ id: 'invite-1' });
+
+            await service.acceptInviteByID('invite-1', 'acc-1');
+
+            expect(accountService.assignRole).toHaveBeenCalledWith('acc-1', AccountRole.PlatformAgent, 'acc-1');
+            expect(auditService.record).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            ['a different email', () => accountRepository.findOne.mockResolvedValue({ id: 'acc-1', email: 'x@b.com' })],
+            ['an unknown account', () => accountRepository.findOne.mockResolvedValue(null)],
+            [
+                'a deactivated organization',
+                () =>
+                    invitationRepository.findOne.mockResolvedValue({
+                        ...pending,
+                        organization: { id: 'org-1', isActive: false }
+                    })
+            ],
+            [
+                'an expired invitation',
+                () => invitationRepository.findOne.mockResolvedValue({ ...pending, expiresAt: new Date(0) })
+            ],
+            ['an unknown invitation', () => invitationRepository.findOne.mockResolvedValue(null)]
+        ])('writes and records nothing for %s', async (_name, arrange) => {
+            arrange();
+
+            await expect(service.acceptInviteByID('invite-1', 'acc-1')).rejects.toThrow();
+            expect(accountService.addToOrganization).not.toHaveBeenCalled();
+            expect(manager.update).not.toHaveBeenCalled();
+            expect(auditService.record).not.toHaveBeenCalled();
+        });
+
+        it('rejects the acceptance when the audit write fails', async () => {
+            const failure = new Error('audit failed');
+
+            auditService.record.mockRejectedValue(failure);
+
+            await expect(service.acceptInviteByID('invite-1', 'acc-1')).rejects.toBe(failure);
+        });
+    });
+
     describe('acceptInviteByID', () => {
         it('throws NotFoundException when the invitation does not exist', async () => {
             invitationRepository.findOne.mockResolvedValue(null);
@@ -847,8 +949,28 @@ describe('InvitationService', () => {
                 'acc-1',
                 AccountRole.OrganizationMember,
                 'org-1',
-                { actorID: 'acc-1', invitationID: 'invite-1', source: AuditGrantSource.Invitation }
+                { actorID: 'acc-1', invitationID: 'invite-1', source: AuditGrantSource.Invitation },
+                manager
             );
+            expect(manager.findOne).toHaveBeenCalledWith(Invitation, {
+                lock: { mode: 'pessimistic_write' },
+                where: { id: 'invite-1' }
+            });
+            expect(manager.update).toHaveBeenCalledWith(Invitation, 'invite-1', { status: InvitationStatus.Accepted });
+            expect(auditService.record).toHaveBeenCalledWith(manager, {
+                actorId: 'acc-1',
+                affectedAccountId: 'acc-1',
+                metadata: { invitationId: 'invite-1', role: AccountRole.OrganizationMember },
+                organizationId: 'org-1',
+                type: AuditEventType.OrganizationInvitationAccepted
+            });
+            expect(accountService.addToOrganization.mock.invocationCallOrder[0]).toBeLessThan(
+                manager.update.mock.invocationCallOrder[0]
+            );
+            expect(manager.update.mock.invocationCallOrder[0]).toBeLessThan(
+                auditService.record.mock.invocationCallOrder[0]
+            );
+            expect(invitationRepository.preload).not.toHaveBeenCalled();
             expect(accountService.assignRole).not.toHaveBeenCalled();
             expect(result).toEqual({ status: InvitationStatus.Accepted });
         });
