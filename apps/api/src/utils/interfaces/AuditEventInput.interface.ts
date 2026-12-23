@@ -83,6 +83,24 @@ export interface OrganizationMembershipGrantedEvent {
     };
 }
 
+/** An invitation to an organization was sent. The invited email address often has no account, so the sender is both
+ * the actor and the affected account. */
+export interface OrganizationInvitationSentEvent {
+    type: AuditEventType.OrganizationInvitationSent;
+    /** The account that sent the invitation. */
+    actorId: string;
+    /** The account that sent the invitation, again, since the invitee may have none. */
+    affectedAccountId: string;
+    /** The organization the invitation is to. */
+    organizationId: string;
+    metadata: {
+        /** The invitation that was sent. */
+        invitationId: string;
+        /** The role it offers. */
+        role: AccountRole;
+    };
+}
+
 /** An account was removed from an organization. */
 export interface OrganizationMembershipRemovedEvent {
     type: AuditEventType.OrganizationMembershipRemoved;
@@ -103,6 +121,7 @@ export interface OrganizationMembershipRemovedEvent {
 type AuditEventInput =
     | AccountActivatedEvent
     | AccountDeactivatedEvent
+    | OrganizationInvitationSentEvent
     | OrganizationRoleChangedEvent
     | PlatformRoleChangedEvent
     | OrganizationMembershipGrantedEvent

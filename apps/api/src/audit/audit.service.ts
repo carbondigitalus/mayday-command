@@ -7,6 +7,7 @@ import { EntityManager } from 'typeorm';
 // Custom Modules
 import AccountActivatedMetadata from './metadata/account-activated.metadata';
 import AccountRoleChangedMetadata from './metadata/account-role-changed.metadata';
+import OrganizationInvitationSentMetadata from './metadata/organization-invitation-sent.metadata';
 import OrganizationMembershipGrantedMetadata from './metadata/organization-membership-granted.metadata';
 import OrganizationMembershipRemovedMetadata from './metadata/organization-membership-removed.metadata';
 import AuditEvent from 'src/database/audit-event.entity';
@@ -28,6 +29,10 @@ const rulesByType: Record<AuditEventType, AuditEventRules> = {
     [AuditEventType.AccountActivated]: { metadata: AccountActivatedMetadata, organization: 'none' },
     [AuditEventType.AccountRoleChanged]: { metadata: AccountRoleChangedMetadata, organization: 'by-scope' },
     [AuditEventType.AccountDeactivated]: { metadata: null, organization: 'none' },
+    [AuditEventType.OrganizationInvitationSent]: {
+        metadata: OrganizationInvitationSentMetadata,
+        organization: 'required'
+    },
     [AuditEventType.OrganizationMembershipGranted]: {
         metadata: OrganizationMembershipGrantedMetadata,
         organization: 'required'

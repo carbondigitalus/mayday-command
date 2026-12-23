@@ -10,6 +10,7 @@ import InvitationStatus from '@mayday-command/utils/enums/InvitationStatus.enum'
 
 // Custom Modules
 import AccountService from 'src/account/account.service';
+import AuditService from 'src/audit/audit.service';
 import AuthService from 'src/auth/auth.service';
 import Account from 'src/database/account.entity';
 import Invitation from 'src/database/invitation.entity';
@@ -19,6 +20,7 @@ import EmailService from 'src/email/email.service';
 import InvitationService from 'src/invitation/invitation.service';
 import deactivatedOrganizationMessage from 'src/utils/constants/deactivated-organization';
 import LoggerService from 'src/logger/logger.service';
+import AuditEventType from 'src/utils/enums/AuditEventType.enum';
 import AuditGrantSource from 'src/utils/enums/AuditGrantSource.enum';
 import EmailJob from 'src/utils/enums/EmailJob.enum';
 
@@ -29,6 +31,7 @@ describe('InvitationService', () => {
         save: jest.Mock;
         find: jest.Mock;
         findOne: jest.Mock;
+        manager: { transaction: jest.Mock };
         preload: jest.Mock;
         update: jest.Mock;
     };
@@ -40,6 +43,8 @@ describe('InvitationService', () => {
         generateTokenInvitation: jest.Mock;
         decodeTokenInvitation: jest.Mock;
     };
+    let manager: { find: jest.Mock; save: jest.Mock; update: jest.Mock };
+    let auditService: { record: jest.Mock };
     let emailService: { queue: jest.Mock };
     let logger: { debug: jest.Mock; warn: jest.Mock };
 
@@ -52,6 +57,9 @@ describe('InvitationService', () => {
             find: jest.fn(),
             findOne: jest.fn(),
             preload: jest.fn(),
+            manager: {
+                transaction: jest.fn((work: (transactionManager: typeof manager) => Promise<unknown>) => work(manager))
+            },
             update: jest.fn()
         };
         accountRepository = { exists: jest.fn().mockResolvedValue(false), findOne: jest.fn() };
@@ -62,6 +70,8 @@ describe('InvitationService', () => {
             generateTokenInvitation: jest.fn(),
             decodeTokenInvitation: jest.fn()
         };
+        auditService = { record: jest.fn() };
+        manager = { find: jest.fn(), save: jest.fn(), update: jest.fn() };
         emailService = { queue: jest.fn() };
         logger = { debug: jest.fn(), warn: jest.fn() };
 
@@ -82,6 +92,7 @@ describe('InvitationService', () => {
                 },
                 { provide: getRepositoryToken(Membership), useValue: membershipRepository },
                 { provide: AccountService, useValue: accountService },
+                { provide: AuditService, useValue: auditService },
                 { provide: AuthService, useValue: authService },
                 { provide: EmailService, useValue: emailService },
                 { provide: LoggerService, useValue: logger }
@@ -93,9 +104,9 @@ describe('InvitationService', () => {
 
     describe('create', () => {
         beforeEach(() => {
-            invitationRepository.find.mockResolvedValue([]);
+            manager.find.mockResolvedValue([]);
             invitationRepository.create.mockImplementation((data: object) => data);
-            invitationRepository.save.mockResolvedValue({ id: 'invite-1', invitedEmail: 'a@b.com' });
+            manager.save.mockResolvedValue({ id: 'invite-1', invitedEmail: 'a@b.com' });
             authService.generateTokenInvitation.mockResolvedValue({ invitationToken: 'signed-token' });
         });
 
@@ -110,7 +121,7 @@ describe('InvitationService', () => {
             expect(membershipRepository.exists).toHaveBeenCalledWith({
                 where: { account: { email: 'a@b.com' }, organization: { id: 'org-1' } }
             });
-            expect(invitationRepository.save).not.toHaveBeenCalled();
+            expect(manager.save).not.toHaveBeenCalled();
         });
 
         it('refuses a platform invitation to an account that already has a role (409)', async () => {
@@ -128,19 +139,20 @@ describe('InvitationService', () => {
         it('revokes a still-pending invitation for the same email and organization before sending a new one', async () => {
             accountRepository.findOne.mockResolvedValue({ id: 'acc-1' });
             organizationRepository.findOne.mockResolvedValue({ id: 'org-1', isActive: true });
-            invitationRepository.find.mockResolvedValue([{ id: 'old-invite' }]);
+            manager.find.mockResolvedValue([{ id: 'old-invite' }]);
 
             await service.create('acc-1', { invitedEmail: 'a@b.com', role: AccountRole.OrganizationMember }, 'org-1');
 
-            expect(invitationRepository.find).toHaveBeenCalledWith({
+            expect(manager.find).toHaveBeenCalledWith(Invitation, {
                 where: { invitedEmail: 'a@b.com', organization: { id: 'org-1' }, status: InvitationStatus.Pending },
                 select: { id: true }
             });
-            expect(invitationRepository.update).toHaveBeenCalledWith(
+            expect(manager.update).toHaveBeenCalledWith(
+                Invitation,
                 { id: In(['old-invite']) },
                 { status: InvitationStatus.Revoked }
             );
-            expect(invitationRepository.save).toHaveBeenCalled();
+            expect(manager.save).toHaveBeenCalled();
         });
 
         it('looks for a pending platform invitation with no organization', async () => {
@@ -148,10 +160,11 @@ describe('InvitationService', () => {
 
             await service.create('acc-1', { invitedEmail: 'a@b.com', role: AccountRole.PlatformAgent });
 
-            expect(invitationRepository.find).toHaveBeenCalledWith(
+            expect(manager.find).toHaveBeenCalledWith(
+                Invitation,
                 expect.objectContaining({ where: expect.objectContaining({ organization: IsNull() }) })
             );
-            expect(invitationRepository.update).not.toHaveBeenCalled();
+            expect(manager.update).not.toHaveBeenCalled();
         });
 
         it('throws NotFoundException when the inviting account does not exist', async () => {
@@ -199,7 +212,7 @@ describe('InvitationService', () => {
             invitationRepository.create.mockReturnValue({
                 invitedEmail: 'a@b.com'
             });
-            invitationRepository.save.mockResolvedValue({
+            manager.save.mockResolvedValue({
                 id: 'invite-1',
                 invitedEmail: 'a@b.com'
             });
@@ -223,7 +236,7 @@ describe('InvitationService', () => {
             invitationRepository.create.mockReturnValue({
                 invitedEmail: 'a@b.com'
             });
-            invitationRepository.save.mockResolvedValue({
+            manager.save.mockResolvedValue({
                 id: 'invite-1',
                 invitedEmail: 'a@b.com'
             });
@@ -256,6 +269,77 @@ describe('InvitationService', () => {
             expect(result).toEqual({ invitation: { id: 'invite-1', invitedEmail: 'a@b.com' } });
             expect(JSON.stringify(result)).not.toContain('signed-token');
         });
+
+        describe('the audit history', () => {
+            const organization = { id: 'org-1', isActive: true } as Organization;
+            const data = { invitedEmail: 'a@b.com', role: AccountRole.OrganizationAdmin };
+
+            beforeEach(() => {
+                accountRepository.findOne.mockResolvedValue({ id: 'acc-1', firstName: 'Jane', lastName: 'Doe' });
+                organizationRepository.findOne.mockResolvedValue(organization);
+                manager.save.mockResolvedValue({ id: 'invite-1', invitedEmail: 'a@b.com' });
+            });
+
+            it('records an organization send in the transaction, after the save and before the email is queued', async () => {
+                await service.create('acc-1', data, 'org-1');
+
+                expect(auditService.record).toHaveBeenCalledWith(manager, {
+                    actorId: 'acc-1',
+                    affectedAccountId: 'acc-1',
+                    metadata: { invitationId: 'invite-1', role: AccountRole.OrganizationAdmin },
+                    organizationId: 'org-1',
+                    type: AuditEventType.OrganizationInvitationSent
+                });
+                expect(manager.save.mock.invocationCallOrder[0]).toBeLessThan(
+                    auditService.record.mock.invocationCallOrder[0]
+                );
+                expect(auditService.record.mock.invocationCallOrder[0]).toBeLessThan(
+                    emailService.queue.mock.invocationCallOrder[0]
+                );
+            });
+
+            it('keeps the token and the email address out of the event', async () => {
+                await service.create('acc-1', data, 'org-1');
+
+                const recorded = JSON.stringify(auditService.record.mock.calls[0][1]);
+
+                expect(recorded).not.toContain('signed-token');
+                expect(recorded).not.toContain('a@b.com');
+            });
+
+            it('records nothing for a platform invitation', async () => {
+                await service.create('acc-1', { invitedEmail: 'a@b.com', role: AccountRole.PlatformAgent });
+
+                expect(auditService.record).not.toHaveBeenCalled();
+                expect(emailService.queue).toHaveBeenCalled();
+            });
+
+            it.each([
+                ['an unknown account', () => accountRepository.findOne.mockResolvedValue(null)],
+                ['an unknown organization', () => organizationRepository.findOne.mockResolvedValue(null)],
+                [
+                    'a deactivated organization',
+                    () => organizationRepository.findOne.mockResolvedValue({ id: 'org-1', isActive: false })
+                ],
+                ['an existing member', () => membershipRepository.exists.mockResolvedValue(true)]
+            ])('records and queues nothing for %s', async (_name, arrange) => {
+                arrange();
+
+                await expect(service.create('acc-1', data, 'org-1')).rejects.toThrow();
+                expect(auditService.record).not.toHaveBeenCalled();
+                expect(emailService.queue).not.toHaveBeenCalled();
+            });
+
+            it('rejects the call, and queues nothing, when the audit write fails', async () => {
+                const failure = new Error('audit failed');
+
+                auditService.record.mockRejectedValue(failure);
+
+                await expect(service.create('acc-1', data, 'org-1')).rejects.toBe(failure);
+                expect(authService.generateTokenInvitation).not.toHaveBeenCalled();
+                expect(emailService.queue).not.toHaveBeenCalled();
+            });
+        });
     });
 
     describe('a deactivated organization', () => {
@@ -277,7 +361,7 @@ describe('InvitationService', () => {
             await expect(
                 service.create('acc-1', { invitedEmail: 'a@b.com', role: AccountRole.OrganizationMember }, 'org-1')
             ).rejects.toThrow(refusal);
-            expect(invitationRepository.save).not.toHaveBeenCalled();
+            expect(manager.save).not.toHaveBeenCalled();
         });
 
         it('can’t be joined', async () => {
