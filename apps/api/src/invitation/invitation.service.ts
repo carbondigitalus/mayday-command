@@ -175,7 +175,7 @@ export default class InvitationService {
                 source: AuditGrantSource.Invitation
             });
         } else {
-            await this.accountService.assignRole(accountID, invitation.role);
+            await this.accountService.assignRole(accountID, invitation.role, accountID);
         }
 
         return this.setStatus(invitation, InvitationStatus.Accepted, logContext);

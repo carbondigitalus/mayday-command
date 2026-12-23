@@ -19,6 +19,7 @@ import Organization from 'src/database/organization.entity';
 import LoggerService from 'src/logger/logger.service';
 import AuditEventType from 'src/utils/enums/AuditEventType.enum';
 import AuditGrantSource from 'src/utils/enums/AuditGrantSource.enum';
+import RoleChangeScope from 'src/utils/enums/RoleChangeScope.enum';
 
 /** CRUD for Organization, including the creator joining what they create. */
 @Injectable()
@@ -39,7 +40,7 @@ export default class OrganizationService {
      * one can't be demoted.
      * @throws NotFoundException when the organization doesn't exist or the account isn't a member of it.
      * @throws ForbiddenException when it would demote the organization's last admin. */
-    async changeMemberRole(organizationID: string, accountID: string, role: AccountRole) {
+    async changeMemberRole(organizationID: string, accountID: string, role: AccountRole, actor: Account) {
         const logContext = 'OrganizationService-changeMemberRole';
 
         await this.organizationRepository.manager.transaction(async (manager) => {
@@ -54,6 +55,13 @@ export default class OrganizationService {
             }
 
             await manager.update(Membership, membership.id, { role });
+            await this.auditService.record(manager, {
+                actorId: actor.id,
+                affectedAccountId: accountID,
+                metadata: { newRole: role, previousRole: membership.role, scope: RoleChangeScope.Organization },
+                organizationId: organizationID,
+                type: AuditEventType.AccountRoleChanged
+            });
         });
 
         this.logger.debug(`Account ${accountID} is now ${role} of organization ${organizationID}`, logContext);

@@ -401,7 +401,7 @@ describe('InvitationService', () => {
 
             await service.accept('token', 'acc-1');
 
-            expect(accountService.assignRole).toHaveBeenCalledWith('acc-1', AccountRole.PlatformAgent);
+            expect(accountService.assignRole).toHaveBeenCalledWith('acc-1', AccountRole.PlatformAgent, 'acc-1');
             expect(accountService.addToOrganization).not.toHaveBeenCalled();
         });
     });

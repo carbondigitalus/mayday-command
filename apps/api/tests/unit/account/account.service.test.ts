@@ -25,6 +25,7 @@ import MFAService from 'src/mfa/mfa.service';
 import AccountActivationType from 'src/utils/enums/AccountActivationType.enum';
 import AuditEventType from 'src/utils/enums/AuditEventType.enum';
 import AuditGrantSource from 'src/utils/enums/AuditGrantSource.enum';
+import RoleChangeScope from 'src/utils/enums/RoleChangeScope.enum';
 import EmailJob from 'src/utils/enums/EmailJob.enum';
 import VerificationService from 'src/verification/verification.service';
 
@@ -1071,15 +1072,40 @@ describe('AccountService', () => {
     });
 
     describe('assignRole', () => {
-        it('sets a platform role only where the account has none', async () => {
-            await service.assignRole('acc-1', AccountRole.PlatformAgent);
+        it('sets a platform role only where the account has none, and records it in the transaction', async () => {
+            manager.update.mockResolvedValue({ affected: 1 });
 
-            expect(accountRepository.update).toHaveBeenCalledWith(
+            await service.assignRole('acc-1', AccountRole.PlatformAgent, 'acc-1');
+
+            expect(manager.update).toHaveBeenCalledWith(
+                Account,
                 { id: 'acc-1', role: IsNull() },
                 { role: AccountRole.PlatformAgent }
             );
+            expect(auditService.record).toHaveBeenCalledWith(manager, {
+                actorId: 'acc-1',
+                affectedAccountId: 'acc-1',
+                metadata: { newRole: AccountRole.PlatformAgent, previousRole: null, scope: RoleChangeScope.Platform },
+                type: AuditEventType.AccountRoleChanged
+            });
             expect(membershipInsert.insert).not.toHaveBeenCalled();
+        });
+
+        it('records nothing for an account that already has a role', async () => {
+            manager.update.mockResolvedValue({ affected: 0 });
+
+            await service.assignRole('acc-1', AccountRole.PlatformAgent, 'acc-1');
+
             expect(auditService.record).not.toHaveBeenCalled();
+        });
+
+        it('rejects the assignment when the audit write fails', async () => {
+            const failure = new Error('audit failed');
+
+            manager.update.mockResolvedValue({ affected: 1 });
+            auditService.record.mockRejectedValue(failure);
+
+            await expect(service.assignRole('acc-1', AccountRole.PlatformAgent, 'acc-1')).rejects.toBe(failure);
         });
     });
 
@@ -1093,6 +1119,51 @@ describe('AccountService', () => {
             expect(manager.update).toHaveBeenCalledWith(Account, 'acc-1', { role: AccountRole.PlatformAgent });
             expect(manager.find).not.toHaveBeenCalled();
             expect(result).toEqual({ id: 'acc-1', role: AccountRole.PlatformAgent });
+            expect(auditService.record).toHaveBeenCalledWith(manager, {
+                actorId: 'admin-1',
+                affectedAccountId: 'acc-1',
+                metadata: { newRole: AccountRole.PlatformAgent, previousRole: null, scope: RoleChangeScope.Platform },
+                type: AuditEventType.AccountRoleChanged
+            });
+            expect(auditService.record.mock.invocationCallOrder[0]).toBeGreaterThan(
+                manager.update.mock.invocationCallOrder[0]
+            );
+        });
+
+        it('records a role removed as a change to null', async () => {
+            manager.findOne.mockResolvedValue({ id: 'acc-1', role: AccountRole.PlatformAgent });
+            manager.find.mockResolvedValue([]);
+
+            await service.changeRole('acc-1', null, admin);
+
+            expect(auditService.record).toHaveBeenCalledWith(
+                manager,
+                expect.objectContaining({
+                    metadata: {
+                        newRole: null,
+                        previousRole: AccountRole.PlatformAgent,
+                        scope: RoleChangeScope.Platform
+                    }
+                })
+            );
+        });
+
+        it('writes and records nothing when the account already has the role', async () => {
+            manager.findOne.mockResolvedValue({ id: 'acc-1', role: AccountRole.PlatformAgent });
+
+            await service.changeRole('acc-1', AccountRole.PlatformAgent, admin);
+
+            expect(manager.update).not.toHaveBeenCalled();
+            expect(auditService.record).not.toHaveBeenCalled();
+        });
+
+        it('rejects the change when the audit write fails', async () => {
+            const failure = new Error('audit failed');
+
+            manager.findOne.mockResolvedValue({ id: 'acc-1', role: null });
+            auditService.record.mockRejectedValue(failure);
+
+            await expect(service.changeRole('acc-1', AccountRole.PlatformAgent, admin)).rejects.toBe(failure);
         });
 
         it('changes a platform admin when another platform admin remains, locking them for the check', async () => {
@@ -1117,6 +1188,7 @@ describe('AccountService', () => {
                 new ForbiddenException('The install must keep at least one platform admin.')
             );
             expect(manager.update).not.toHaveBeenCalled();
+            expect(auditService.record).not.toHaveBeenCalled();
         });
 
         it('returns 404 for an account that does not exist', async () => {

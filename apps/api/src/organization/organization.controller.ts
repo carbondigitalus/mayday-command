@@ -60,9 +60,10 @@ export default class OrganizationController {
     organizationChangeMemberRole(
         @Param('organizationID') organizationID: string,
         @Param('accountID') accountID: string,
-        @Body() data: OrganizationRoleChangeDTO
+        @Body() data: OrganizationRoleChangeDTO,
+        @GetAccountData('account') account: Account
     ) {
-        return this.organizationService.changeMemberRole(organizationID, accountID, data.role);
+        return this.organizationService.changeMemberRole(organizationID, accountID, data.role, account);
     }
 
     /** `POST /organization`: creates an organization. Any signed-in account; a platform admin or agent doesn't join

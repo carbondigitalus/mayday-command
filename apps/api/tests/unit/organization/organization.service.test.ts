@@ -18,6 +18,7 @@ import Organization from 'src/database/organization.entity';
 import LoggerService from 'src/logger/logger.service';
 import AuditEventType from 'src/utils/enums/AuditEventType.enum';
 import AuditGrantSource from 'src/utils/enums/AuditGrantSource.enum';
+import RoleChangeScope from 'src/utils/enums/RoleChangeScope.enum';
 
 describe('OrganizationService', () => {
     let service: OrganizationService;
@@ -140,6 +141,7 @@ describe('OrganizationService', () => {
     });
 
     describe('changeMemberRole', () => {
+        const actor = { id: 'acc-9' } as Account;
         /** Hands the transaction an organization, then a membership holding `role`. */
         const memberWith = (role: AccountRole) =>
             manager.findOne.mockResolvedValueOnce({ id: 'org-1' }).mockResolvedValueOnce({ id: 'mem-1', role });
@@ -147,7 +149,7 @@ describe('OrganizationService', () => {
         it('locks the organization, then promotes the member', async () => {
             memberWith(AccountRole.OrganizationMember);
 
-            const result = await service.changeMemberRole('org-1', 'acc-1', AccountRole.OrganizationAdmin);
+            const result = await service.changeMemberRole('org-1', 'acc-1', AccountRole.OrganizationAdmin, actor);
 
             expect(manager.findOne).toHaveBeenNthCalledWith(1, Organization, {
                 where: { id: 'org-1' },
@@ -155,42 +157,79 @@ describe('OrganizationService', () => {
             });
             expect(manager.count).not.toHaveBeenCalled();
             expect(manager.update).toHaveBeenCalledWith(Membership, 'mem-1', { role: AccountRole.OrganizationAdmin });
+            expect(auditService.record).toHaveBeenCalledWith(manager, {
+                actorId: 'acc-9',
+                affectedAccountId: 'acc-1',
+                metadata: {
+                    newRole: AccountRole.OrganizationAdmin,
+                    previousRole: AccountRole.OrganizationMember,
+                    scope: RoleChangeScope.Organization
+                },
+                organizationId: 'org-1',
+                type: AuditEventType.AccountRoleChanged
+            });
+            expect(auditService.record.mock.invocationCallOrder[0]).toBeGreaterThan(
+                manager.update.mock.invocationCallOrder[0]
+            );
             expect(result).toEqual({ id: 'acc-1', role: AccountRole.OrganizationAdmin });
         });
 
         it('demotes an admin when another admin remains', async () => {
             memberWith(AccountRole.OrganizationAdmin);
 
-            await service.changeMemberRole('org-1', 'acc-1', AccountRole.OrganizationMember);
+            await service.changeMemberRole('org-1', 'acc-1', AccountRole.OrganizationMember, actor);
 
             expect(manager.update).toHaveBeenCalledWith(Membership, 'mem-1', { role: AccountRole.OrganizationMember });
+            expect(auditService.record).toHaveBeenCalledWith(
+                manager,
+                expect.objectContaining({
+                    metadata: {
+                        newRole: AccountRole.OrganizationMember,
+                        previousRole: AccountRole.OrganizationAdmin,
+                        scope: RoleChangeScope.Organization
+                    }
+                })
+            );
+        });
+
+        it('rejects the change when the audit write fails', async () => {
+            const failure = new Error('audit failed');
+
+            memberWith(AccountRole.OrganizationMember);
+            auditService.record.mockRejectedValue(failure);
+
+            await expect(service.changeMemberRole('org-1', 'acc-1', AccountRole.OrganizationAdmin, actor)).rejects.toBe(
+                failure
+            );
         });
 
         it("refuses to demote the organization's last admin", async () => {
             memberWith(AccountRole.OrganizationAdmin);
             manager.count.mockResolvedValue(1);
 
-            await expect(service.changeMemberRole('org-1', 'acc-1', AccountRole.OrganizationMember)).rejects.toThrow(
-                new ForbiddenException('An organization must keep at least one admin.')
-            );
+            await expect(
+                service.changeMemberRole('org-1', 'acc-1', AccountRole.OrganizationMember, actor)
+            ).rejects.toThrow(new ForbiddenException('An organization must keep at least one admin.'));
             expect(manager.update).not.toHaveBeenCalled();
+            expect(auditService.record).not.toHaveBeenCalled();
         });
 
         it('writes nothing when the member already has the role, even the last admin', async () => {
             memberWith(AccountRole.OrganizationAdmin);
             manager.count.mockResolvedValue(1);
 
-            await service.changeMemberRole('org-1', 'acc-1', AccountRole.OrganizationAdmin);
+            await service.changeMemberRole('org-1', 'acc-1', AccountRole.OrganizationAdmin, actor);
 
             expect(manager.update).not.toHaveBeenCalled();
+            expect(auditService.record).not.toHaveBeenCalled();
         });
 
         it('returns 404 for an account that is not a member', async () => {
             manager.findOne.mockResolvedValueOnce({ id: 'org-1' }).mockResolvedValueOnce(null);
 
-            await expect(service.changeMemberRole('org-1', 'acc-9', AccountRole.OrganizationAdmin)).rejects.toThrow(
-                NotFoundException
-            );
+            await expect(
+                service.changeMemberRole('org-1', 'acc-9', AccountRole.OrganizationAdmin, actor)
+            ).rejects.toThrow(NotFoundException);
         });
     });
 

@@ -16,6 +16,7 @@ import AuditEvent from 'src/database/audit-event.entity';
 import Invitation from 'src/database/invitation.entity';
 import AuditEventType from 'src/utils/enums/AuditEventType.enum';
 import AuditGrantSource from 'src/utils/enums/AuditGrantSource.enum';
+import RoleChangeScope from 'src/utils/enums/RoleChangeScope.enum';
 
 /** An ID no invitation has. */
 const unknownID = '00000000-0000-4000-8000-000000000000';
@@ -57,6 +58,17 @@ describe('invitations', () => {
             organizationId: organizationID,
             type: AuditEventType.OrganizationMembershipGranted
         });
+    }
+
+    /** The role-change events written for `affectedAccountId`, oldest first. */
+    function roleChangesFor(affectedAccountId: string) {
+        return harness.app
+            .get(DataSource)
+            .getRepository(AuditEvent)
+            .find({
+                order: { createdOn: 'ASC' },
+                where: { affectedAccountId, type: AuditEventType.AccountRoleChanged }
+            });
     }
 
     /** The role an account holds in each organization it belongs to, by organization ID. */
@@ -492,5 +504,66 @@ describe('invitations', () => {
 
         expect((await newcomer.client.post('/invitation/accept', { invitationToken: sent.token })).status).toBe(201);
         expect(await grantsFor(organizationID, newcomer.account.id)).toHaveLength(1);
+    });
+
+    it('G16. records the platform role an accepted invitation gives, with the accepter as the actor', async () => {
+        const { admin } = await scene();
+        const sent = await invite(harness, admin, '/invitation', 'agent@example.com', AccountRole.PlatformAgent);
+        const agent = await signedInCustomer(harness, 'agent@example.com');
+
+        expect((await agent.client.post('/invitation/accept', { invitationToken: sent.token })).status).toBe(201);
+
+        expect(await roleChangesFor(agent.account.id)).toEqual([
+            {
+                actorId: agent.account.id,
+                affectedAccountId: agent.account.id,
+                createdOn: expect.any(Date),
+                id: expect.any(String),
+                metadata: { newRole: AccountRole.PlatformAgent, previousRole: null, scope: RoleChangeScope.Platform },
+                organizationId: null,
+                type: AuditEventType.AccountRoleChanged
+            }
+        ]);
+    });
+
+    it('G17. records no role change for an account that already has a role', async () => {
+        const { admin } = await scene();
+        const sent = await invite(harness, admin, '/invitation', 'agent@example.com', AccountRole.PlatformAgent);
+        const agent = await signedInCustomer(harness, 'agent@example.com');
+
+        await giveRole(admin, agent.account.id, AccountRole.PlatformAdmin);
+        await agent.client.post('/invitation/accept', { invitationToken: sent.token });
+
+        expect(await whoAmI(agent.client)).toMatchObject({ role: AccountRole.PlatformAdmin });
+        expect(await roleChangesFor(agent.account.id)).toMatchObject([
+            { actorId: expect.any(String), metadata: { newRole: AccountRole.PlatformAdmin, previousRole: null } }
+        ]);
+        expect(await roleChangesFor(agent.account.id)).toHaveLength(1);
+    });
+
+    it('G18. gives no platform role and leaves the invitation pending when the audit record cannot be written', async () => {
+        const { admin } = await scene();
+        const sent = await invite(harness, admin, '/invitation', 'agent@example.com', AccountRole.PlatformAgent);
+        const agent = await signedInCustomer(harness, 'agent@example.com');
+        const dataSource = harness.app.get(DataSource);
+
+        /** Makes PostgreSQL refuse every new audit row, with the function the table's own triggers use. */
+        await dataSource.query(
+            `CREATE TRIGGER "audit_event_refuse_insert" BEFORE INSERT ON "audit_event"
+             FOR EACH ROW EXECUTE FUNCTION "audit_event_refuse_change"()`
+        );
+
+        try {
+            expect((await agent.client.post('/invitation/accept', { invitationToken: sent.token })).status).toBe(500);
+        } finally {
+            await dataSource.query(`DROP TRIGGER "audit_event_refuse_insert" ON "audit_event"`);
+        }
+
+        expect(await whoAmI(agent.client)).toMatchObject({ role: null });
+        expect((await invitations().findOneByOrFail({ id: sent.id })).status).toBe(InvitationStatus.Pending);
+        expect(await roleChangesFor(agent.account.id)).toEqual([]);
+
+        expect((await agent.client.post('/invitation/accept', { invitationToken: sent.token })).status).toBe(201);
+        expect(await roleChangesFor(agent.account.id)).toHaveLength(1);
     });
 });
