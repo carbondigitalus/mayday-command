@@ -277,7 +277,7 @@ export default class InvitationService {
         const expiresAt = new Date(Date.now() + invitationLifetimeMS);
 
         const savedInvitation = await this.invitationRepository.manager.transaction(async (manager) => {
-            await this.revokeStalePending(manager, invitedEmail, organizationID);
+            await this.revokeStalePending(manager, invitedEmail, invitedBy.id, organizationID);
 
             const saved = await manager.save(
                 this.invitationRepository.create({
@@ -431,8 +431,10 @@ export default class InvitationService {
         return this.assertPending(invitation, invitationID, logContext);
     }
 
-    /** Cancels a still-Pending invitation. Requires a platform admin or agent, or organization:admin belonging to the
-     * invitation's organization. (An invitee who wants out already has `decline`.) */
+    /** Cancels a still-Pending invitation, and records it in the audit history, for an organization invitation, in the
+     * same transaction, with the row locked so an accept or another revoke can't also succeed. Requires a platform
+     * admin or agent, or organization:admin belonging to the invitation's organization. (An invitee who wants out
+     * already has `decline`.) */
     async revoke(invitationID: string, requestingAccountID: string) {
         const logContext = 'InvitationService-revoke';
 
@@ -483,11 +485,29 @@ export default class InvitationService {
             throw new ForbiddenException(deactivatedOrganizationMessage);
         }
 
-        const updatedInvitation = await this.invitationRepository.preload({
-            id: invitation.id,
-            status: InvitationStatus.Revoked
+        await this.invitationRepository.manager.transaction(async (manager) => {
+            const locked = await manager.findOne(Invitation, {
+                lock: { mode: 'pessimistic_write' },
+                where: { id: invitation.id }
+            });
+
+            if (locked?.status !== InvitationStatus.Pending) {
+                this.logger.warn(`Invitation ${invitationID} not revoked: it is no longer pending`, logContext);
+                throw new ForbiddenException('This invitation is no longer valid.');
+            }
+
+            await manager.update(Invitation, invitation.id, { status: InvitationStatus.Revoked });
+
+            if (invitation.organization) {
+                await this.auditService.record(manager, {
+                    actorId: requestingAccountID,
+                    affectedAccountId: requestingAccountID,
+                    metadata: { invitationId: invitation.id, role: invitation.role },
+                    organizationId: invitation.organization.id,
+                    type: AuditEventType.OrganizationInvitationRevoked
+                });
+            }
         });
-        await this.invitationRepository.save(updatedInvitation);
 
         this.logger.debug(`Invitation ${invitation.id} revoked by account ${requestingAccountID}`, logContext);
 
@@ -495,23 +515,45 @@ export default class InvitationService {
     }
 
     /** Revokes every still-pending invitation for `invitedEmail` to the same organization (or, with none, the same
-     * platform scope), so a new invitation replaces it rather than sitting beside it. */
-    private async revokeStalePending(manager: EntityManager, invitedEmail: string, organizationID?: string) {
+     * platform scope), so a new invitation replaces it rather than sitting beside it. Each replaced organization
+     * invitation is recorded in the audit history as revoked by `senderID`, who sent its replacement. */
+    private async revokeStalePending(
+        manager: EntityManager,
+        invitedEmail: string,
+        senderID: string,
+        organizationID?: string
+    ) {
         const staleList = await manager.find(Invitation, {
             where: {
                 invitedEmail,
                 organization: organizationID ? { id: organizationID } : IsNull(),
                 status: InvitationStatus.Pending
             },
-            select: { id: true }
+            select: { id: true, role: true }
         });
 
-        if (staleList.length > 0) {
-            await manager.update(
-                Invitation,
-                { id: In(staleList.map((invitation) => invitation.id)) },
-                { status: InvitationStatus.Revoked }
-            );
+        if (staleList.length === 0) {
+            return;
+        }
+
+        await manager.update(
+            Invitation,
+            { id: In(staleList.map((invitation) => invitation.id)) },
+            { status: InvitationStatus.Revoked }
+        );
+
+        if (!organizationID) {
+            return;
+        }
+
+        for (const stale of staleList) {
+            await this.auditService.record(manager, {
+                actorId: senderID,
+                affectedAccountId: senderID,
+                metadata: { invitationId: stale.id, role: stale.role },
+                organizationId: organizationID,
+                type: AuditEventType.OrganizationInvitationRevoked
+            });
         }
     }
 

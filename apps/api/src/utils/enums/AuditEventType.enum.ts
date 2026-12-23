@@ -9,6 +9,8 @@ enum AuditEventType {
     AccountDeactivated = 'account.deactivated',
     /** An invitation to an organization was accepted. */
     OrganizationInvitationAccepted = 'organization.invitation.accepted',
+    /** An invitation to an organization was revoked before it was accepted. */
+    OrganizationInvitationRevoked = 'organization.invitation.revoked',
     /** An invitation to an organization was sent. */
     OrganizationInvitationSent = 'organization.invitation.sent',
     /** An account was given access to an organization. */
