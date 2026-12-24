@@ -869,20 +869,24 @@ describe('AccountService', () => {
     });
 
     describe('passwordReset', () => {
-        /** Stubs the account lookup, which selects the hidden `passwordResetToken` hash alongside the account. */
+        const resetInput = { token: 'token', password: 'a', passwordConfirm: 'a' };
+
+        /** Stubs the locked account lookup, which selects the hidden `passwordResetToken` hash alongside the account. */
         const findAccount = (account: Partial<Account> | null) => {
             const builder = {
                 addSelect: jest.fn().mockReturnThis(),
-                where: jest.fn().mockReturnThis(),
-                getOne: jest.fn().mockResolvedValue(account)
+                getOne: jest.fn().mockResolvedValue(account),
+                setLock: jest.fn().mockReturnThis(),
+                where: jest.fn().mockReturnThis()
             };
-            accountRepository.createQueryBuilder.mockReturnValue(builder);
+            manager.createQueryBuilder.mockReturnValue(builder);
             return builder;
         };
 
         const currentAccount = (overrides: Partial<Account> = {}): Partial<Account> => ({
             id: '1',
             email: 'a@b.com',
+            firstName: 'F',
             isActive: true,
             passwordResetToken: 'stored-hash',
             ...overrides
@@ -891,81 +895,97 @@ describe('AccountService', () => {
         beforeEach(() => {
             authService.decodeTokenPasswordReset.mockResolvedValue({ sub: '1' });
             mockedArgon.verify.mockResolvedValue(true);
+            mockedArgon.hash.mockResolvedValue('hashed-pw');
+            authService.createCookieLogin.mockResolvedValue('cookie');
         });
 
-        it('decodes the token, then loads that account with its stored hash', async () => {
+        it('decodes the token, then loads and locks that account with its stored hash', async () => {
             const builder = findAccount(null);
 
-            await expect(
-                service.passwordReset({ token: 'token', password: 'a', passwordConfirm: 'a' }, res)
-            ).rejects.toThrow(ForbiddenException);
+            await expect(service.passwordReset(resetInput, res)).rejects.toThrow(ForbiddenException);
 
             expect(authService.decodeTokenPasswordReset).toHaveBeenCalledWith('token');
+            expect(accountRepository.manager.transaction).toHaveBeenCalledTimes(1);
+            expect(manager.createQueryBuilder).toHaveBeenCalledWith(Account, 'account');
             expect(builder.addSelect).toHaveBeenCalledWith('account.passwordResetToken');
+            expect(builder.setLock).toHaveBeenCalledWith('pessimistic_write');
             expect(builder.where).toHaveBeenCalledWith('account.id = :id', { id: '1' });
         });
 
         it('passes a bad or expired token through without touching the database', async () => {
             authService.decodeTokenPasswordReset.mockRejectedValue(new ForbiddenException('Invalid token.'));
 
-            await expect(
-                service.passwordReset({ token: 'token', password: 'a', passwordConfirm: 'a' }, res)
-            ).rejects.toThrow(new ForbiddenException('Invalid token.'));
-            expect(accountRepository.createQueryBuilder).not.toHaveBeenCalled();
+            await expect(service.passwordReset(resetInput, res)).rejects.toThrow(
+                new ForbiddenException('Invalid token.')
+            );
+            expect(accountRepository.manager.transaction).not.toHaveBeenCalled();
+            expect(auditService.record).not.toHaveBeenCalled();
         });
 
         it('refuses a token that no longer matches the stored hash, such as one replaced by a newer link', async () => {
             findAccount(currentAccount());
             mockedArgon.verify.mockResolvedValue(false);
 
-            await expect(
-                service.passwordReset({ token: 'token', password: 'a', passwordConfirm: 'a' }, res)
-            ).rejects.toThrow(new ForbiddenException('This reset link is no longer valid. Try forgot password again.'));
+            await expect(service.passwordReset(resetInput, res)).rejects.toThrow(
+                new ForbiddenException('This reset link is no longer valid. Try forgot password again.')
+            );
             expect(mockedArgon.verify).toHaveBeenCalledWith('stored-hash', 'token');
-            expect(accountRepository.save).not.toHaveBeenCalled();
+            expect(manager.update).not.toHaveBeenCalled();
+            expect(auditService.record).not.toHaveBeenCalled();
         });
 
         it('refuses a token once it has been used, when no hash is stored', async () => {
             findAccount(currentAccount({ passwordResetToken: null }));
 
-            await expect(
-                service.passwordReset({ token: 'token', password: 'a', passwordConfirm: 'a' }, res)
-            ).rejects.toThrow(new ForbiddenException('This reset link is no longer valid. Try forgot password again.'));
+            await expect(service.passwordReset(resetInput, res)).rejects.toThrow(
+                new ForbiddenException('This reset link is no longer valid. Try forgot password again.')
+            );
             expect(mockedArgon.verify).not.toHaveBeenCalled();
+            expect(auditService.record).not.toHaveBeenCalled();
         });
 
-        it('refuses a deactivated account without changing anything or signing in', async () => {
+        it('refuses a token for an account that does not exist', async () => {
+            findAccount(null);
+
+            await expect(service.passwordReset(resetInput, res)).rejects.toThrow(
+                new ForbiddenException('This reset link is no longer valid. Try forgot password again.')
+            );
+            expect(auditService.record).not.toHaveBeenCalled();
+        });
+
+        it('refuses a deactivated account without changing, recording or signing in', async () => {
             findAccount(currentAccount({ isActive: false }));
 
-            await expect(
-                service.passwordReset({ token: 'token', password: 'a', passwordConfirm: 'a' }, res)
-            ).rejects.toThrow(new ForbiddenException('Account is deactivated.'));
+            await expect(service.passwordReset(resetInput, res)).rejects.toThrow(
+                new ForbiddenException('Account is deactivated.')
+            );
 
             expect(mockedArgon.hash).not.toHaveBeenCalled();
-            expect(accountRepository.save).not.toHaveBeenCalled();
+            expect(manager.update).not.toHaveBeenCalled();
+            expect(auditService.record).not.toHaveBeenCalled();
+            expect(emailService.queue).not.toHaveBeenCalled();
             expect(authService.createCookieLogin).not.toHaveBeenCalled();
             expect(mfaService.startChallenge).not.toHaveBeenCalled();
         });
 
-        it('throws ForbiddenException when passwords do not match', async () => {
+        it('refuses mismatched passwords without changing or recording anything', async () => {
             findAccount(currentAccount());
 
             await expect(
                 service.passwordReset({ token: 'token', password: 'a', passwordConfirm: 'b' }, res)
             ).rejects.toThrow(new ForbiddenException('Passwords do not match.'));
+            expect(manager.update).not.toHaveBeenCalled();
+            expect(auditService.record).not.toHaveBeenCalled();
         });
 
         it('resets the password on success, clearing the stored hash and any lockout', async () => {
-            const account = currentAccount();
-            findAccount(account);
-            mockedArgon.hash.mockResolvedValue('hashed-pw');
-            accountRepository.preload.mockResolvedValue({ ...account, firstName: 'F', lastName: 'L' });
-            accountRepository.save.mockResolvedValue({});
-            authService.createCookieLogin.mockResolvedValue('cookie');
+            findAccount(currentAccount());
 
-            const result = await service.passwordReset({ token: 'token', password: 'a', passwordConfirm: 'a' }, res);
+            const result = await service.passwordReset(resetInput, res);
 
-            expect(accountRepository.preload).toHaveBeenCalledWith(
+            expect(manager.update).toHaveBeenCalledWith(
+                Account,
+                '1',
                 expect.objectContaining({
                     password: 'hashed-pw',
                     passwordResetToken: null,
@@ -973,24 +993,67 @@ describe('AccountService', () => {
                     loginLockedUntil: null
                 })
             );
+            expect(emailService.queue).toHaveBeenCalledWith(
+                EmailJob.PasswordChanged,
+                expect.objectContaining({ firstName: 'F' })
+            );
             expect(result).toBe('cookie');
         });
 
+        it('records the reset in the same transaction, after the update, with the account as actor and affected', async () => {
+            findAccount(currentAccount());
+
+            await service.passwordReset(resetInput, res);
+
+            expect(auditService.record).toHaveBeenCalledTimes(1);
+            expect(auditService.record).toHaveBeenCalledWith(manager, {
+                actorId: '1',
+                affectedAccountId: '1',
+                metadata: {},
+                type: AuditEventType.AccountPasswordReset
+            });
+            expect(manager.update.mock.invocationCallOrder[0]).toBeLessThan(
+                auditService.record.mock.invocationCallOrder[0]
+            );
+        });
+
+        it('keeps the token, the password and the hashes out of the recorded event', async () => {
+            findAccount(currentAccount());
+
+            await service.passwordReset(
+                { token: 'secret-token', password: 'secret-password', passwordConfirm: 'secret-password' },
+                res
+            );
+
+            const recorded = JSON.stringify(auditService.record.mock.calls);
+            expect(recorded).not.toContain('secret-token');
+            expect(recorded).not.toContain('secret-password');
+            expect(recorded).not.toContain('hashed-pw');
+            expect(recorded).not.toContain('stored-hash');
+            expect(recorded).not.toContain('a@b.com');
+        });
+
+        it('fails the reset when the record cannot be written, sending no email and signing nobody in', async () => {
+            findAccount(currentAccount());
+            auditService.record.mockRejectedValue(new Error('audit down'));
+
+            await expect(service.passwordReset(resetInput, res)).rejects.toThrow('audit down');
+
+            expect(emailService.queue).not.toHaveBeenCalled();
+            expect(authService.createCookieLogin).not.toHaveBeenCalled();
+            expect(mfaService.startChallenge).not.toHaveBeenCalled();
+        });
+
         it('counts the reset as a fresh 2FA check, so no second code is sent to the same inbox', async () => {
-            const account = currentAccount({ lastMFAValidatedAt: null });
-            findAccount(account);
-            mockedArgon.hash.mockResolvedValue('hashed-pw');
-            accountRepository.preload.mockResolvedValue({ ...account, firstName: 'F', lastName: 'L' });
-            accountRepository.save.mockResolvedValue({});
-            authService.createCookieLogin.mockResolvedValue('cookie');
+            findAccount(currentAccount({ lastMFAValidatedAt: null }));
 
-            await service.passwordReset({ token: 'token', password: 'a', passwordConfirm: 'a' }, res);
+            await service.passwordReset(resetInput, res);
 
-            const [preloaded] = accountRepository.preload.mock.calls[0] as [Partial<Account>];
-            expect(preloaded.lastMFAValidatedAt).toBeInstanceOf(Date);
-            expect(preloaded.lastMFAValidatedAt).toBe(preloaded.passwordChangedAt);
+            const [, , changes] = manager.update.mock.calls[0] as [unknown, unknown, Partial<Account>];
+            expect(changes.lastMFAValidatedAt).toBeInstanceOf(Date);
+            expect(changes.lastMFAValidatedAt).toBe(changes.passwordChangedAt);
             expect(mfaService.isChallengeRequired).toHaveBeenCalledWith(
-                expect.objectContaining({ lastMFAValidatedAt: preloaded.lastMFAValidatedAt })
+                expect.objectContaining({ lastMFAValidatedAt: changes.lastMFAValidatedAt })
             );
         });
     });

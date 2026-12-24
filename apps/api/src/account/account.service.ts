@@ -470,52 +470,66 @@ export default class AccountService {
      * at login. A successful reset also clears any login lockout, since the new password was set through the account's
      * own email, and counts as a fresh 2FA check for the same reason, the same as verifying the email: the person isn't
      * sent a second code to the inbox they just used.
+     *
+     * The reset runs in one transaction that locks the account's row and checks the token against the stored hash
+     * under that lock, so a link works once even when two requests arrive together. The audit event is written in the
+     * same transaction, with the account as both actor and affected account, and holds no token, password or hash.
      * @throws ForbiddenException when the token is invalid, expired or no longer current, the account is deactivated,
      * or the passwords differ. */
     async passwordReset(data: AccountPasswordResetDTO, res: Response) {
         const logContext = 'AccountService-passwordReset';
 
         const decoded = await this.authService.decodeTokenPasswordReset(data.token);
-
-        const account = await this.accountRepository
-            .createQueryBuilder('account')
-            .addSelect('account.passwordResetToken')
-            .where('account.id = :id', { id: decoded.sub })
-            .getOne();
-
-        if (!account?.passwordResetToken || !(await argon.verify(account.passwordResetToken, data.token))) {
-            this.logger.warn(`Password reset refused for ${decoded.sub}: Token is not the current one.`, logContext);
-            throw new ForbiddenException('This reset link is no longer valid. Try forgot password again.');
-        }
-
-        if (!account.isActive) {
-            this.logger.warn(`Password reset refused for ${account.id}: Account is deactivated.`, logContext);
-            throw new ForbiddenException('Account is deactivated.');
-        }
-
-        if (data.password !== data.passwordConfirm) {
-            this.logger.warn(`Password reset attempt for ${account.id} failed: Passwords do not match.`, logContext);
-            throw new ForbiddenException('Passwords do not match.');
-        }
-
-        const hashedPassword = await argon.hash(data.password);
         const resetAt = new Date();
 
-        const updatedAccount = await this.accountRepository.preload({
-            id: account.id,
-            lastMFAValidatedAt: resetAt,
-            password: hashedPassword,
-            passwordChangedAt: resetAt,
-            passwordResetToken: null,
-            loginAttempts: 0,
-            loginLockedUntil: null
+        const account = await this.accountRepository.manager.transaction(async (manager) => {
+            const locked = await manager
+                .createQueryBuilder(Account, 'account')
+                .addSelect('account.passwordResetToken')
+                .setLock('pessimistic_write')
+                .where('account.id = :id', { id: decoded.sub })
+                .getOne();
+
+            if (!locked?.passwordResetToken || !(await argon.verify(locked.passwordResetToken, data.token))) {
+                this.logger.warn(
+                    `Password reset refused for ${decoded.sub}: Token is not the current one.`,
+                    logContext
+                );
+                throw new ForbiddenException('This reset link is no longer valid. Try forgot password again.');
+            }
+
+            if (!locked.isActive) {
+                this.logger.warn(`Password reset refused for ${locked.id}: Account is deactivated.`, logContext);
+                throw new ForbiddenException('Account is deactivated.');
+            }
+
+            if (data.password !== data.passwordConfirm) {
+                this.logger.warn(`Password reset attempt for ${locked.id} failed: Passwords do not match.`, logContext);
+                throw new ForbiddenException('Passwords do not match.');
+            }
+
+            await manager.update(Account, locked.id, {
+                lastMFAValidatedAt: resetAt,
+                password: await argon.hash(data.password),
+                passwordChangedAt: resetAt,
+                passwordResetToken: null,
+                loginAttempts: 0,
+                loginLockedUntil: null
+            });
+
+            await this.auditService.record(manager, {
+                actorId: locked.id,
+                affectedAccountId: locked.id,
+                metadata: {},
+                type: AuditEventType.AccountPasswordReset
+            });
+
+            return locked;
         });
 
-        await this.accountRepository.save(updatedAccount);
-
         await this.emailService.queue(EmailJob.PasswordChanged, {
-            firstName: updatedAccount.firstName,
-            recipient: EmailService.recipient(updatedAccount)
+            firstName: account.firstName,
+            recipient: EmailService.recipient(account)
         });
         this.logger.debug(`Password reset successful for ${account.id}`, logContext);
 
