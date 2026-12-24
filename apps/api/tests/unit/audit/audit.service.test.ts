@@ -384,6 +384,50 @@ describe('AuditService', () => {
         });
     });
 
+    describe('organization.invitation.revoked', () => {
+        const revoked: AuditEventInput = {
+            actorId: event.actorId,
+            affectedAccountId: event.actorId,
+            metadata: { invitationId: '7d9f3a52-1c8e-4b6a-9e0d-2a4c6e8f1b05', role: AccountRole.OrganizationMember },
+            organizationId: event.organizationId,
+            type: AuditEventType.OrganizationInvitationRevoked
+        };
+
+        /** Records `changes` applied to the valid revocation. */
+        const recordRevoked = (changes: object) =>
+            service.record(managerIn(true), Object.assign({ ...revoked }, changes) as AuditEventInput);
+
+        it('writes the invitation and its role with the organization', async () => {
+            await service.record(managerIn(true), revoked);
+
+            expect(insert).toHaveBeenCalledWith(AuditEvent, {
+                ...revoked,
+                metadata: { invitationId: '7d9f3a52-1c8e-4b6a-9e0d-2a4c6e8f1b05', role: 'organization:member' }
+            });
+        });
+
+        it.each<object>([
+            {},
+            { role: AccountRole.OrganizationAdmin },
+            { invitationId: 'not-a-uuid', role: AccountRole.OrganizationAdmin },
+            { invitationId: '7d9f3a52-1c8e-4b6a-9e0d-2a4c6e8f1b05', role: AccountRole.PlatformAgent }
+        ])('refuses the metadata %p', async (metadata) => {
+            await expect(recordRevoked({ metadata })).rejects.toThrow('has invalid metadata');
+            expect(insert).not.toHaveBeenCalled();
+        });
+
+        it('refuses an extra field without repeating its value', async () => {
+            const metadata = { ...revoked.metadata, token: 'secret-value-123' };
+
+            await expect(recordRevoked({ metadata })).rejects.toThrow('has invalid metadata: token.');
+            await expect(recordRevoked({ metadata })).rejects.not.toThrow('secret-value');
+        });
+
+        it.each([undefined, null, 'not-a-uuid'])('needs an organization (%p)', async (organizationId) => {
+            await expect(recordRevoked({ organizationId })).rejects.toThrow('needs a UUID for organizationId.');
+        });
+    });
+
     describe('account.role.changed', () => {
         const orgChange: AuditEventInput = {
             actorId: event.actorId,

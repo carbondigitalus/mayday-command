@@ -8,6 +8,7 @@ import { EntityManager } from 'typeorm';
 import AccountActivatedMetadata from './metadata/account-activated.metadata';
 import AccountRoleChangedMetadata from './metadata/account-role-changed.metadata';
 import OrganizationInvitationAcceptedMetadata from './metadata/organization-invitation-accepted.metadata';
+import OrganizationInvitationRevokedMetadata from './metadata/organization-invitation-revoked.metadata';
 import OrganizationInvitationSentMetadata from './metadata/organization-invitation-sent.metadata';
 import OrganizationMembershipGrantedMetadata from './metadata/organization-membership-granted.metadata';
 import OrganizationMembershipRemovedMetadata from './metadata/organization-membership-removed.metadata';
@@ -32,6 +33,10 @@ const rulesByType: Record<AuditEventType, AuditEventRules> = {
     [AuditEventType.AccountDeactivated]: { metadata: null, organization: 'none' },
     [AuditEventType.OrganizationInvitationAccepted]: {
         metadata: OrganizationInvitationAcceptedMetadata,
+        organization: 'required'
+    },
+    [AuditEventType.OrganizationInvitationRevoked]: {
+        metadata: OrganizationInvitationRevokedMetadata,
         organization: 'required'
     },
     [AuditEventType.OrganizationInvitationSent]: {

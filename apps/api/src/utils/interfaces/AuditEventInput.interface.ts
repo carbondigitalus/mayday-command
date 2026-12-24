@@ -100,6 +100,24 @@ export interface OrganizationInvitationAcceptedEvent {
     };
 }
 
+/** An outstanding invitation to an organization was revoked. The invitee often has no account, so the revoking
+ * account is both the actor and the affected account. */
+export interface OrganizationInvitationRevokedEvent {
+    type: AuditEventType.OrganizationInvitationRevoked;
+    /** The account that revoked the invitation, or sent the one that replaced it. */
+    actorId: string;
+    /** The same account, since the invitee may have none. */
+    affectedAccountId: string;
+    /** The organization the invitation was to. */
+    organizationId: string;
+    metadata: {
+        /** The invitation that was revoked. */
+        invitationId: string;
+        /** The role it offered. */
+        role: AccountRole;
+    };
+}
+
 /** An invitation to an organization was sent. The invited email address often has no account, so the sender is both
  * the actor and the affected account. */
 export interface OrganizationInvitationSentEvent {
@@ -139,6 +157,7 @@ type AuditEventInput =
     | AccountActivatedEvent
     | AccountDeactivatedEvent
     | OrganizationInvitationAcceptedEvent
+    | OrganizationInvitationRevokedEvent
     | OrganizationInvitationSentEvent
     | OrganizationRoleChangedEvent
     | PlatformRoleChangedEvent
