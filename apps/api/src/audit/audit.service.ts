@@ -6,6 +6,7 @@ import { EntityManager } from 'typeorm';
 
 // Custom Modules
 import AccountActivatedMetadata from './metadata/account-activated.metadata';
+import AccountMFAChangedMetadata from './metadata/account-mfa-changed.metadata';
 import AccountRoleChangedMetadata from './metadata/account-role-changed.metadata';
 import OrganizationInvitationAcceptedMetadata from './metadata/organization-invitation-accepted.metadata';
 import OrganizationInvitationRevokedMetadata from './metadata/organization-invitation-revoked.metadata';
@@ -29,6 +30,7 @@ interface AuditEventRules {
 /** The rules for each event type. A new type without rules here doesn't compile. */
 const rulesByType: Record<AuditEventType, AuditEventRules> = {
     [AuditEventType.AccountActivated]: { metadata: AccountActivatedMetadata, organization: 'none' },
+    [AuditEventType.AccountMFAChanged]: { metadata: AccountMFAChangedMetadata, organization: 'none' },
     [AuditEventType.AccountPasswordReset]: { metadata: null, organization: 'none' },
     [AuditEventType.AccountRoleChanged]: { metadata: AccountRoleChangedMetadata, organization: 'by-scope' },
     [AuditEventType.AccountDeactivated]: { metadata: null, organization: 'none' },
