@@ -1,3 +1,6 @@
+// NPM Modules
+import { DataSource } from 'typeorm';
+
 // Custom Modules
 import {
     accountRepository,
@@ -11,9 +14,15 @@ import createIntegrationApp, { IntegrationApp } from './support/app';
 import Client from './support/client';
 import { tokenOf } from './support/mailbox';
 import AccountService from 'src/account/account.service';
+import AuditEvent from 'src/database/audit-event.entity';
+import AuditEventType from 'src/utils/enums/AuditEventType.enum';
 
 /** The password the tests change to. It meets the API's strength rule. */
 const newPassword = 'Another-Horse-7-Battery';
+
+/** The passwords two simultaneous resets try to set, and the one a reused link tries to set. */
+const racingPasswords = [`${newPassword}-A`, `${newPassword}-B`];
+const reusedPassword = `${newPassword}-C`;
 
 /** The subject of the email that carries a reset link. */
 const resetSubject = /^Reset your/;
@@ -70,6 +79,14 @@ describe('password change and reset', () => {
     /** `PATCH /account/password-reset`, which sets `newPassword` unless told otherwise. */
     function reset(client: Client, token: string, password = newPassword) {
         return client.patch('/account/password-reset', { password, passwordConfirm: password, token });
+    }
+
+    /** The completed-reset events recorded for `accountID`. */
+    function resetsFor(accountID: string): Promise<AuditEvent[]> {
+        return harness.app
+            .get(DataSource)
+            .getRepository(AuditEvent)
+            .findBy({ affectedAccountId: accountID, type: AuditEventType.AccountPasswordReset });
     }
 
     it('D1. changes the password, so the old one stops working and the new one works', async () => {
@@ -235,5 +252,111 @@ describe('password change and reset', () => {
 
         expect((await login(account.email, testPassword)).status).toBe(201);
         expect((await login(account.email, newPassword)).status).toBe(403);
+    });
+
+    it('D8. records one event for a completed reset, with the account as actor and nothing secret', async () => {
+        const account = await verifiedAccount('recorded@example.com');
+        const token = await requestResetToken(account.email);
+
+        expect(await resetsFor(account.id)).toEqual([]);
+
+        const before = Date.now();
+        const done = await reset(harness.client(), token);
+
+        expect(done.status).toBe(200);
+
+        const events = await resetsFor(account.id);
+
+        expect(events).toHaveLength(1);
+        expect(events[0]).toMatchObject({
+            actorId: account.id,
+            affectedAccountId: account.id,
+            metadata: {},
+            organizationId: null,
+            type: AuditEventType.AccountPasswordReset
+        });
+        expect(events[0].createdOn.getTime()).toBeGreaterThan(before - 60_000);
+
+        const stored = JSON.stringify(events);
+
+        expect(stored).not.toContain(token);
+        expect(stored).not.toContain(newPassword);
+        expect(stored).not.toContain('$argon2');
+        expect(stored).not.toContain(account.email);
+    });
+
+    it('D9. records a reset once, however many times its link is used afterwards', async () => {
+        const account = await verifiedAccount('once@example.com');
+        const token = await requestResetToken(account.email);
+
+        expect((await reset(harness.client(), token)).status).toBe(200);
+        expect((await reset(harness.client(), token, reusedPassword)).status).toBe(403);
+        expect((await reset(harness.client(), token)).status).toBe(403);
+        expect(await resetsFor(account.id)).toHaveLength(1);
+    });
+
+    it('D10. lets one of two simultaneous resets with the same link win, and records one event', async () => {
+        const account = await verifiedAccount('racing@example.com');
+        const token = await requestResetToken(account.email);
+
+        const results = await Promise.all([
+            reset(harness.client(), token, racingPasswords[0]),
+            reset(harness.client(), token, racingPasswords[1])
+        ]);
+
+        expect(results.map((result) => result.status).sort()).toEqual([200, 403]);
+        expect(await resetsFor(account.id)).toHaveLength(1);
+    });
+
+    it('D11. records nothing for a refused reset', async () => {
+        const account = await verifiedAccount('refused-reset@example.com');
+        const first = await requestResetToken(account.email);
+        const second = await requestResetToken(account.email);
+
+        expect((await reset(harness.client(), first)).status).toBe(403);
+        expect((await reset(harness.client(), 'not-a-token')).status).toBe(403);
+
+        const mismatch = await harness.client().patch('/account/password-reset', {
+            password: newPassword,
+            passwordConfirm: `${newPassword}x`,
+            token: second
+        });
+
+        expect(mismatch.status).toBe(403);
+
+        await accountRepository(harness).update({ email: account.email }, { isActive: false });
+
+        expect((await reset(harness.client(), second)).status).toBe(403);
+        expect(await resetsFor(account.id)).toEqual([]);
+    });
+
+    it('D12. fails the reset when the record cannot be written, leaving the password and link as they were', async () => {
+        const account = await verifiedAccount('rolled-back@example.com');
+        const token = await requestResetToken(account.email);
+        const dataSource = harness.app.get(DataSource);
+
+        /** Makes PostgreSQL refuse every new audit row, with the function the table's own triggers use. */
+        await dataSource.query(
+            `CREATE TRIGGER "audit_event_refuse_insert" BEFORE INSERT ON "audit_event"
+             FOR EACH ROW EXECUTE FUNCTION "audit_event_refuse_change"()`
+        );
+
+        try {
+            const refused = await reset(harness.client(), token);
+
+            expect(refused.status).toBe(500);
+        } finally {
+            await dataSource.query(`DROP TRIGGER "audit_event_refuse_insert" ON "audit_event"`);
+        }
+
+        expect(await resetsFor(account.id)).toEqual([]);
+        expect((await login(account.email, newPassword)).status).toBe(403);
+        expect((await login(account.email, testPassword)).status).toBe(201);
+
+        const retried = await reset(harness.client(), token);
+
+        expect(retried.status).toBe(200);
+        expect(await resetsFor(account.id)).toHaveLength(1);
+        expect((await login(account.email, newPassword)).status).toBe(201);
     });
 });

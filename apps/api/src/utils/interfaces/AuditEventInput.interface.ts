@@ -21,6 +21,19 @@ export interface AccountActivatedEvent {
     };
 }
 
+/** An account set a new password through the emailed reset link, which only the account's own inbox can complete, so
+ * it is both the actor and the affected account. It belongs to no organization and stores no details: no token,
+ * password or hash. */
+export interface AccountPasswordResetEvent {
+    type: AuditEventType.AccountPasswordReset;
+    /** The account that completed the reset. */
+    actorId: string;
+    /** The same account, since the reset changed its own password. */
+    affectedAccountId: string;
+    organizationId?: never;
+    metadata: Record<string, never>;
+}
+
 /** An account's role in one organization changed. */
 export interface OrganizationRoleChangedEvent {
     type: AuditEventType.AccountRoleChanged;
@@ -156,6 +169,7 @@ export interface OrganizationMembershipRemovedEvent {
 type AuditEventInput =
     | AccountActivatedEvent
     | AccountDeactivatedEvent
+    | AccountPasswordResetEvent
     | OrganizationInvitationAcceptedEvent
     | OrganizationInvitationRevokedEvent
     | OrganizationInvitationSentEvent

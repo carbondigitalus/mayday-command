@@ -455,6 +455,69 @@ const failScan = (name, count, lines) => {
     throw new Error(`${name} found ${count} ${count === 1 ? 'problem' : 'problems'}. Fix them, then run it again.`);
 };
 
+/** The gitleaks image. Keep it the same version as the Secret Scan job in `.github/workflows/pr-checks.yaml`, so
+ * pre-flight finds what the pull request check would. */
+const gitleaksImage = 'zricethezav/gitleaks:v8.30.1';
+
+/** Where this branch left `main`, the way the pull request check bounds its scan, or `null` when neither
+ * `origin/main` nor `main` exists here. */
+const branchBase = () => {
+    for (const ref of ['origin/main', 'main']) {
+        const { status, stdout } = spawnSync('git', ['merge-base', ref, 'HEAD'], { cwd: __dirname, encoding: 'utf8' });
+
+        if (status === 0 && stdout.trim()) {
+            return stdout.trim();
+        }
+    }
+
+    return null;
+};
+
+/** Scans for secrets with gitleaks, in a container. It reads the commits this branch has added since `main`, which
+ * is what the pull request's Secret Scan reads, then the changes not committed yet, so a leak is found before it is
+ * in any commit. Without a `main` to compare to it reads the whole history.
+ *
+ * Findings are redacted, so the secret itself never reaches the terminal. Any finding fails the task. */
+gulp.task('scan:secrets', async () => {
+    requireDocker();
+
+    const base = branchBase();
+    const scans = [
+        {
+            label: base ? `commits since ${base.slice(0, 7)}` : 'all commits',
+            logOptions: base ? [`--log-opts=${base}..HEAD`] : []
+        },
+        { label: 'uncommitted changes', logOptions: ['--pre-commit'] }
+    ];
+
+    for (const { label, logOptions } of scans) {
+        const flags = ['--redact', '--no-banner', '--no-color', '--exit-code', '1', ...logOptions].join(' ');
+        const { output, status } = docker([
+            'run',
+            '--rm',
+            '--volume',
+            `${__dirname}:/repo:ro`,
+            '--entrypoint',
+            '/bin/sh',
+            gitleaksImage,
+            '-c',
+            `git config --global --add safe.directory /repo && cd /repo && gitleaks git /repo ${flags}`
+        ]);
+
+        if (status === 1) {
+            const count = Number(/leaks found: (\d+)/.exec(output)?.[1] ?? 1);
+
+            failScan('scan:secrets', count, [`Secrets found in ${label}:`, output]);
+        }
+
+        if (status !== 0) {
+            throw new Error(`scan:secrets could not run gitleaks on the ${label}:\n${output}`);
+        }
+    }
+
+    console.log('scan:secrets found no secrets.');
+});
+
 /** Scans the whole repository with SonarQube Community Build. It starts a throwaway server in Docker, runs the
  * scanner against `sonar-project.properties`, and removes the server. Nothing the server learns is kept.
  *
@@ -763,4 +826,4 @@ const workspaceTasks = workspaces.map(({ checks, name }) => {
     return workspaceTask;
 });
 
-gulp.task('pre-flight', gulp.series('env:check', workspaceTasks, 'scan:sonar', 'scan:zap'));
+gulp.task('pre-flight', gulp.series('env:check', 'scan:secrets', workspaceTasks, 'scan:sonar', 'scan:zap'));
