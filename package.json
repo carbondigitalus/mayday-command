@@ -18,6 +18,7 @@
         "lint": "turbo lint",
         "lint:check": "turbo lint:check",
         "preflight": "gulp pre-flight",
+        "scan:secrets": "gulp scan:secrets",
         "scan:sonar": "gulp scan:sonar",
         "scan:zap": "gulp scan:zap",
         "start:api:prod": "npm run start:prod --workspace=@mayday-command/api",

@@ -68,15 +68,16 @@ It runs `gulpfile.cjs`, which goes through the workspaces one at a time, package
 | Order | Workspace         | Checks, in order                                                                                          |
 | ----- | ----------------- | --------------------------------------------------------------------------------------------------------- |
 | 0     | root              | `env:check` (compares each app's code, `packages/typescript-config` types and `.env.example` file)        |
-| 1     | `jest-config`     | `audit`, `typecheck`, `build`                                                                             |
-| 2     | `utils`           | `audit`, `typecheck`, `test:unit`, `build`                                                                |
-| 3     | `a11y-testing`    | `audit`, `typecheck`, `test:unit`, `build`                                                                |
-| 4     | `branding-config` | `audit`, `typecheck`, `test:unit`, `build`                                                                |
-| 5     | `api`             | `audit`, `format`, `lint`, `typecheck`, `test:unit`, `test:e2e`, `test:integration`, `build`              |
-| 6     | `portal`          | `audit`, `format`, `lint`, `typecheck`, `test:unit`, `test:e2e`, `test:integration`, `test:a11y`, `build` |
-| 7     | `web`             | `audit`, `lint`, `typecheck`, `test:a11y`, `build`                                                        |
-| 8     | `docs`            | `audit`, `format`, `typecheck`, `build`                                                                   |
-| 9     | root              | `scan:sonar`, `scan:zap` (both need Docker)                                                               |
+| 1     | root              | `scan:secrets` (gitleaks, needs Docker)                                                                   |
+| 2     | `jest-config`     | `audit`, `typecheck`, `build`                                                                             |
+| 3     | `utils`           | `audit`, `typecheck`, `test:unit`, `build`                                                                |
+| 4     | `a11y-testing`    | `audit`, `typecheck`, `test:unit`, `build`                                                                |
+| 5     | `branding-config` | `audit`, `typecheck`, `test:unit`, `build`                                                                |
+| 6     | `api`             | `audit`, `format`, `lint`, `typecheck`, `test:unit`, `test:e2e`, `test:integration`, `build`              |
+| 7     | `portal`          | `audit`, `format`, `lint`, `typecheck`, `test:unit`, `test:e2e`, `test:integration`, `test:a11y`, `build` |
+| 8     | `web`             | `audit`, `lint`, `typecheck`, `test:a11y`, `build`                                                        |
+| 9     | `docs`            | `audit`, `format`, `typecheck`, `build`                                                                   |
+| 10    | root              | `scan:sonar`, `scan:zap` (both need Docker)                                                               |
 
 `gulpfile.cjs` is the source of truth. When a workspace gains, loses, or renames one of these scripts, or a workspace is added or removed, update the list in `gulpfile.cjs` and this table in the same change.
 
