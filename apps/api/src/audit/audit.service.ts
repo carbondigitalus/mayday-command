@@ -32,6 +32,7 @@ const rulesByType: Record<AuditEventType, AuditEventRules> = {
     [AuditEventType.AccountActivated]: { metadata: AccountActivatedMetadata, organization: 'none' },
     [AuditEventType.AccountEmailChanged]: { metadata: null, organization: 'none' },
     [AuditEventType.AccountMFAChanged]: { metadata: AccountMFAChangedMetadata, organization: 'none' },
+    [AuditEventType.AccountPasswordChanged]: { metadata: null, organization: 'none' },
     [AuditEventType.AccountPasswordReset]: { metadata: null, organization: 'none' },
     [AuditEventType.AccountRoleChanged]: { metadata: AccountRoleChangedMetadata, organization: 'by-scope' },
     [AuditEventType.AccountDeactivated]: { metadata: null, organization: 'none' },

@@ -330,6 +330,10 @@ export default class AccountService {
      * The current password has to be given as well as an open session, and wrong guesses are counted and locked out
      * like login's, so a stolen session can't be used to guess it. The count is reserved before the check, so
      * parallel guesses can't all read the same count.
+     *
+     * The new password and its audit event are written in one transaction, with the account as both actor and
+     * affected account and no password or hash in the event, so a change that can't be recorded isn't made. The email
+     * and the session cookie follow once it has committed.
      * @throws ForbiddenException when the account no longer exists, a password is wrong, the new and confirmed
      * passwords differ, or the new one equals the current one.
      * @throws TooManyRequestsException when locked. */
@@ -338,7 +342,14 @@ export default class AccountService {
 
         const account = await this.accountRepository.findOne({
             where: { id: accountID },
-            select: { id: true, email: true, password: true, passwordChangeLockedUntil: true }
+            select: {
+                email: true,
+                firstName: true,
+                id: true,
+                lastName: true,
+                password: true,
+                passwordChangeLockedUntil: true
+            }
         });
 
         if (!account) {
@@ -388,17 +399,20 @@ export default class AccountService {
 
         const hashedPassword = await argon.hash(data.password);
 
-        const updatedAccount = await this.accountRepository.preload({
-            id: account.id,
-            password: hashedPassword,
-            passwordChangedAt: new Date()
+        await this.accountRepository.manager.transaction(async (manager) => {
+            await manager.update(Account, account.id, { password: hashedPassword, passwordChangedAt: new Date() });
+
+            await this.auditService.record(manager, {
+                actorId: account.id,
+                affectedAccountId: account.id,
+                metadata: {},
+                type: AuditEventType.AccountPasswordChanged
+            });
         });
 
-        await this.accountRepository.save(updatedAccount);
-
         await this.emailService.queue(EmailJob.PasswordChanged, {
-            firstName: updatedAccount.firstName,
-            recipient: EmailService.recipient(updatedAccount)
+            firstName: account.firstName,
+            recipient: EmailService.recipient(account)
         });
         this.logger.debug(`Password updated successfully for ${account.id}`, logContext);
 

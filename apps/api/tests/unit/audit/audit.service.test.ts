@@ -430,6 +430,63 @@ describe('AuditService', () => {
         });
     });
 
+    describe('account.password.changed', () => {
+        const passwordChanged: AuditEventInput = {
+            actorId: event.actorId,
+            affectedAccountId: event.affectedAccountId,
+            metadata: {},
+            type: AuditEventType.AccountPasswordChanged
+        };
+
+        /** Records `changes` applied to the valid change. */
+        const recordPasswordChanged = (changes: object) =>
+            service.record(managerIn(true), Object.assign({ ...passwordChanged }, changes) as AuditEventInput);
+
+        it('writes an account-wide event with no organization and no metadata', async () => {
+            await service.record(managerIn(true), passwordChanged);
+
+            expect(insert).toHaveBeenCalledWith(AuditEvent, {
+                actorId: event.actorId,
+                affectedAccountId: event.affectedAccountId,
+                metadata: {},
+                organizationId: undefined,
+                type: AuditEventType.AccountPasswordChanged
+            });
+        });
+
+        it('accepts an organization ID of null', async () => {
+            await recordPasswordChanged({ organizationId: null });
+
+            expect(insert).toHaveBeenCalledTimes(1);
+        });
+
+        it('refuses an organization', async () => {
+            await expect(recordPasswordChanged({ organizationId: event.organizationId })).rejects.toThrow(
+                'belongs to no organization.'
+            );
+            expect(insert).not.toHaveBeenCalled();
+        });
+
+        it.each<object>([{ password: 'hunter2-secret' }, { constructor: 'x' }, { reason: 'because' }])(
+            'refuses the metadata %p',
+            async (metadata) => {
+                await expect(recordPasswordChanged({ metadata })).rejects.toThrow('has invalid metadata');
+                await expect(recordPasswordChanged({ metadata })).rejects.not.toThrow('hunter2');
+                expect(insert).not.toHaveBeenCalled();
+            }
+        );
+
+        it.each([undefined, null, [], 'text'])('refuses metadata of %p', async (metadata) => {
+            await expect(recordPasswordChanged({ metadata })).rejects.toThrow('needs an object for metadata.');
+        });
+
+        it.each(['actorId', 'affectedAccountId'])('still needs a UUID for %s', async (field) => {
+            await expect(recordPasswordChanged({ [field]: 'not-a-uuid' })).rejects.toThrow(
+                `needs a UUID for ${field}.`
+            );
+        });
+    });
+
     describe('account.email.changed', () => {
         const emailChanged: AuditEventInput = {
             actorId: event.actorId,
