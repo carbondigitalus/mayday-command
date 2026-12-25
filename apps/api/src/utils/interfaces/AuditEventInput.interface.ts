@@ -23,6 +23,18 @@ export interface AccountActivatedEvent {
     };
 }
 
+/** An account's primary sign-in address changed. It belongs to no organization, and stores no personal data: neither
+ * the old nor the new address, and no verification token or code. */
+export interface AccountEmailChangedEvent {
+    type: AuditEventType.AccountEmailChanged;
+    /** The account that initiated the change: the account itself, or an administrator if one is ever allowed to. */
+    actorId: string;
+    /** The account whose address changed. */
+    affectedAccountId: string;
+    organizationId?: never;
+    metadata: Record<string, never>;
+}
+
 /** An account's multi-factor authentication was enrolled, changed, removed or reset. It belongs to no organization,
  * and stores the operation and factor only: no verification code, recovery credential or factor secret. */
 export interface AccountMFAChangedEvent {
@@ -189,6 +201,7 @@ export interface OrganizationMembershipRemovedEvent {
 type AuditEventInput =
     | AccountActivatedEvent
     | AccountDeactivatedEvent
+    | AccountEmailChangedEvent
     | AccountMFAChangedEvent
     | AccountPasswordResetEvent
     | OrganizationInvitationAcceptedEvent
