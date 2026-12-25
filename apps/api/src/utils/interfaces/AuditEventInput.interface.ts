@@ -1,10 +1,12 @@
 // Shared Modules
 import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
+import MFAMethod from '@mayday-command/utils/enums/MFAMethod.enum';
 
 // Custom Modules
 import AccountActivationType from 'src/utils/enums/AccountActivationType.enum';
 import AuditEventType from 'src/utils/enums/AuditEventType.enum';
 import AuditGrantSource from 'src/utils/enums/AuditGrantSource.enum';
+import MFAOperation from 'src/utils/enums/MFAOperation.enum';
 import RoleChangeScope from 'src/utils/enums/RoleChangeScope.enum';
 
 /** An account was activated. It belongs to no organization. */
@@ -18,6 +20,24 @@ export interface AccountActivatedEvent {
     metadata: {
         /** What kind of activation it was. */
         activationType: AccountActivationType;
+    };
+}
+
+/** An account's multi-factor authentication was enrolled, changed, removed or reset. It belongs to no organization,
+ * and stores the operation and factor only: no verification code, recovery credential or factor secret. */
+export interface AccountMFAChangedEvent {
+    type: AuditEventType.AccountMFAChanged;
+    /** The account that made the change: the account itself for its own enrollment or settings, or the
+     * administrator for a reset. */
+    actorId: string;
+    /** The account whose 2FA changed. */
+    affectedAccountId: string;
+    organizationId?: never;
+    metadata: {
+        /** The factor the operation concerns, absent when it concerns all of the account's 2FA. */
+        method?: MFAMethod;
+        /** What was done. */
+        operation: MFAOperation;
     };
 }
 
@@ -169,6 +189,7 @@ export interface OrganizationMembershipRemovedEvent {
 type AuditEventInput =
     | AccountActivatedEvent
     | AccountDeactivatedEvent
+    | AccountMFAChangedEvent
     | AccountPasswordResetEvent
     | OrganizationInvitationAcceptedEvent
     | OrganizationInvitationRevokedEvent

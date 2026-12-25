@@ -4,6 +4,7 @@ import { EntityManager } from 'typeorm';
 
 // Shared Modules
 import AccountRole from '@mayday-command/utils/enums/AccountRole.enum';
+import MFAMethod from '@mayday-command/utils/enums/MFAMethod.enum';
 
 // Custom Modules
 import AuditModule from 'src/audit/audit.module';
@@ -12,6 +13,7 @@ import AuditEvent from 'src/database/audit-event.entity';
 import AuditEventType from 'src/utils/enums/AuditEventType.enum';
 import AccountActivationType from 'src/utils/enums/AccountActivationType.enum';
 import AuditGrantSource from 'src/utils/enums/AuditGrantSource.enum';
+import MFAOperation from 'src/utils/enums/MFAOperation.enum';
 import RoleChangeScope from 'src/utils/enums/RoleChangeScope.enum';
 import AuditEventInput, {
     OrganizationMembershipGrantedEvent,
@@ -189,6 +191,85 @@ describe('AuditService', () => {
 
         it('still needs the three IDs', async () => {
             await expect(recordGranted({ actorId: undefined })).rejects.toThrow('needs a UUID for actorId.');
+        });
+    });
+
+    describe('account.mfa.changed', () => {
+        const mfaChanged: AuditEventInput = {
+            actorId: event.actorId,
+            affectedAccountId: event.affectedAccountId,
+            metadata: { method: MFAMethod.Email, operation: MFAOperation.Enrolled },
+            type: AuditEventType.AccountMFAChanged
+        };
+
+        /** Records `changes` applied to the valid MFA change. */
+        const recordMFAChanged = (changes: object) =>
+            service.record(managerIn(true), Object.assign({ ...mfaChanged }, changes) as AuditEventInput);
+
+        it('writes an account-wide event with its operation and factor', async () => {
+            await service.record(managerIn(true), mfaChanged);
+
+            expect(insert).toHaveBeenCalledWith(AuditEvent, {
+                actorId: event.actorId,
+                affectedAccountId: event.affectedAccountId,
+                metadata: { method: 'email', operation: 'enrolled' },
+                organizationId: undefined,
+                type: AuditEventType.AccountMFAChanged
+            });
+        });
+
+        it.each(Object.values(MFAOperation))('accepts the operation %s', async (operation) => {
+            await recordMFAChanged({ metadata: { method: MFAMethod.Email, operation } });
+
+            expect(insert).toHaveBeenCalledTimes(1);
+        });
+
+        it('accepts an operation with no factor, such as an administrative reset of all 2FA', async () => {
+            await recordMFAChanged({ metadata: { operation: MFAOperation.AdministrativeReset } });
+
+            expect(insert).toHaveBeenCalledTimes(1);
+        });
+
+        it.each<object>([
+            {},
+            { method: MFAMethod.Email },
+            { method: MFAMethod.Email, operation: 'disabled' },
+            { method: MFAMethod.Email, operation: undefined }
+        ])('refuses the metadata %p without an operation it knows', async (metadata) => {
+            await expect(recordMFAChanged({ metadata })).rejects.toThrow('has invalid metadata: operation.');
+            expect(insert).not.toHaveBeenCalled();
+        });
+
+        it('refuses a factor it does not know', async () => {
+            await expect(
+                recordMFAChanged({ metadata: { method: 'sms', operation: MFAOperation.Enrolled } })
+            ).rejects.toThrow('has invalid metadata: method.');
+        });
+
+        it.each(['code', 'oneTimePasscode', 'recoveryCode', 'secret', 'constructor'])(
+            'refuses a %s field without repeating its value',
+            async (field) => {
+                const metadata = { operation: MFAOperation.Enrolled, [field]: 'hunter2-secret' };
+
+                await expect(recordMFAChanged({ metadata })).rejects.toThrow('has invalid metadata');
+                await expect(recordMFAChanged({ metadata })).rejects.not.toThrow('hunter2');
+                expect(insert).not.toHaveBeenCalled();
+            }
+        );
+
+        it('refuses an organization', async () => {
+            await expect(recordMFAChanged({ organizationId: event.organizationId })).rejects.toThrow(
+                'belongs to no organization.'
+            );
+            expect(insert).not.toHaveBeenCalled();
+        });
+
+        it.each([undefined, null, [], 'text'])('refuses metadata of %p', async (metadata) => {
+            await expect(recordMFAChanged({ metadata })).rejects.toThrow('needs an object for metadata.');
+        });
+
+        it.each(['actorId', 'affectedAccountId'])('still needs a UUID for %s', async (field) => {
+            await expect(recordMFAChanged({ [field]: 'not-a-uuid' })).rejects.toThrow(`needs a UUID for ${field}.`);
         });
     });
 
