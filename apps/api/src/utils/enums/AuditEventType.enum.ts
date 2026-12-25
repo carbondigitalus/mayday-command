@@ -3,6 +3,8 @@
 enum AuditEventType {
     /** An account was turned on. */
     AccountActivated = 'account.activated',
+    /** An account's primary sign-in address changed. */
+    AccountEmailChanged = 'account.email.changed',
     /** An account's multi-factor authentication was enrolled, changed, removed or reset. */
     AccountMFAChanged = 'account.mfa.changed',
     /** An account set a new password through the emailed reset link. */

@@ -30,6 +30,7 @@ interface AuditEventRules {
 /** The rules for each event type. A new type without rules here doesn't compile. */
 const rulesByType: Record<AuditEventType, AuditEventRules> = {
     [AuditEventType.AccountActivated]: { metadata: AccountActivatedMetadata, organization: 'none' },
+    [AuditEventType.AccountEmailChanged]: { metadata: null, organization: 'none' },
     [AuditEventType.AccountMFAChanged]: { metadata: AccountMFAChangedMetadata, organization: 'none' },
     [AuditEventType.AccountPasswordReset]: { metadata: null, organization: 'none' },
     [AuditEventType.AccountRoleChanged]: { metadata: AccountRoleChangedMetadata, organization: 'by-scope' },
