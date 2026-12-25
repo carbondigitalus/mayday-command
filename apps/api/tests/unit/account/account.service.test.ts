@@ -658,13 +658,18 @@ describe('AccountService', () => {
         it('asks for the stored password hash, which is not selected by default', async () => {
             accountRepository.findOne.mockResolvedValue({ id: '1', email: 'a@b.com', password: 'stored-hash' });
             mockedArgon.hash.mockResolvedValue('hashed-pw');
-            accountRepository.preload.mockResolvedValue({ id: '1' });
-            accountRepository.save.mockResolvedValue({ id: '1' });
 
             await service.passwordChange('1', { currentPassword: 'old-pw', password: 'a', passwordConfirm: 'a' }, res);
 
             expect(accountRepository.findOne).toHaveBeenCalledWith({
-                select: { email: true, id: true, password: true, passwordChangeLockedUntil: true },
+                select: {
+                    email: true,
+                    firstName: true,
+                    id: true,
+                    lastName: true,
+                    password: true,
+                    passwordChangeLockedUntil: true
+                },
                 where: { id: '1' }
             });
             expect(mockedArgon.verify).toHaveBeenCalledWith('stored-hash', 'old-pw');
@@ -679,7 +684,8 @@ describe('AccountService', () => {
             ).rejects.toThrow(new ForbiddenException('Current password is incorrect. 4 attempts remaining.'));
 
             expect(mockedArgon.hash).not.toHaveBeenCalled();
-            expect(accountRepository.save).not.toHaveBeenCalled();
+            expect(manager.update).not.toHaveBeenCalled();
+            expect(auditService.record).not.toHaveBeenCalled();
             expect(emailService.queue).not.toHaveBeenCalled();
             expect(authService.createCookieLogin).not.toHaveBeenCalled();
         });
@@ -725,20 +731,16 @@ describe('AccountService', () => {
                 passwordChangeLockedUntil: new Date(Date.now() - 1000)
             });
             mockedArgon.hash.mockResolvedValue('hashed-pw');
-            accountRepository.preload.mockResolvedValue({ id: '1' });
-            accountRepository.save.mockResolvedValue({ id: '1' });
 
             await service.passwordChange('1', { currentPassword: 'old-pw', password: 'a', passwordConfirm: 'a' }, res);
 
-            expect(accountRepository.save).toHaveBeenCalled();
+            expect(manager.update).toHaveBeenCalled();
         });
 
         it('clears the attempt count when the current password is right', async () => {
             accountRepository.findOne.mockResolvedValue({ id: '1', email: 'a@b.com', password: 'stored-hash' });
             reserveAttempt(3);
             mockedArgon.hash.mockResolvedValue('hashed-pw');
-            accountRepository.preload.mockResolvedValue({ id: '1' });
-            accountRepository.save.mockResolvedValue({ id: '1' });
 
             await service.passwordChange('1', { currentPassword: 'old-pw', password: 'a', passwordConfirm: 'a' }, res);
 
@@ -760,7 +762,8 @@ describe('AccountService', () => {
             ).rejects.toThrow(new ForbiddenException('New password must be different from your current password.'));
 
             expect(mockedArgon.hash).not.toHaveBeenCalled();
-            expect(accountRepository.save).not.toHaveBeenCalled();
+            expect(manager.update).not.toHaveBeenCalled();
+            expect(auditService.record).not.toHaveBeenCalled();
             expect(authService.createCookieLogin).not.toHaveBeenCalled();
         });
 
@@ -789,17 +792,9 @@ describe('AccountService', () => {
         });
 
         it('updates the password on success', async () => {
-            const user = { id: '1', email: 'a@b.com', password: 'stored-hash' };
-            const updatedUser = {
-                id: '1',
-                email: 'a@b.com',
-                firstName: 'F',
-                lastName: 'L'
-            };
+            const user = { id: '1', email: 'a@b.com', firstName: 'F', lastName: 'L', password: 'stored-hash' };
             accountRepository.findOne.mockResolvedValue(user);
             mockedArgon.hash.mockResolvedValue('hashed-pw');
-            accountRepository.preload.mockResolvedValue(updatedUser);
-            accountRepository.save.mockResolvedValue(updatedUser);
             authService.createCookieLogin.mockResolvedValue('cookie');
 
             const result = await service.passwordChange(
@@ -809,6 +804,10 @@ describe('AccountService', () => {
             );
 
             expect(mockedArgon.hash).toHaveBeenCalledWith('a');
+            expect(manager.update).toHaveBeenCalledWith(Account, '1', {
+                password: 'hashed-pw',
+                passwordChangedAt: expect.any(Date)
+            });
             expect(emailService.queue).toHaveBeenCalledWith(
                 EmailJob.PasswordChanged,
                 expect.objectContaining({ recipient: expect.objectContaining({ address: 'a@b.com' }) })
@@ -817,6 +816,56 @@ describe('AccountService', () => {
             // already authenticated: re-issuing the cookie must not trigger a 2FA challenge
             expect(mfaService.isChallengeRequired).not.toHaveBeenCalled();
             expect(result).toBe('cookie');
+        });
+
+        it('records the change in the same transaction, after the update, with the account as actor and affected', async () => {
+            accountRepository.findOne.mockResolvedValue({ id: '1', email: 'a@b.com', password: 'stored-hash' });
+            mockedArgon.hash.mockResolvedValue('hashed-pw');
+
+            await service.passwordChange('1', { currentPassword: 'old-pw', password: 'a', passwordConfirm: 'a' }, res);
+
+            expect(accountRepository.manager.transaction).toHaveBeenCalledTimes(1);
+            expect(auditService.record).toHaveBeenCalledTimes(1);
+            expect(auditService.record).toHaveBeenCalledWith(manager, {
+                actorId: '1',
+                affectedAccountId: '1',
+                metadata: {},
+                type: AuditEventType.AccountPasswordChanged
+            });
+            expect(manager.update.mock.invocationCallOrder[0]).toBeLessThan(
+                auditService.record.mock.invocationCallOrder[0]
+            );
+        });
+
+        it('keeps the passwords, the hashes and the email out of the recorded event', async () => {
+            accountRepository.findOne.mockResolvedValue({ id: '1', email: 'a@b.com', password: 'stored-hash' });
+            mockedArgon.hash.mockResolvedValue('hashed-pw');
+
+            await service.passwordChange(
+                '1',
+                { currentPassword: 'secret-old', password: 'secret-new', passwordConfirm: 'secret-new' },
+                res
+            );
+
+            const recorded = JSON.stringify(auditService.record.mock.calls);
+            expect(recorded).not.toContain('secret-old');
+            expect(recorded).not.toContain('secret-new');
+            expect(recorded).not.toContain('hashed-pw');
+            expect(recorded).not.toContain('stored-hash');
+            expect(recorded).not.toContain('a@b.com');
+        });
+
+        it('fails the change when the record cannot be written, sending no email and reissuing no cookie', async () => {
+            accountRepository.findOne.mockResolvedValue({ id: '1', email: 'a@b.com', password: 'stored-hash' });
+            mockedArgon.hash.mockResolvedValue('hashed-pw');
+            auditService.record.mockRejectedValue(new Error('audit down'));
+
+            await expect(
+                service.passwordChange('1', { currentPassword: 'old-pw', password: 'a', passwordConfirm: 'a' }, res)
+            ).rejects.toThrow('audit down');
+
+            expect(emailService.queue).not.toHaveBeenCalled();
+            expect(authService.createCookieLogin).not.toHaveBeenCalled();
         });
     });
 

@@ -53,6 +53,18 @@ export interface AccountMFAChangedEvent {
     };
 }
 
+/** A signed-in account changed its own password. It belongs to no organization and stores no details: no password or
+ * hash. */
+export interface AccountPasswordChangedEvent {
+    type: AuditEventType.AccountPasswordChanged;
+    /** The account that changed its password, from its session. */
+    actorId: string;
+    /** The same account, since the change was to its own password. */
+    affectedAccountId: string;
+    organizationId?: never;
+    metadata: Record<string, never>;
+}
+
 /** An account set a new password through the emailed reset link, which only the account's own inbox can complete, so
  * it is both the actor and the affected account. It belongs to no organization and stores no details: no token,
  * password or hash. */
@@ -203,6 +215,7 @@ type AuditEventInput =
     | AccountDeactivatedEvent
     | AccountEmailChangedEvent
     | AccountMFAChangedEvent
+    | AccountPasswordChangedEvent
     | AccountPasswordResetEvent
     | OrganizationInvitationAcceptedEvent
     | OrganizationInvitationRevokedEvent

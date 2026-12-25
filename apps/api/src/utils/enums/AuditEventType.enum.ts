@@ -7,6 +7,8 @@ enum AuditEventType {
     AccountEmailChanged = 'account.email.changed',
     /** An account's multi-factor authentication was enrolled, changed, removed or reset. */
     AccountMFAChanged = 'account.mfa.changed',
+    /** A signed-in account changed its own password. */
+    AccountPasswordChanged = 'account.password.changed',
     /** An account set a new password through the emailed reset link. */
     AccountPasswordReset = 'account.password.reset',
     /** An account's role changed, in one organization or on the platform. */

@@ -89,6 +89,29 @@ describe('password change and reset', () => {
             .findBy({ affectedAccountId: accountID, type: AuditEventType.AccountPasswordReset });
     }
 
+    /** The signed-in password-change events recorded for `accountID`. */
+    function changesFor(accountID: string): Promise<AuditEvent[]> {
+        return harness.app
+            .get(DataSource)
+            .getRepository(AuditEvent)
+            .findBy({ affectedAccountId: accountID, type: AuditEventType.AccountPasswordChanged });
+    }
+
+    /** `PATCH /account/password-change` as `client`, which sets `newPassword` from `testPassword` unless told
+     * otherwise. */
+    function change(
+        client: Client,
+        fields: { currentPassword?: string; password?: string; passwordConfirm?: string } = {}
+    ) {
+        const password = fields.password ?? newPassword;
+
+        return client.patch('/account/password-change', {
+            currentPassword: fields.currentPassword ?? testPassword,
+            password,
+            passwordConfirm: fields.passwordConfirm ?? password
+        });
+    }
+
     it('D1. changes the password, so the old one stops working and the new one works', async () => {
         const account = await verifiedAccount('changer@example.com');
         const client = await signedIn(account.email);
@@ -357,6 +380,102 @@ describe('password change and reset', () => {
 
         expect(retried.status).toBe(200);
         expect(await resetsFor(account.id)).toHaveLength(1);
+        expect((await login(account.email, newPassword)).status).toBe(201);
+    });
+
+    it('D13. records one event for a signed-in password change, with the account as actor and nothing secret', async () => {
+        const account = await verifiedAccount('change-recorded@example.com');
+        const client = await signedIn(account.email);
+
+        expect(await changesFor(account.id)).toEqual([]);
+
+        const before = Date.now();
+        const done = await change(client);
+
+        expect(done.status).toBe(200);
+
+        const events = await changesFor(account.id);
+
+        expect(events).toHaveLength(1);
+        expect(events[0]).toMatchObject({
+            actorId: account.id,
+            affectedAccountId: account.id,
+            metadata: {},
+            organizationId: null,
+            type: AuditEventType.AccountPasswordChanged
+        });
+        expect(events[0].createdOn.getTime()).toBeGreaterThan(before - 60_000);
+
+        const stored = JSON.stringify(events);
+
+        expect(stored).not.toContain(testPassword);
+        expect(stored).not.toContain(newPassword);
+        expect(stored).not.toContain('$argon2');
+        expect(stored).not.toContain(account.email);
+        expect(await resetsFor(account.id)).toEqual([]);
+    });
+
+    it('D14. records nothing for a refused change', async () => {
+        const account = await verifiedAccount('change-refused@example.com');
+        const client = await signedIn(account.email);
+
+        expect((await change(client, { currentPassword: `${testPassword}x` })).status).toBe(403);
+        expect((await change(client, { passwordConfirm: `${newPassword}x` })).status).toBe(403);
+        expect((await change(client, { password: testPassword })).status).toBe(403);
+        expect((await change(harness.client())).status).toBe(401);
+        expect(await changesFor(account.id)).toEqual([]);
+
+        for (let attempt = 1; attempt <= AccountService.maxPasswordAttempts; attempt += 1) {
+            await change(client, { currentPassword: `${testPassword}x` });
+        }
+
+        expect((await change(client)).status).toBe(429);
+        expect(await changesFor(account.id)).toEqual([]);
+        expect((await login(account.email, testPassword)).status).toBe(201);
+    });
+
+    it('D15. keeps a change and a reset apart, each recorded under its own type', async () => {
+        const account = await verifiedAccount('change-and-reset@example.com');
+        const client = await signedIn(account.email);
+
+        expect((await change(client)).status).toBe(200);
+        expect(await changesFor(account.id)).toHaveLength(1);
+        expect(await resetsFor(account.id)).toEqual([]);
+
+        const token = await requestResetToken(account.email);
+
+        expect((await reset(harness.client(), token, reusedPassword)).status).toBe(200);
+        expect(await changesFor(account.id)).toHaveLength(1);
+        expect(await resetsFor(account.id)).toHaveLength(1);
+    });
+
+    it('D16. fails the change when the record cannot be written, leaving the password as it was', async () => {
+        const account = await verifiedAccount('change-rolled-back@example.com');
+        const client = await signedIn(account.email);
+        const dataSource = harness.app.get(DataSource);
+
+        /** Makes PostgreSQL refuse every new audit row, with the function the table's own triggers use. */
+        await dataSource.query(
+            `CREATE TRIGGER "audit_event_refuse_insert" BEFORE INSERT ON "audit_event"
+             FOR EACH ROW EXECUTE FUNCTION "audit_event_refuse_change"()`
+        );
+
+        try {
+            const refused = await change(client);
+
+            expect(refused.status).toBe(500);
+        } finally {
+            await dataSource.query(`DROP TRIGGER "audit_event_refuse_insert" ON "audit_event"`);
+        }
+
+        expect(await changesFor(account.id)).toEqual([]);
+        expect((await login(account.email, newPassword)).status).toBe(403);
+        expect((await login(account.email, testPassword)).status).toBe(201);
+
+        const retried = await change(client);
+
+        expect(retried.status).toBe(200);
+        expect(await changesFor(account.id)).toHaveLength(1);
         expect((await login(account.email, newPassword)).status).toBe(201);
     });
 });
