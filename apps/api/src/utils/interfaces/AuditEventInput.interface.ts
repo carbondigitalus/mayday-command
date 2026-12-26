@@ -8,6 +8,7 @@ import AuditEventType from 'src/utils/enums/AuditEventType.enum';
 import AuditGrantSource from 'src/utils/enums/AuditGrantSource.enum';
 import MFAOperation from 'src/utils/enums/MFAOperation.enum';
 import RoleChangeScope from 'src/utils/enums/RoleChangeScope.enum';
+import TicketExportScope from 'src/utils/enums/TicketExportScope.enum';
 
 /** An account was activated. It belongs to no organization. */
 export interface AccountActivatedEvent {
@@ -208,6 +209,25 @@ export interface OrganizationMembershipRemovedEvent {
     };
 }
 
+/** An export of an organization's tickets finished. The initiating account is both the actor and the affected
+ * account, since the export concerns the organization's tickets rather than another account. It stores no ticket
+ * content, search term, filter value, file name or file. */
+export interface TicketExportCompletedEvent {
+    type: AuditEventType.TicketExportCompleted;
+    /** The account that started the export. */
+    actorId: string;
+    /** The same account, since no other account is involved. */
+    affectedAccountId: string;
+    /** The organization whose tickets were exported. */
+    organizationId: string;
+    metadata: {
+        /** How much of the organization's tickets the export covered. */
+        scope: TicketExportScope;
+        /** How many tickets the export held. */
+        ticketCount?: number;
+    };
+}
+
 /** An event to record, told apart by its `type`. Each new type is added here, with its own required IDs and
  * metadata. */
 type AuditEventInput =
@@ -223,6 +243,7 @@ type AuditEventInput =
     | OrganizationRoleChangedEvent
     | PlatformRoleChangedEvent
     | OrganizationMembershipGrantedEvent
-    | OrganizationMembershipRemovedEvent;
+    | OrganizationMembershipRemovedEvent
+    | TicketExportCompletedEvent;
 
 export default AuditEventInput;

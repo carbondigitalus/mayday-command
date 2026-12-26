@@ -24,6 +24,8 @@ enum AuditEventType {
     /** An account was given access to an organization. */
     OrganizationMembershipGranted = 'organization.membership.granted',
     /** An account was removed from an organization. */
-    OrganizationMembershipRemoved = 'organization.membership.removed'
+    OrganizationMembershipRemoved = 'organization.membership.removed',
+    /** An export of an organization's tickets finished. */
+    TicketExportCompleted = 'ticket.export.completed'
 }
 export default AuditEventType;
