@@ -546,6 +546,57 @@ describe('AuditService', () => {
         });
     });
 
+    describe('ticket.deletion.completed', () => {
+        const deleted: AuditEventInput = {
+            actorId: event.actorId,
+            affectedAccountId: event.actorId,
+            metadata: { ticketId: '7d9f3a52-1c8e-4b6a-9e0d-2a4c6e8f1b05' },
+            organizationId: event.organizationId,
+            type: AuditEventType.TicketDeletionCompleted
+        };
+
+        /** Records `changes` applied to the valid deletion. */
+        const recordDeleted = (changes: object) =>
+            service.record(managerIn(true), Object.assign({ ...deleted }, changes) as AuditEventInput);
+
+        it('writes the ticket ID with the organization', async () => {
+            await service.record(managerIn(true), deleted);
+
+            expect(insert).toHaveBeenCalledWith(AuditEvent, deleted);
+        });
+
+        it.each<object>([{}, { ticketId: 'not-a-uuid' }, { ticketId: 42 }])(
+            'refuses the metadata %p',
+            async (metadata) => {
+                await expect(recordDeleted({ metadata })).rejects.toThrow('has invalid metadata');
+                expect(insert).not.toHaveBeenCalled();
+            }
+        );
+
+        it.each(['subject', 'body', 'requester', 'attachments', 'constructor'])(
+            'refuses the extra field %s without repeating its value',
+            async (field) => {
+                const metadata = { ...deleted.metadata, [field]: 'secret-value-123' };
+
+                await expect(recordDeleted({ metadata })).rejects.toThrow('has invalid metadata');
+                await expect(recordDeleted({ metadata })).rejects.not.toThrow('secret-value');
+                expect(insert).not.toHaveBeenCalled();
+            }
+        );
+
+        it.each([undefined, null, [], 'text'])('refuses metadata of %p', async (metadata) => {
+            await expect(recordDeleted({ metadata })).rejects.toThrow('needs an object for metadata.');
+        });
+
+        it.each([undefined, null, 'not-a-uuid'])('needs an organization (%p)', async (organizationId) => {
+            await expect(recordDeleted({ organizationId })).rejects.toThrow('needs a UUID for organizationId.');
+        });
+
+        it.each(['actorId', 'affectedAccountId'])('still needs a UUID for %s', async (field) => {
+            await expect(recordDeleted({ [field]: 'not-a-uuid' })).rejects.toThrow(`needs a UUID for ${field}.`);
+        });
+    });
+
     describe('ticket.export.completed', () => {
         const exported: AuditEventInput = {
             actorId: event.actorId,

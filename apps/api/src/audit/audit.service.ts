@@ -13,6 +13,7 @@ import OrganizationInvitationRevokedMetadata from './metadata/organization-invit
 import OrganizationInvitationSentMetadata from './metadata/organization-invitation-sent.metadata';
 import OrganizationMembershipGrantedMetadata from './metadata/organization-membership-granted.metadata';
 import OrganizationMembershipRemovedMetadata from './metadata/organization-membership-removed.metadata';
+import TicketDeletionCompletedMetadata from './metadata/ticket-deletion-completed.metadata';
 import TicketExportCompletedMetadata from './metadata/ticket-export-completed.metadata';
 import AuditEvent from 'src/database/audit-event.entity';
 import AuditEventType from 'src/utils/enums/AuditEventType.enum';
@@ -57,6 +58,7 @@ const rulesByType: Record<AuditEventType, AuditEventRules> = {
         metadata: OrganizationMembershipRemovedMetadata,
         organization: 'required'
     },
+    [AuditEventType.TicketDeletionCompleted]: { metadata: TicketDeletionCompletedMetadata, organization: 'required' },
     [AuditEventType.TicketExportCompleted]: { metadata: TicketExportCompletedMetadata, organization: 'required' }
 };
 

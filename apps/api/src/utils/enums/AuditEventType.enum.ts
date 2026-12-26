@@ -25,6 +25,8 @@ enum AuditEventType {
     OrganizationMembershipGranted = 'organization.membership.granted',
     /** An account was removed from an organization. */
     OrganizationMembershipRemoved = 'organization.membership.removed',
+    /** A ticket was permanently deleted. */
+    TicketDeletionCompleted = 'ticket.deletion.completed',
     /** An export of an organization's tickets finished. */
     TicketExportCompleted = 'ticket.export.completed'
 }
