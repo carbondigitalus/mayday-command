@@ -209,6 +209,23 @@ export interface OrganizationMembershipRemovedEvent {
     };
 }
 
+/** A ticket was permanently deleted. The deleting account is both the actor and the affected account, since the
+ * deletion concerns the organization's ticket rather than another account. It stores the ticket's ID and nothing
+ * from the ticket itself, so the event stays after the ticket is gone. */
+export interface TicketDeletionCompletedEvent {
+    type: AuditEventType.TicketDeletionCompleted;
+    /** The account that deleted the ticket. */
+    actorId: string;
+    /** The same account, since no other account is involved. */
+    affectedAccountId: string;
+    /** The organization the ticket belonged to. */
+    organizationId: string;
+    metadata: {
+        /** The ticket that was deleted. */
+        ticketId: string;
+    };
+}
+
 /** An export of an organization's tickets finished. The initiating account is both the actor and the affected
  * account, since the export concerns the organization's tickets rather than another account. It stores no ticket
  * content, search term, filter value, file name or file. */
@@ -244,6 +261,7 @@ type AuditEventInput =
     | PlatformRoleChangedEvent
     | OrganizationMembershipGrantedEvent
     | OrganizationMembershipRemovedEvent
+    | TicketDeletionCompletedEvent
     | TicketExportCompletedEvent;
 
 export default AuditEventInput;
