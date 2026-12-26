@@ -13,6 +13,7 @@ import OrganizationInvitationRevokedMetadata from './metadata/organization-invit
 import OrganizationInvitationSentMetadata from './metadata/organization-invitation-sent.metadata';
 import OrganizationMembershipGrantedMetadata from './metadata/organization-membership-granted.metadata';
 import OrganizationMembershipRemovedMetadata from './metadata/organization-membership-removed.metadata';
+import TicketExportCompletedMetadata from './metadata/ticket-export-completed.metadata';
 import AuditEvent from 'src/database/audit-event.entity';
 import AuditEventType from 'src/utils/enums/AuditEventType.enum';
 import RoleChangeScope from 'src/utils/enums/RoleChangeScope.enum';
@@ -55,7 +56,8 @@ const rulesByType: Record<AuditEventType, AuditEventRules> = {
     [AuditEventType.OrganizationMembershipRemoved]: {
         metadata: OrganizationMembershipRemovedMetadata,
         organization: 'required'
-    }
+    },
+    [AuditEventType.TicketExportCompleted]: { metadata: TicketExportCompletedMetadata, organization: 'required' }
 };
 
 /** Writes the audit history. It is the only way the API adds to it.

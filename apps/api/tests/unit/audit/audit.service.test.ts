@@ -15,6 +15,7 @@ import AccountActivationType from 'src/utils/enums/AccountActivationType.enum';
 import AuditGrantSource from 'src/utils/enums/AuditGrantSource.enum';
 import MFAOperation from 'src/utils/enums/MFAOperation.enum';
 import RoleChangeScope from 'src/utils/enums/RoleChangeScope.enum';
+import TicketExportScope from 'src/utils/enums/TicketExportScope.enum';
 import AuditEventInput, {
     OrganizationMembershipGrantedEvent,
     OrganizationMembershipRemovedEvent
@@ -542,6 +543,76 @@ describe('AuditService', () => {
 
         it.each(['actorId', 'affectedAccountId'])('still needs a UUID for %s', async (field) => {
             await expect(recordEmailChanged({ [field]: 'not-a-uuid' })).rejects.toThrow(`needs a UUID for ${field}.`);
+        });
+    });
+
+    describe('ticket.export.completed', () => {
+        const exported: AuditEventInput = {
+            actorId: event.actorId,
+            affectedAccountId: event.actorId,
+            metadata: { scope: TicketExportScope.Organization, ticketCount: 12 },
+            organizationId: event.organizationId,
+            type: AuditEventType.TicketExportCompleted
+        };
+
+        /** Records `changes` applied to the valid export. */
+        const recordExported = (changes: object) =>
+            service.record(managerIn(true), Object.assign({ ...exported }, changes) as AuditEventInput);
+
+        it('writes the scope and ticket count with the organization', async () => {
+            await service.record(managerIn(true), exported);
+
+            expect(insert).toHaveBeenCalledWith(AuditEvent, {
+                ...exported,
+                metadata: { scope: 'organization', ticketCount: 12 }
+            });
+        });
+
+        it.each(Object.values(TicketExportScope))('accepts the scope %s', async (scope) => {
+            await recordExported({ metadata: { scope, ticketCount: 1 } });
+
+            expect(insert).toHaveBeenCalledTimes(1);
+        });
+
+        it.each<object>([{ ticketCount: 0 }, {}])('accepts the count %p, or none', async (count) => {
+            await recordExported({ metadata: { scope: TicketExportScope.Filtered, ...count } });
+
+            expect(insert).toHaveBeenCalledTimes(1);
+        });
+
+        it.each<object>([
+            {},
+            { ticketCount: 3 },
+            { scope: 'everything' },
+            { scope: TicketExportScope.Ticket, ticketCount: -1 },
+            { scope: TicketExportScope.Ticket, ticketCount: 1.5 },
+            { scope: TicketExportScope.Ticket, ticketCount: '3' }
+        ])('refuses the metadata %p', async (metadata) => {
+            await expect(recordExported({ metadata })).rejects.toThrow('has invalid metadata');
+            expect(insert).not.toHaveBeenCalled();
+        });
+
+        it.each(['subject', 'body', 'search', 'filters', 'fileName', 'file', 'constructor'])(
+            'refuses the extra field %s without repeating its value',
+            async (field) => {
+                const metadata = { ...exported.metadata, [field]: 'secret-value-123' };
+
+                await expect(recordExported({ metadata })).rejects.toThrow('has invalid metadata');
+                await expect(recordExported({ metadata })).rejects.not.toThrow('secret-value');
+                expect(insert).not.toHaveBeenCalled();
+            }
+        );
+
+        it.each([undefined, null, [], 'text'])('refuses metadata of %p', async (metadata) => {
+            await expect(recordExported({ metadata })).rejects.toThrow('needs an object for metadata.');
+        });
+
+        it.each([undefined, null, 'not-a-uuid'])('needs an organization (%p)', async (organizationId) => {
+            await expect(recordExported({ organizationId })).rejects.toThrow('needs a UUID for organizationId.');
+        });
+
+        it.each(['actorId', 'affectedAccountId'])('still needs a UUID for %s', async (field) => {
+            await expect(recordExported({ [field]: 'not-a-uuid' })).rejects.toThrow(`needs a UUID for ${field}.`);
         });
     });
 
