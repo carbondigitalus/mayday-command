@@ -42,4 +42,4 @@ Remove these exceptions, and move the packages back to normal dependencies if yo
 
 ## Supported Versions
 
-Mayday Command is in early development. Security fixes go to the latest release, so upgrade to it to receive them. The upgrade steps are in the [upgrade guide](https://docs.maydaycommand.com/docs/deployment/upgrades), and what the project provides for an operator's own security controls is in [Security and SOC 2](https://docs.maydaycommand.com/docs/operations/security).
+Mayday Command is in early development. Security fixes go to the latest release, so upgrade to it to receive them. The upgrade steps are in the [upgrade guide](https://docs.maydaycommand.com/docs/deployment/upgrades), and what the project provides for an operator's own security controls is in [Security](https://docs.maydaycommand.com/docs/operations/security).

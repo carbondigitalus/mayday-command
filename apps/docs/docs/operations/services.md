@@ -73,7 +73,7 @@ At start-up, an install coming from v0.1.0 has its old membership table copied i
 
 ### Audit history table
 
-`audit_event` holds one row for each audit event: its ID, type, the account that acted, the account affected, the organization if there is one, the time, and details that belong to that type of event. The API doesn't write any events yet.
+`audit_event` holds one row for each audit event: its ID, type, the account that acted, the account affected, the organization if there is one, the time, and details that belong to that type of event. The API writes an event in the same transaction as each change to roles, account activation, passwords and organization invitations and memberships. See [Security](security.md#audit-history) for the list, and for what is not recorded.
 
 - **No foreign keys.** Deleting an account or an organization leaves its events in place, with the old IDs.
 - **Add only.** Database triggers refuse every `UPDATE`, `DELETE` and `TRUNCATE` on the table, including from the user that owns it.
@@ -92,7 +92,9 @@ The triggers protect against changes made through ordinary statements. A databas
 
 The API has one logger. Production prints `error`, `warn` and `log`; every other environment also prints `debug` and `verbose`.
 
-Every HTTP request is logged with its method, URL and body, and the logger **redacts** secrets before printing:
+Every HTTP request is logged with its method, URL and body, and the logger **redacts** secrets before printing. It does not redact ordinary content, so ticket subjects, ticket text and email addresses appear in the log; see [Security](security.md#known-limitations).
+
+The redacted values are:
 
 - Keys whose values are never logged, at any depth and in any letter case: `accessToken`, `codeHash`, `currentPassword`, `emailVerificationToken`, `invitationToken`, `mfaChallengeToken`, `mfaToken`, `oneTimePasscode`, `password`, `passwordConfirm`, `passwordResetToken` and `token`.
 - The value of a `token` query parameter, in full URLs and bare request paths alike. This is why emailed tokens always travel in that parameter.
