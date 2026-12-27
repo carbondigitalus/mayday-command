@@ -12,7 +12,7 @@ The claims describe the code on the `main` branch on 2026-12-26, which includes 
 Report it privately through GitHub. Open the repository's [Security tab](https://github.com/carbondigitalus/mayday-command/security), choose **Report a vulnerability** and fill out the advisory form. Never open a public issue for one. See the [security policy](https://github.com/carbondigitalus/mayday-command/blob/main/.github/security.md).
 :::
 
-**On this page:** [Access control](#access-control), [Authentication](#authentication), [Data handling](#data-handling), [Integrations](#integrations), [Audit history](#audit-history), [Development and release](#development-and-release), [What you configure and operate](#what-you-configure-and-operate), [How this maps to ISO/IEC 27001](#how-this-maps-to-isoiec-27001), [Known limitations](#known-limitations) and [Reporting a vulnerability](#reporting-a-vulnerability).
+**On this page:** [Access control](#access-control), [Authentication](#authentication), [Data handling](#data-handling), [Integrations](#integrations), [Audit history](#audit-history), [Development and release](#development-and-release), [What you configure and operate](#what-you-configure-and-operate), [Shared responsibility](#shared-responsibility), [How this maps to ISO/IEC 27001](#how-this-maps-to-isoiec-27001), [Known limitations](#known-limitations) and [Reporting a vulnerability](#reporting-a-vulnerability).
 
 ## Access control
 
@@ -130,9 +130,47 @@ Mayday Command is installed and run by the operator. The project provides the ap
 | **Updates**             | Tagged releases and the [upgrade command](../deployment/upgrades.md)              | Upgrades on a schedule, so fixed vulnerabilities are not left in place.                                                                    |
 | **Evidence**            | Ticket events, the audit history, release notes and this documentation            | Keeps its own evidence for an auditor: access reviews, change records, logs, backups and incident reports.                                 |
 
+## Shared responsibility
+
+Mayday Command is software. You run it on servers, a network and cloud services, and a hosting provider controls part of those. [ISO/IEC 27017](https://www.iso.org/standard/27017) is the standard that gives security guidance for cloud services, for the providers and for their customers. This page uses it as a source of guidance only. The project has not been assessed against ISO/IEC 27017 and does not claim to meet it.
+
+The application decides who can do what inside Mayday Command. Everything beneath it is yours and your host's.
+
+| Layer                          | Mayday Command                                                                                                                                                                                                                                                                                                             | You and your host                                                                                                                                                                                 |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Application permissions**    | Roles, sessions, lockouts, rate limits, the audit history and signed file links, as described under [Access control](#access-control) and [Authentication](#authentication).                                                                                                                                               | Decide who gets which role, review the roles regularly, and decide who can reach the API and the portal at all.                                                                                   |
+| **Network**                    | The API trusts two proxy hops for a client's address (`trust proxy` 2), so its rate limits follow the client address your proxies pass on. The portal sends no HSTS header ([#182](https://github.com/carbondigitalus/mayday-command/issues/182)).                                                                         | Build the proxy chain so the real client address arrives, end TLS in front of the API and the portal, and set HSTS for the portal.                                                                |
+| **Data services**              | PostgreSQL over TLS with `DB_SSL=true`, and a private storage bucket reached through links that last 5 minutes. The app does not require TLS to Redis ([#180](https://github.com/carbondigitalus/mayday-command/issues/180)) or to the mail server ([#181](https://github.com/carbondigitalus/mayday-command/issues/181)). | Decide which hosts can reach PostgreSQL, Redis and storage, secure and update them, and back them up.                                                                                             |
+| **Platform and cloud account** | Nothing.                                                                                                                                                                                                                                                                                                                   | The operating system, the container or virtual machine platform, the cloud account and its console, and the people who have access to them. The host's own part is set by your agreement with it. |
+
+### Recommendations
+
+**Keep PostgreSQL on a private network.**
+
+- Give it no public address. Allow connections only from the hosts that run the API, through a private network, firewall or security group.
+- Set `DB_SSL=true`, so the API connects over TLS and rejects a server whose certificate cannot be verified.
+- Treat Redis the same way: private only, with a password, because the app cannot use TLS to it yet. Keep the storage bucket private too.
+- Do not use the bundled `docker-compose.yaml` in production. It is the local development stack. It publishes the database, Redis and storage ports on the host, and its default passwords are `postgres`, `redis` and `rustfsadmin`.
+
+**Restrict cloud admin access.**
+
+- Give each person a named account on the cloud or hosting platform with the fewest permissions their work needs, turn on multi-factor sign-in, and remove the account when they leave. Share no root credentials.
+- Limit who can read or change the environment files and secrets, and keep them in the platform's secret store where it has one.
+- Guard the credentials of the database user that owns `audit_event`, because it can drop the audit triggers. The API needs permission to create tables, functions and triggers when it starts, so it cannot run as a read-only user; keep people's own database logins separate from the API's.
+- Turn on the provider's audit log of console and API actions, and keep it where the people it describes cannot edit it.
+
+**Monitor the infrastructure.**
+
+- Collect and keep the API's logs somewhere the people they describe cannot edit. Ticket subjects, ticket text and email addresses appear in them ([#183](https://github.com/carbondigitalus/mayday-command/issues/183)), so limit who can read them.
+- Alert on server errors, bursts of 429 answers and failed email jobs. The message queue's failed-jobs view lists those; see [Staff tools](../email/queue.md#staff-tools).
+- Watch PostgreSQL, Redis and storage for availability, disk space and backup success, and watch certificate expiry.
+- Rate-limit counters live in each API process's memory and start again on a restart, so they do not replace limits at your proxy.
+
+For setup, [Self-hosting](../deployment/self-hosting.md) will hold the installation guide, but it is a plan page for now. Until it is written, [Local development](../development/local-development.md) shows what the services and apps need, [Configuration](configuration.md) lists every variable, [Services, database and logging](services.md) describes the services, and [Upgrades](../deployment/upgrades.md) covers updating.
+
 ## How this maps to ISO/IEC 27001
 
-The controls above were checked against the application-level controls of ISO/IEC 27001:2022 Annex A. Each area was checked by reading the code, running targeted tests against throwaway databases, and reading the repository's GitHub settings, and the result was recorded on a public issue. The mapping covers the software only. It is not a certification and not an audit, and it says nothing about how an operator runs the servers, people or processes around it. Controls that depend on the operator are on the list above.
+The controls above were checked against the application-level controls of ISO/IEC 27001:2022 Annex A. Each area was checked by reading the code, running targeted tests against throwaway databases, and reading the repository's GitHub settings, and the result was recorded on a public issue. The mapping covers the software only. It is not a certification and not an audit, and it says nothing about how an operator runs the servers, people or processes around it. Controls that depend on the operator are on the list above. Guidance for operators and hosting providers is in [Shared responsibility](#shared-responsibility).
 
 | Area                    | Annex A controls                     | Where it was checked                                                                                                     |
 | ----------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
