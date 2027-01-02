@@ -8,6 +8,8 @@ This page lists the personal data Mayday Command holds, who can see it, how long
 
 You host Mayday Command, so you decide why and how the data is used, and the project never receives a copy. A search of the API, portal and website code found no analytics or error-tracking service. Privacy law and your own promises to customers are yours to meet. This page describes what the software does to help, and where it does not.
 
+A short version is in the [Privacy section of the security page](security.md#privacy).
+
 The claims describe the code on the `main` branch on 2026-12-27, which includes changes made after v0.3.0 and ships in the next release. If you run an older release, upgrade first.
 
 **On this page:** [What personal data is held](#what-personal-data-is-held), [Who sees it and how long it is kept](#who-sees-it-and-how-long-it-is-kept), [What the software discloses](#what-the-software-discloses), [Answering a person's request](#answering-a-persons-request), [Clearing other copies](#clearing-other-copies), [Known limitations](#known-limitations) and [How this was checked](#how-this-was-checked).
