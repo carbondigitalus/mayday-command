@@ -218,10 +218,6 @@ The same controls were mapped to the six functions of the [NIST Cybersecurity Fr
 
 These were found while checking the controls. Each is filed as an issue, and none changes what the sections above claim.
 
-**Access control**
-
-- Tests for an open session ending when an account is deactivated or a staff role is removed. The behavior was verified by hand. [#177](https://github.com/carbondigitalus/mayday-command/issues/177)
-
 **Authentication**
 
 - Sign-in, password reset and registration answer differently for an email that has an account, so they reveal whether one exists. [#178](https://github.com/carbondigitalus/mayday-command/issues/178)
