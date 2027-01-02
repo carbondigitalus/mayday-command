@@ -12,7 +12,7 @@ The claims describe the code on the `main` branch on 2026-12-26, which includes 
 Report it privately through GitHub. Open the repository's [Security tab](https://github.com/carbondigitalus/mayday-command/security), choose **Report a vulnerability** and fill out the advisory form. Never open a public issue for one. See the [security policy](https://github.com/carbondigitalus/mayday-command/blob/main/.github/security.md).
 :::
 
-**On this page:** [Access control](#access-control), [Authentication](#authentication), [Data handling](#data-handling), [Integrations](#integrations), [Audit history](#audit-history), [Development and release](#development-and-release), [What you configure and operate](#what-you-configure-and-operate), [Shared responsibility](#shared-responsibility), [How this maps to ISO/IEC 27001](#how-this-maps-to-isoiec-27001), [Known limitations](#known-limitations) and [Reporting a vulnerability](#reporting-a-vulnerability).
+**On this page:** [Access control](#access-control), [Authentication](#authentication), [Data handling](#data-handling), [Integrations](#integrations), [Audit history](#audit-history), [Development and release](#development-and-release), [What you configure and operate](#what-you-configure-and-operate), [Shared responsibility](#shared-responsibility), [How this maps to ISO/IEC 27001](#how-this-maps-to-isoiec-27001), [How this maps to NIST CSF 2.0](#how-this-maps-to-nist-csf-20), [Known limitations](#known-limitations) and [Reporting a vulnerability](#reporting-a-vulnerability).
 
 ## Access control
 
@@ -184,6 +184,18 @@ The controls above were checked against the application-level controls of ISO/IE
 | Integrations and input  | A.8.26–A.8.28                        | [Issue 63, input and integrations](https://github.com/carbondigitalus/mayday-command/issues/63#issuecomment-8108282399)  |
 | Development and release | A.8.8, A.8.25, A.8.29, A.8.31–A.8.33 | [Issue 63, process controls](https://github.com/carbondigitalus/mayday-command/issues/63#issuecomment-8108849350)        |
 
+## How this maps to NIST CSF 2.0
+
+The same controls were mapped to the six functions of the [NIST Cybersecurity Framework 2.0](https://nvlpubs.nist.gov/nistpubs/CSWP/NIST.CSWP.29.pdf): Govern, Identify, Protect, Detect, Respond and Recover. The [NIST CSF 2.0 profile](nist-csf.md) records, for each outcome, what the project does today (the Current Profile), what it should do next (the Target Profile) and the issue that closes each gap. It is guidance, not a certification or an assessment, and it covers the software and the project's own practice. What the operator owns is marked there and in [What you configure and operate](#what-you-configure-and-operate).
+
+| Section of this page                                  | Where it feeds the profile                                                                                                                                                                             |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Access control, Authentication                        | Protect: identities, authentication and access permissions (PR.AA)                                                                                                                                     |
+| Data handling, Integrations                           | Protect: data security and network protection (PR.DS, PR.IR). Identify: data flows and the data inventory (ID.AM-03, ID.AM-07)                                                                         |
+| Audit history                                         | Detect: monitoring of activity (DE.CM-03). Protect: log records (PR.PS-04)                                                                                                                             |
+| Development and release                               | Govern: supply chain (GV.SC). Protect: configuration and secure development (PR.PS). Identify: vulnerabilities, changes and exceptions (ID.RA). Respond and Recover: fixes and releases (RS.MI, RC.RP) |
+| What you configure and operate, Shared responsibility | Govern: roles and responsibilities (GV.RR-02, GV.SC-02), and the outcomes the operator owns                                                                                                            |
+
 ## Known limitations
 
 These were found while checking the controls. Each is filed as an issue, and none changes what the sections above claim.
@@ -217,11 +229,30 @@ These were found while checking the controls. Each is filed as an issue, and non
 **Audit history**
 
 - Deactivating an organization is not recorded. [#184](https://github.com/carbondigitalus/mayday-command/issues/184)
+- Sign-ins and lockouts are not recorded. [#209](https://github.com/carbondigitalus/mayday-command/issues/209)
+- No screen or route reads the audit history, so it is read with SQL. [#210](https://github.com/carbondigitalus/mayday-command/issues/210)
 
 **Development and release**
 
 - The upgrade guide has no backup step. [#188](https://github.com/carbondigitalus/mayday-command/issues/188)
-- The results of the maintainer's pre-flight run (integration, accessibility, `npm audit`, SonarQube and ZAP) are not kept anywhere, so the repository holds no record that they ran.
+- The results of the maintainer's pre-flight run (integration, accessibility, `npm audit`, SonarQube and ZAP) are not kept anywhere, so the repository holds no record that they ran. [#207](https://github.com/carbondigitalus/mayday-command/issues/207)
+- Nobody is named as the security owner, and nobody is named to cover for them. [#197](https://github.com/carbondigitalus/mayday-command/issues/197)
+- There is no written security policy with an approver, a review cadence, a risk tolerance or a severity scheme. [#198](https://github.com/carbondigitalus/mayday-command/issues/198)
+- Vulnerability reports have no response targets or disclosure timeline, and there is no patch release path. [#199](https://github.com/carbondigitalus/mayday-command/issues/199)
+- There is no incident playbook. [#200](https://github.com/carbondigitalus/mayday-command/issues/200)
+- On 2027-01-02, 11 of the 14 open Dependabot alerts had no recorded decision. [#201](https://github.com/carbondigitalus/mayday-command/issues/201)
+- The organization does not require two-factor sign-in, Secret Scan is not a required check, the default Actions token can write, and release tags are not protected. [#202](https://github.com/carbondigitalus/mayday-command/issues/202)
+- There are no routine dependency version updates. [#203](https://github.com/carbondigitalus/mayday-command/issues/203)
+- The API declares three dependencies it never imports: `mongodb`, `axios` and `slugify`. [#204](https://github.com/carbondigitalus/mayday-command/issues/204)
+- Two Docker images in `docker-compose.yaml` are not pinned to a version. [#205](https://github.com/carbondigitalus/mayday-command/issues/205)
+- Releases have no software bill of materials, and no list names the outside services the project and an install depend on. [#206](https://github.com/carbondigitalus/mayday-command/issues/206)
+- There is no threat model. [#208](https://github.com/carbondigitalus/mayday-command/issues/208)
+
+**Operations**
+
+- The API has no health route for an operator to watch. [#211](https://github.com/carbondigitalus/mayday-command/issues/211)
+- There is no guide to restoring PostgreSQL and the attachments bucket. [#212](https://github.com/carbondigitalus/mayday-command/issues/212)
+- The docs do not say how to encrypt data at rest. [#213](https://github.com/carbondigitalus/mayday-command/issues/213)
 
 ## Reporting a vulnerability
 
