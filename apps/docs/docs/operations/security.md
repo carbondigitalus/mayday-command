@@ -50,6 +50,8 @@ Report it privately through GitHub. Open the repository's [Security tab](https:/
 | **Storage names**            | Every stored file gets a new random key, so a file name never reaches the path. HTML is stored and served as plain text.                                                                          | [Files](../organizations/files.md)                               |
 | **Retention**                | Failed email jobs, which hold codes and links, are removed after 7 days by a daily job. Completed jobs are removed at once. An organization that is deleted is deactivated and becomes read only. | [Cleanup](../email/queue.md#cleanup)                             |
 
+What personal data the software holds, who sees it, how long it is kept and how to answer a person's request are on [Privacy and personal data](privacy.md).
+
 ## Integrations
 
 | Control                    | What it does                                                                                                                                                                                             | Learn more                                                     |
@@ -192,7 +194,7 @@ These were found while checking the controls. Each is filed as an issue, and non
 
 **Authentication**
 
-- Sign-in and password reset answer differently for an email that has an account, so they reveal whether one exists. [#178](https://github.com/carbondigitalus/mayday-command/issues/178)
+- Sign-in, password reset and registration answer differently for an email that has an account, so they reveal whether one exists. [#178](https://github.com/carbondigitalus/mayday-command/issues/178)
 - Logging out clears the cookie but does not revoke the token, so a copied cookie works until it expires or the password changes. [#179](https://github.com/carbondigitalus/mayday-command/issues/179)
 - The two-factor check is skipped per account for `MFA_REVALIDATION_DAYS`, not per device. This is a decision: tracking IP address, browser or operating system would add personal data, so it is left until it is needed.
 
@@ -201,7 +203,10 @@ These were found while checking the controls. Each is filed as an issue, and non
 - The request log records ticket subjects, ticket text and email addresses. [#183](https://github.com/carbondigitalus/mayday-command/issues/183)
 - Ticket subjects and names accept line breaks and have no length limit, and a line break in a subject makes the emails about that ticket fail. [#186](https://github.com/carbondigitalus/mayday-command/issues/186)
 - The admin account search does not validate its query. [#187](https://github.com/carbondigitalus/mayday-command/issues/187)
-- There is no way to erase a person's data yet. Accounts are deactivated, and tickets cannot be deleted.
+- An email address and a phone number cannot be corrected, and staff cannot edit another person's account. [#192](https://github.com/carbondigitalus/mayday-command/issues/192)
+- There is no way to erase a person in the application, or to delete a ticket, a message or an attachment. Accounts are only deactivated. [#193](https://github.com/carbondigitalus/mayday-command/issues/193), [#194](https://github.com/carbondigitalus/mayday-command/issues/194)
+- Invitations are never deleted, so the invited emails stay forever. [#195](https://github.com/carbondigitalus/mayday-command/issues/195)
+- Creating an invitation returns the sender's whole account record. [#191](https://github.com/carbondigitalus/mayday-command/issues/191)
 
 **Integrations**
 

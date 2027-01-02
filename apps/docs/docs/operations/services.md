@@ -92,7 +92,7 @@ The triggers protect against changes made through ordinary statements. A databas
 
 The API has one logger. Production prints `error`, `warn` and `log`; every other environment also prints `debug` and `verbose`.
 
-Every HTTP request is logged with its method, URL and body, and the logger **redacts** secrets before printing. It does not redact ordinary content, so ticket subjects, ticket text and email addresses appear in the log; see [Security](security.md#known-limitations).
+Every HTTP request is logged with its method, URL and body, and the logger **redacts** secrets before printing. It does not redact ordinary content, so ticket subjects, ticket text and email addresses appear in the log; see [Security](security.md#known-limitations) and [Privacy and personal data](privacy.md#clearing-other-copies).
 
 The redacted values are:
 
