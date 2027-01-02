@@ -10,7 +10,7 @@ import TicketStatus from '@mayday-command/utils/enums/TicketStatus.enum';
 import TicketType from '@mayday-command/utils/enums/TicketType.enum';
 
 // Custom Modules
-import { accountWithRole, setupAdminAccount, signedInCustomer } from './support/accounts';
+import { accountWithRole, giveRole, setupAdminAccount, signedInCustomer } from './support/accounts';
 import createIntegrationApp, { IntegrationApp } from './support/app';
 import Client from './support/client';
 import { addMember, createOrganization, invite } from './support/organizations';
@@ -438,5 +438,84 @@ describe('authorization across organizations', () => {
 
         expect(await readTicket(admin, ticketID)).toEqual(before);
         await createReply(admin, ticketID, 'Staff can still answer.');
+    });
+
+    it('K8. ends a deactivated account’s session at once, for a customer and for an agent', async () => {
+        const { acme, admin, agent, member, ticketID } = await scene();
+        const routeList = [`/ticket/${ticketID}`, '/ticket', `/organization/${acme}`, '/organization'];
+
+        for (const { account, client } of [member, agent]) {
+            for (const path of routeList) {
+                expect([account.email, path, (await client.get(path)).status]).toEqual([account.email, path, 200]);
+            }
+
+            expect((await admin.patch(`/account/admin/${account.id}/deactivate`)).status).toBe(200);
+
+            await expectRefused(
+                routeList.map((path): Attempt => [`${account.email} reads ${path}`, () => client.get(path), 401])
+            );
+        }
+    });
+
+    it('K9. ends an agent’s platform access when the role is removed, in the same session, and restores it when given back', async () => {
+        const { admin, agent, ticketID } = await scene();
+        const team = await admin.post('/team', { code: 'support', name: 'Support' });
+        const teamID = team.body.data.id;
+
+        await admin.post(`/team/member/${teamID}`, { accountID: agent.account.id });
+
+        const routeList = [`/ticket/${ticketID}`, '/ticket', '/team/mine', `/team/${teamID}`];
+
+        await expectRefused(routeList.map((path): Attempt => [`before: ${path}`, () => agent.client.get(path), 200]));
+
+        await giveRole(admin, agent.account.id, null);
+
+        await expectRefused(routeList.map((path): Attempt => [`removed: ${path}`, () => agent.client.get(path), 403]));
+
+        await giveRole(admin, agent.account.id, AccountRole.PlatformAgent);
+
+        await expectRefused(
+            routeList.map((path): Attempt => [`given back: ${path}`, () => agent.client.get(path), 200])
+        );
+
+        /** Losing the role also took the agent out of its teams, and giving it back does not put them back. */
+        expect((await agent.client.get('/team/mine')).body.data).toEqual([]);
+    });
+
+    it('K10. never returns an internal note’s text to a customer or an organization admin', async () => {
+        const { admin, member, owner, ticketID } = await scene();
+        const note = 'INTERNAL-NOTE-CANARY-9c4e';
+
+        await createReply(admin, ticketID, note, { isInternal: 'true' });
+        await createReply(admin, ticketID, 'A reply anyone on the ticket can read.');
+
+        for (const { client } of [member, owner]) {
+            const read = await client.get(`/ticket/${ticketID}`);
+
+            expect(read.status).toBe(200);
+            expect(read.body.data.messageList.map(({ body }: { body: string }) => body)).toEqual([
+                'Something is wrong.',
+                'Attached.',
+                'A reply anyone on the ticket can read.'
+            ]);
+            expect(JSON.stringify(read.body)).not.toContain(note);
+
+            for (const search of [note, 'INTERNAL', 'CANARY', 'Payroll']) {
+                const found = await client.get(`/ticket?search=${search}`);
+
+                expect(found.status).toBe(200);
+                expect(JSON.stringify(found.body)).not.toContain(note);
+            }
+
+            expect((await client.get(`/ticket?search=${note}`)).body.data.total).toBe(0);
+            expect((await client.get('/ticket?search=Payroll')).body.data.total).toBe(1);
+            expect(JSON.stringify((await client.get('/ticket')).body)).not.toContain(note);
+        }
+
+        /** Staff do see the note when they read the ticket, and a search never looks inside messages. */
+        expect((await readTicket(admin, ticketID)).messageList.map(({ body }: { body: string }) => body)).toContain(
+            note
+        );
+        expect((await admin.get(`/ticket?search=${note}`)).body.data.total).toBe(0);
     });
 });
